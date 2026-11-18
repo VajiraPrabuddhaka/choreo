@@ -245,6 +245,50 @@ var _ = Describe("Agent Controller", Ordered, func() {
 		}
 	})
 
+	It("freezes the system prompt of a workload file into the release, without its frontmatter", func() {
+		const file = "---\nname: support-triage\ndescription: Triages incoming support tickets.\n---\n\nTriage incoming support tickets.\n"
+		a := agentFor("prompt-file")
+		a.Spec.Workload.Container.Files = []openchoreov1alpha1.FileVar{promptFile(file)}
+		a.Spec.SystemPrompt = fromWorkloadFile("prompt.md")
+		Expect(k8sClient.Create(ctx, a)).To(Succeed())
+		Eventually(readyCondition("prompt-file"), timeout, interval).Should(
+			Satisfy(conditionWith(metav1.ConditionTrue, string(ReasonAgentReleaseReady))))
+
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(a), a)).To(Succeed())
+		release := &openchoreov1alpha1.AgentRelease{}
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: a.Status.LatestRelease.Name, Namespace: testNamespace}, release)).To(Succeed())
+		Expect(release.Spec.Agent.SystemPrompt).To(Equal("Triage incoming support tickets.\n"))
+		Expect(release.Spec.Workload.Container.Files[0].Value).To(Equal(file), "the workload keeps the file as it is")
+	})
+
+	It("reports a system prompt that cannot be read, also without autoDeploy", func() {
+		a := agentFor("broken-prompt")
+		a.Spec.AutoDeploy = false
+		a.Spec.Workload.Container.Files = []openchoreov1alpha1.FileVar{
+			promptFile("---\nname: support-triage\nTriage incoming support tickets.\n"),
+		}
+		a.Spec.SystemPrompt = fromWorkloadFile("prompt.md")
+		Expect(k8sClient.Create(ctx, a)).To(Succeed())
+		Eventually(func() string {
+			c := readyCondition("broken-prompt")()
+			if c == nil || c.Status != metav1.ConditionFalse || c.Reason != string(ReasonSystemPromptNotResolved) {
+				return ""
+			}
+			return c.Message
+		}, timeout, interval).Should(ContainSubstring(`workload file "prompt.md": the frontmatter block that starts on line 1 has no closing "---" line`))
+
+		By("closing the frontmatter block")
+		Eventually(func() error {
+			if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(a), a); err != nil {
+				return err
+			}
+			a.Spec.Workload.Container.Files[0].Value = "---\nname: support-triage\n---\nTriage incoming support tickets.\n"
+			return k8sClient.Update(ctx, a)
+		}, timeout, interval).Should(Succeed())
+		Eventually(readyCondition("broken-prompt"), timeout, interval).Should(
+			Satisfy(conditionWith(metav1.ConditionTrue, string(ReasonReconciled))))
+	})
+
 	It("deletes the Agent's bindings and releases with it", func() {
 		key := types.NamespacedName{Name: "support-triage", Namespace: testNamespace}
 		a := &openchoreov1alpha1.Agent{}
@@ -265,5 +309,42 @@ var _ = Describe("Agent Controller", Ordered, func() {
 		for _, b := range bindings.Items {
 			Expect(b.Spec.Owner.AgentName).NotTo(Equal("support-triage"))
 		}
+	})
+})
+
+var _ = Describe("Agent system prompt check", func() {
+	// The CRD refuses these Agents, so the check is called on them directly.
+	DescribeTable("reports a workload file that the controller cannot read",
+		func(files []openchoreov1alpha1.FileVar, message string) {
+			a := agentFor("unreadable-prompt")
+			a.Spec.Workload.Container.Files = files
+			a.Spec.SystemPrompt = fromWorkloadFile("prompt.md")
+			Expect(validateSystemPrompt(a)).To(BeFalse())
+
+			c := meta.FindStatusCondition(a.Status.Conditions, string(ConditionReady))
+			Expect(c).NotTo(BeNil())
+			Expect(c.Status).To(Equal(metav1.ConditionFalse))
+			Expect(c.Reason).To(Equal(string(ReasonSystemPromptNotResolved)))
+			Expect(c.Message).To(Equal("Cannot read the system prompt: " + message))
+		},
+		Entry("a missing file", []openchoreov1alpha1.FileVar{
+			{Key: "config.yaml", MountPath: "/etc/agent", Value: "maxTurns: 15\n"},
+		}, `spec.workload.container.files has no file "prompt.md"`),
+		Entry("a file from secretKeyRef", []openchoreov1alpha1.FileVar{{
+			Key: "prompt.md", MountPath: "/etc/agent",
+			ValueFrom: &openchoreov1alpha1.EnvVarValueFrom{
+				SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "prompts", Key: "support-triage"},
+			},
+		}}, `workload file "prompt.md" has no inline value, and a file from secretKeyRef cannot be read`),
+	)
+
+	It("passes an inline value and a readable workload file", func() {
+		a := agentFor("readable-prompt")
+		Expect(validateSystemPrompt(a)).To(BeTrue())
+
+		a.Spec.Workload.Container.Files = []openchoreov1alpha1.FileVar{promptFile("Triage incoming support tickets.\n")}
+		a.Spec.SystemPrompt = fromWorkloadFile("prompt.md")
+		Expect(validateSystemPrompt(a)).To(BeTrue())
+		Expect(a.Status.Conditions).To(BeEmpty())
 	})
 })
