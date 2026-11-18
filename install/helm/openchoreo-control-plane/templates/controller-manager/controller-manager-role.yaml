@@ -71,6 +71,11 @@ rules:
 - apiGroups:
     - openchoreo.dev
   resources:
+    - agentreleasebindings
+    - agentreleases
+    - agents
+    - agenttypes
+    - clusteragenttypes
     - clustercomponenttypes
     - clusterdataplanes
     - clusterendpointtypes
@@ -118,6 +123,11 @@ rules:
 - apiGroups:
     - openchoreo.dev
   resources:
+    - agentreleasebindings/finalizers
+    - agentreleases/finalizers
+    - agents/finalizers
+    - agenttypes/finalizers
+    - clusteragenttypes/finalizers
     - clustercomponenttypes/finalizers
     - clusterdataplanes/finalizers
     - clusterendpointtypes/finalizers
@@ -161,6 +171,11 @@ rules:
 - apiGroups:
     - openchoreo.dev
   resources:
+    - agentreleasebindings/status
+    - agentreleases/status
+    - agents/status
+    - agenttypes/status
+    - clusteragenttypes/status
     - clustercomponenttypes/status
     - clusterdataplanes/status
     - clusterendpointtypes/status

@@ -1,0 +1,48 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: Agent
+metadata:
+  labels:
+    app.kubernetes.io/name: openchoreo
+    app.kubernetes.io/managed-by: kustomize
+  name: agent-sample
+  namespace: default
+spec:
+  owner:
+    projectName: default
+  agentType:
+    kind: AgentType
+    name: agenttype-sample
+  autoDeploy: true
+  workload:
+    container:
+      image: ghcr.io/openchoreo/samples/agent@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    endpoints:
+      a2a:
+        protocol: HTTP
+        port: 8080
+  systemPrompt: |
+    Answer questions about the orders of a customer. Look up an order with the
+    orders tool, and never change an order.
+  parameters:
+    maxTurns: 15
+  models:
+    endpoints:
+      - project: ai-platform
+        component: llm-proxy
+        name: openai
+        visibility: namespace
+        envBindings:
+          address: OPENAI_BASE_URL
+  tools:
+    mcp:
+      - component: orders-mcp
+        name: mcp
+        visibility: project
+        envBindings:
+          address: ORDERS_MCP_URL
+        tools: [get_order, list_orders]
+  workspace:
+    skills:
+      - name: order-faq
+        source:
+          oci: ghcr.io/openchoreo/samples/skills/order-faq:1.0.0

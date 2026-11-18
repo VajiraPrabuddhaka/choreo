@@ -373,4 +373,43 @@ resources:
   kind: EndpointReleaseBinding
   path: github.com/openchoreo/openchoreo/api/v1alpha1
   version: v1alpha1
+- api:
+    crdVersion: v1
+    namespaced: true
+  controller: true
+  domain: openchoreo.dev
+  kind: AgentType
+  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  version: v1alpha1
+- api:
+    crdVersion: v1
+  controller: true
+  domain: openchoreo.dev
+  kind: ClusterAgentType
+  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  version: v1alpha1
+- api:
+    crdVersion: v1
+    namespaced: true
+  controller: true
+  domain: openchoreo.dev
+  kind: Agent
+  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  version: v1alpha1
+- api:
+    crdVersion: v1
+    namespaced: true
+  controller: true
+  domain: openchoreo.dev
+  kind: AgentRelease
+  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  version: v1alpha1
+- api:
+    crdVersion: v1
+    namespaced: true
+  controller: true
+  domain: openchoreo.dev
+  kind: AgentReleaseBinding
+  path: github.com/openchoreo/openchoreo/api/v1alpha1
+  version: v1alpha1
 version: "3"

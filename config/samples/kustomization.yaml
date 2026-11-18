@@ -57,4 +57,9 @@ resources:
   - openchoreo_v1alpha1_clusterendpointtype.yaml
   - openchoreo_v1alpha1_endpoint.yaml
   - openchoreo_v1alpha1_endpointreleasebinding.yaml
+  - openchoreo_v1alpha1_agenttype.yaml
+  - openchoreo_v1alpha1_clusteragenttype.yaml
+  - openchoreo_v1alpha1_agent.yaml
+  - openchoreo_v1alpha1_agentrelease.yaml
+  - openchoreo_v1alpha1_agentreleasebinding.yaml
 # +kubebuilder:scaffold:manifestskustomizesamples

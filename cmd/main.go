@@ -29,6 +29,11 @@ import (
 	gatewayClient "github.com/openchoreo/openchoreo/internal/clients/gateway"
 	kubernetesClient "github.com/openchoreo/openchoreo/internal/clients/kubernetes"
 	"github.com/openchoreo/openchoreo/internal/controller"
+	"github.com/openchoreo/openchoreo/internal/controller/agent"
+	"github.com/openchoreo/openchoreo/internal/controller/agentrelease"
+	"github.com/openchoreo/openchoreo/internal/controller/agentreleasebinding"
+	"github.com/openchoreo/openchoreo/internal/controller/agenttype"
+	"github.com/openchoreo/openchoreo/internal/controller/clusteragenttype"
 	"github.com/openchoreo/openchoreo/internal/controller/clustercomponenttype"
 	"github.com/openchoreo/openchoreo/internal/controller/clusterdataplane"
 	"github.com/openchoreo/openchoreo/internal/controller/clusterendpointtype"
@@ -236,6 +241,13 @@ func setupControlPlaneControllers(
 			CELCostLimit:  celCostLimit,
 			RenderTimeout: renderTimeout,
 		},
+		// Agent family. Types (cluster-scoped before namespaced), then the agent,
+		// its immutable release snapshot and the per-environment binding.
+		&clusteragenttype.Reconciler{Client: c, Scheme: s},
+		&agenttype.Reconciler{Client: c, Scheme: s},
+		&agent.Reconciler{Client: c, Scheme: s},
+		&agentrelease.Reconciler{Client: c, Scheme: s},
+		&agentreleasebinding.Reconciler{Client: c, Scheme: s},
 		&releasebinding.Reconciler{
 			Client:                  c,
 			Scheme:                  s,

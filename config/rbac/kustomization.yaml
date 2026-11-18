@@ -57,6 +57,16 @@ resources:
 # default, aiding admins in cluster management. Those roles are
 # not used by the Project itself. You can comment the following lines
 # if you do not want those helpers be installed with your Project.
+- agentreleasebinding_editor_role.yaml
+- agentreleasebinding_viewer_role.yaml
+- agentrelease_editor_role.yaml
+- agentrelease_viewer_role.yaml
+- agent_editor_role.yaml
+- agent_viewer_role.yaml
+- clusteragenttype_editor_role.yaml
+- clusteragenttype_viewer_role.yaml
+- agenttype_editor_role.yaml
+- agenttype_viewer_role.yaml
 - projectreleasebinding_editor_role.yaml
 - projectreleasebinding_viewer_role.yaml
 - projectrelease_editor_role.yaml
