@@ -28,6 +28,8 @@ var (
 	componentContextFields = decltype.ExtractFields(reflect.TypeFor[context.ComponentContext](), schemaBasedFields)
 	traitContextFields     = decltype.ExtractFields(reflect.TypeFor[context.TraitContext](), schemaBasedFields)
 	endpointContextFields  = decltype.ExtractFields(reflect.TypeFor[endpointpipeline.BaseContext](), schemaBasedFields)
+	agentTypeContextFields = decltype.ExtractFields(reflect.TypeFor[context.AgentTypeContext](), schemaBasedFields)
+	readyWhenContextFields = decltype.ExtractFields(reflect.TypeFor[context.ReadyWhenContext](), schemaBasedFields)
 )
 
 // SchemaOptions provides schema configuration for CEL environment and validation.
@@ -50,6 +52,19 @@ func buildComponentCELEnv(opts SchemaOptions) (*cel.Env, *apiservercel.DeclTypeP
 // buildTraitCELEnv creates a schema-aware CEL environment for trait validation.
 func buildTraitCELEnv(opts SchemaOptions) (*cel.Env, *apiservercel.DeclTypeProvider, error) {
 	return buildCELEnv(traitContextFields, opts)
+}
+
+// buildAgentTypeCELEnv creates a schema-aware CEL environment for AgentType validation:
+// the component context with the fields that an Agent adds.
+func buildAgentTypeCELEnv(opts SchemaOptions) (*cel.Env, *apiservercel.DeclTypeProvider, error) {
+	return buildCELEnv(agentTypeContextFields, opts)
+}
+
+// buildReadyWhenCELEnv creates a schema-aware CEL environment for the readyWhen
+// expressions of an AgentType. They read applied, metadata, parameters,
+// environmentConfigs and dataplane, and nothing else.
+func buildReadyWhenCELEnv(opts SchemaOptions) (*cel.Env, *apiservercel.DeclTypeProvider, error) {
+	return buildCELEnv(readyWhenContextFields, opts)
 }
 
 // buildEndpointCELEnv creates a schema-aware CEL environment for EndpointType

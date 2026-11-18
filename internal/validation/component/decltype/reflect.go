@@ -76,9 +76,26 @@ func structToDecl(t reflect.Type, seen map[reflect.Type]*apiservercel.DeclType) 
 	seen[t] = placeholder
 
 	fields := make(map[string]*apiservercel.DeclField)
+	addStructFields(t, fields, seen)
 
+	objType := apiservercel.NewObjectType(t.Name(), fields)
+
+	// Update placeholder
+	*placeholder = *objType
+	return placeholder
+}
+
+// addStructFields adds the fields of struct type t to fields. The fields of an
+// embedded struct without a JSON name are added to the parent, as encoding/json
+// flattens them, so the declared type matches the JSON the context is built from.
+func addStructFields(t reflect.Type, fields map[string]*apiservercel.DeclField, seen map[reflect.Type]*apiservercel.DeclType) {
 	for i := 0; i < t.NumField(); i++ {
 		field := t.Field(i)
+
+		if embedded, ok := flattenedStruct(field); ok {
+			addStructFields(embedded, fields, seen)
+			continue
+		}
 
 		// Skip unexported fields
 		if !field.IsExported() {
@@ -96,12 +113,30 @@ func structToDecl(t reflect.Type, seen map[reflect.Type]*apiservercel.DeclType) 
 
 		fields[jsonName] = apiservercel.NewDeclField(jsonName, fieldType, required, nil, nil)
 	}
+}
 
-	objType := apiservercel.NewObjectType(t.Name(), fields)
-
-	// Update placeholder
-	*placeholder = *objType
-	return placeholder
+// flattenedStruct reports whether field is an embedded struct whose fields
+// encoding/json promotes into the parent, and returns the struct type. That is an
+// anonymous struct (or pointer to struct) field whose JSON tag has no name.
+func flattenedStruct(field reflect.StructField) (reflect.Type, bool) {
+	if !field.Anonymous {
+		return nil, false
+	}
+	tag := field.Tag.Get("json")
+	if tag == "-" {
+		return nil, false
+	}
+	if name, _, _ := strings.Cut(tag, ","); name != "" {
+		return nil, false
+	}
+	t := field.Type
+	if t.Kind() == reflect.Ptr {
+		t = t.Elem()
+	}
+	if t.Kind() != reflect.Struct {
+		return nil, false
+	}
+	return t, true
 }
 
 func getJSONFieldName(field reflect.StructField) string {

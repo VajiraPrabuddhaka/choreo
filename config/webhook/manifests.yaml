@@ -156,6 +156,26 @@ webhooks:
     service:
       name: webhook-service
       namespace: system
+      path: /validate-openchoreo-dev-v1alpha1-agenttype
+  failurePolicy: Fail
+  name: vagenttype-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - openchoreo.dev
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - agenttypes
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: webhook-service
+      namespace: system
       path: /validate-openchoreo-dev-v1alpha1-authzrolebinding
   failurePolicy: Fail
   name: vauthzrolebinding-v1alpha1.kb.io
@@ -169,6 +189,26 @@ webhooks:
     - UPDATE
     resources:
     - authzrolebindings
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: webhook-service
+      namespace: system
+      path: /validate-openchoreo-dev-v1alpha1-clusteragenttype
+  failurePolicy: Fail
+  name: vclusteragenttype-v1alpha1.kb.io
+  rules:
+  - apiGroups:
+    - openchoreo.dev
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - clusteragenttypes
   sideEffects: None
 - admissionReviewVersions:
   - v1

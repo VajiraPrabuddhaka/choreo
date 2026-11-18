@@ -49,19 +49,31 @@ func ValidateResourcesWithSchema(
 	environmentConfigsSchema *apiextschema.Structural,
 	basePath *field.Path,
 ) field.ErrorList {
-	allErrs := field.ErrorList{}
-
 	// Create schema-aware validator for component context
 	validator, err := NewCELValidator(ComponentTypeResource, SchemaOptions{
 		ParametersSchema:         parametersSchema,
 		EnvironmentConfigsSchema: environmentConfigsSchema,
 	})
 	if err != nil {
-		allErrs = append(allErrs, field.InternalError(
+		return field.ErrorList{field.InternalError(
 			basePath,
-			fmt.Errorf("failed to create CEL validator: %w", err)))
-		return allErrs
+			fmt.Errorf("failed to create CEL validator: %w", err))}
 	}
+
+	return validateResourcesWithValidator(validator, resources, validations, preRenderValidations, postRenderValidations, basePath)
+}
+
+// validateResourcesWithValidator validates resource templates and validation rules against
+// the context of the given validator.
+func validateResourcesWithValidator(
+	validator *CELValidator,
+	resources []v1alpha1.ResourceTemplate,
+	validations []v1alpha1.ValidationRule,
+	preRenderValidations []v1alpha1.ValidationRule,
+	postRenderValidations []v1alpha1.PostRenderValidation,
+	basePath *field.Path,
+) field.ErrorList {
+	allErrs := field.ErrorList{}
 
 	for i, resource := range resources {
 		resourcePath := basePath.Child("resources").Index(i)
