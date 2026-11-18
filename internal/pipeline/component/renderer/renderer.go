@@ -35,6 +35,10 @@ type RenderedResource struct {
 
 	// TargetPlane indicates which plane this resource should be deployed to.
 	TargetPlane string
+
+	// TemplateID is the id of the type's resource template that rendered the resource.
+	// It is empty for a resource that a trait created.
+	TemplateID string
 }
 
 // RenderResources renders all resources from a ComponentType.
@@ -79,6 +83,7 @@ func (r *Renderer) RenderResources(
 				resources = append(resources, RenderedResource{
 					Resource:    res,
 					TargetPlane: tmpl.TargetPlane,
+					TemplateID:  tmpl.ID,
 				})
 			}
 			continue
@@ -92,6 +97,7 @@ func (r *Renderer) RenderResources(
 		resources = append(resources, RenderedResource{
 			Resource:    rendered,
 			TargetPlane: tmpl.TargetPlane,
+			TemplateID:  tmpl.ID,
 		})
 	}
 

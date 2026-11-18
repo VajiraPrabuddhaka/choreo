@@ -181,6 +181,7 @@ func (p *Pipeline) Render(ctx context.Context, input *RenderInput) (*RenderOutpu
 	// Convert component context to map once and reuse for validation, base rendering,
 	// and embedded trait binding resolution.
 	componentContextMap := componentContext.ToMap()
+	mergeAgentContext(componentContextMap, input.AgentContext)
 
 	// Evaluate ComponentType pre-render validation rules
 	if err := renderer.EvaluateValidationRules(
@@ -266,6 +267,7 @@ func (p *Pipeline) Render(ctx context.Context, input *RenderInput) (*RenderOutpu
 		}
 
 		traitContextMap := traitContext.ToMap()
+		mergeAgentMetadata(traitContextMap, input.AgentContext)
 		if err := renderer.EvaluateValidationRules(ctx, p.templateEngine, t.Spec.EffectivePreRenderValidations(), traitContextMap); err != nil {
 			return nil, fmt.Errorf("trait %s/%s validation failed: %w",
 				embeddedTrait.Name, embeddedTrait.InstanceName, err)
@@ -323,6 +325,7 @@ func (p *Pipeline) Render(ctx context.Context, input *RenderInput) (*RenderOutpu
 		}
 
 		traitContextMap := traitContext.ToMap()
+		mergeAgentMetadata(traitContextMap, input.AgentContext)
 		if err := renderer.EvaluateValidationRules(ctx, p.templateEngine, t.Spec.EffectivePreRenderValidations(), traitContextMap); err != nil {
 			return nil, fmt.Errorf("trait %s/%s validation failed: %w",
 				traitInstance.Name, traitInstance.InstanceName, err)
@@ -368,7 +371,57 @@ func (p *Pipeline) Render(ctx context.Context, input *RenderInput) (*RenderOutpu
 	return &RenderOutput{
 		Resources: renderedResources,
 		Metadata:  metadata,
+		Context:   componentContextMap,
 	}, nil
+}
+
+// mergeAgentContext merges the context that an Agent adds into the component context.
+func mergeAgentContext(componentContextMap map[string]any, agentContext *pipelinecontext.AgentContext) {
+	if agentContext != nil {
+		pipelinecontext.MergeContext(componentContextMap, agentContext.ToMap())
+	}
+}
+
+// mergeAgentMetadata adds the metadata of an Agent's context to a trait context, so
+// that a trait can read metadata.agentName and metadata.agentNamespace.
+func mergeAgentMetadata(traitContextMap map[string]any, agentContext *pipelinecontext.AgentContext) {
+	if agentContext != nil {
+		pipelinecontext.MergeContext(traitContextMap, agentContext.MetadataMap())
+	}
+}
+
+// EvaluateReadyWhen evaluates a readyWhen expression of an AgentType resource.
+// renderContext is RenderOutput.Context of the render that produced the resource. The
+// expression reads its metadata, parameters, environmentConfigs and dataplane, and
+// applied, which maps the id of each resource to the object as the data plane reports
+// it. An expression that cannot be evaluated (e.g., the object has no status yet)
+// returns an error, which a caller treats as not ready.
+func (p *Pipeline) EvaluateReadyWhen(
+	ctx context.Context,
+	renderContext map[string]any,
+	applied map[string]any,
+	expr string,
+) (bool, error) {
+	ctx, cancel := template.WithRenderTimeout(ctx, p.renderTimeout)
+	defer cancel()
+
+	celContext := make(map[string]any, len(pipelinecontext.ReadyWhenContextKeys)+1)
+	for _, key := range pipelinecontext.ReadyWhenContextKeys {
+		if v, ok := renderContext[key]; ok {
+			celContext[key] = v
+		}
+	}
+	celContext["applied"] = applied
+
+	result, err := p.templateEngine.Render(ctx, strings.TrimSpace(expr), celContext)
+	if err != nil {
+		return false, err
+	}
+	ready, ok := result.(bool)
+	if !ok {
+		return false, fmt.Errorf("readyWhen must evaluate to a boolean, got %T", result)
+	}
+	return ready, nil
 }
 
 // validateInput ensures the input has all required fields.

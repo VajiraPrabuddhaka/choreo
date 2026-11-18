@@ -90,6 +90,14 @@ type RenderInput struct {
 	// Optional - if nil, the hash is always computed from the current render. Only used with
 	// WithReferencedConfigRollout.
 	PreviousDataPlaneResources []map[string]any
+
+	// AgentContext is the context that an Agent adds to that of a Component: agent.*,
+	// skills.*, metadata.agentName and metadata.agentNamespace, and the agent fields of
+	// dependencies.items and dependencies.resources. It is merged into the component
+	// context before any rule or template is evaluated, and its metadata into the context
+	// of each trait.
+	// Optional - nil for a Component.
+	AgentContext *pipelinecontext.AgentContext
 }
 
 // ApplyTargetPlaneDefaults normalizes empty targetPlane fields to "dataplane".
@@ -127,6 +135,10 @@ type RenderOutput struct {
 
 	// Metadata contains information about the rendering process.
 	Metadata *RenderMetadata
+
+	// Context is the context that the type's rules and templates were evaluated against.
+	// EvaluateReadyWhen reads it. Callers must not modify it.
+	Context map[string]any
 }
 
 // RenderMetadata contains information about the rendering process.
