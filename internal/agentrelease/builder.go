@@ -146,7 +146,10 @@ func buildProfile(agent *openchoreov1alpha1.Agent) *openchoreov1alpha1.Component
 // buildEntries freezes the system prompt, the models and the tools of the Agent. Each
 // model Resource carries the type of its Resource.
 func buildEntries(agent *openchoreov1alpha1.Agent, resourceTypes map[string]string) openchoreov1alpha1.AgentReleaseEntries {
-	entries := openchoreov1alpha1.AgentReleaseEntries{SystemPrompt: agent.Spec.SystemPrompt}
+	entries := openchoreov1alpha1.AgentReleaseEntries{}
+	if prompt := agent.Spec.SystemPrompt; prompt != nil {
+		entries.SystemPrompt = prompt.Value
+	}
 	if models := agent.Spec.Models; models != nil {
 		for _, r := range models.Resources {
 			entries.Models.Resources = append(entries.Models.Resources, openchoreov1alpha1.AgentReleaseModelResource{

@@ -238,10 +238,37 @@ spec:
                 x-kubernetes-preserve-unknown-fields: true
               systemPrompt:
                 description: |-
-                  SystemPrompt is the system prompt of the agent. The release freezes it, and
-                  the type decides how it reaches the runtime.
-                maxLength: 65536
-                type: string
+                  SystemPrompt is the system prompt of the agent, inline in value or read from a
+                  file of the workload with valueFrom. The release freezes the text, and the type
+                  decides how it reaches the runtime.
+                properties:
+                  value:
+                    description: Value is the text of the prompt.
+                    maxLength: 65536
+                    minLength: 1
+                    type: string
+                  valueFrom:
+                    description: ValueFrom reads the prompt from a file of the Agent's
+                      workload.
+                    properties:
+                      workloadFile:
+                        description: |-
+                          WorkloadFile is the key of a file in spec.workload.container.files that holds
+                          the prompt, such as a prompt.md of the agent's source. The file needs an inline
+                          value, as a file from secretKeyRef cannot be read. When the text starts with a
+                          YAML frontmatter block (a first line of "---" up to the next "---" line), the
+                          block is removed and the text after it is the prompt. The prompt cannot be empty
+                          or larger than 65536 bytes.
+                        maxLength: 253
+                        minLength: 1
+                        type: string
+                    required:
+                    - workloadFile
+                    type: object
+                type: object
+                x-kubernetes-validations:
+                - message: set exactly one of value and valueFrom
+                  rule: has(self.value) != has(self.valueFrom)
               tools:
                 description: Tools are the MCP servers and the other agents that the
                   agent calls.
@@ -591,6 +618,7 @@ spec:
                           x-kubernetes-validations:
                           - message: value and valueFrom are mutually exclusive
                             rule: '!(has(self.value) && has(self.valueFrom))'
+                        maxItems: 100
                         type: array
                       image:
                         description: OCI image to run (digest or tag).
@@ -942,6 +970,16 @@ spec:
               rule: '!(has(self.workload) && has(self.workflow))'
             - message: spec.autoBuild needs spec.workflow
               rule: '!has(self.autoBuild) || !self.autoBuild || has(self.workflow)'
+            - message: spec.systemPrompt.valueFrom.workloadFile needs a file with
+                that key in spec.workload.container.files
+              rule: '!has(self.systemPrompt) || !has(self.systemPrompt.valueFrom)
+                || (has(self.workload) && has(self.workload.container.files) && self.workload.container.files.exists(f,
+                f.key == self.systemPrompt.valueFrom.workloadFile))'
+            - message: spec.systemPrompt.valueFrom.workloadFile needs a file with
+                an inline value; the controller cannot read a file from secretKeyRef
+              rule: '!has(self.systemPrompt) || !has(self.systemPrompt.valueFrom)
+                || !has(self.workload) || !has(self.workload.container.files) || self.workload.container.files.all(f,
+                f.key != self.systemPrompt.valueFrom.workloadFile || has(f.value))'
           status:
             description: AgentStatus defines the observed state of Agent.
             properties:

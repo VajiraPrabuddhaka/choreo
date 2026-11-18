@@ -28,7 +28,7 @@ func newInput() BuildInput {
 			Workload: &openchoreov1alpha1.WorkloadTemplateSpec{
 				Container: openchoreov1alpha1.Container{Image: "acmecr.azurecr.io/agents/support-triage@sha256:0123"},
 			},
-			SystemPrompt: "Triage incoming support tickets.",
+			SystemPrompt: &openchoreov1alpha1.AgentSystemPrompt{Value: "Triage incoming support tickets."},
 			Models: &openchoreov1alpha1.AgentModels{
 				Resources: []openchoreov1alpha1.WorkloadResourceDependency{{Ref: "llama-3-70b", EnvBindings: map[string]string{"baseUrl": "OPENAI_BASE_URL"}}},
 			},
@@ -107,7 +107,7 @@ func TestComputeHash(t *testing.T) {
 	assert.Equal(t, h, ComputeHash(renamed), "the owner is not part of the hash")
 
 	for name, change := range map[string]func(*BuildInput){
-		"system prompt": func(in *BuildInput) { in.Agent.Spec.SystemPrompt = "Something else." },
+		"system prompt": func(in *BuildInput) { in.Agent.Spec.SystemPrompt.Value = "Something else." },
 		"tool":          func(in *BuildInput) { in.Agent.Spec.Tools.A2A[0].OnBehalfOf = openchoreov1alpha1.OnBehalfOfCaller },
 		"skill pin":     func(in *BuildInput) { in.Skills[0].Ref = "acmecr.azurecr.io/skills/refund-policy@sha256:3333" },
 		"resource type": func(in *BuildInput) { in.ModelResourceTypes["llama-3-70b"] = "llm-model" },

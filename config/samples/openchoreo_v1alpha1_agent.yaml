@@ -20,9 +20,11 @@ spec:
       a2a:
         protocol: HTTP
         port: 8080
-  systemPrompt: |
-    Answer questions about the orders of a customer. Look up an order with the
-    orders tool, and never change an order.
+  # The system prompt inline. The next Agent reads it from a file of its workload.
+  systemPrompt:
+    value: |
+      Answer questions about the orders of a customer. Look up an order with the
+      orders tool, and never change an order.
   parameters:
     maxTurns: 15
   models:
@@ -46,3 +48,43 @@ spec:
       - name: order-faq
         source:
           oci: ghcr.io/openchoreo/samples/skills/order-faq:1.0.0
+---
+# An Agent that reads its system prompt from a file of its workload, such as the
+# prompt.md next to the agent's code. The YAML frontmatter of the file is removed,
+# and the text after it is the prompt.
+apiVersion: openchoreo.dev/v1alpha1
+kind: Agent
+metadata:
+  labels:
+    app.kubernetes.io/name: openchoreo
+    app.kubernetes.io/managed-by: kustomize
+  name: agent-sample-prompt-file
+  namespace: default
+spec:
+  owner:
+    projectName: default
+  agentType:
+    kind: AgentType
+    name: agenttype-sample
+  autoDeploy: true
+  workload:
+    container:
+      image: ghcr.io/openchoreo/samples/agent@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      files:
+        - key: prompt.md
+          mountPath: /etc/agent
+          value: |
+            ---
+            name: orders-assistant
+            description: Answers questions about the orders of a customer.
+            ---
+
+            Answer questions about the orders of a customer. Look up an order with
+            the orders tool, and never change an order.
+    endpoints:
+      a2a:
+        protocol: HTTP
+        port: 8080
+  systemPrompt:
+    valueFrom:
+      workloadFile: prompt.md
