@@ -52,6 +52,8 @@ var hashCompatible = strings.NewReplacer(
 	// A workload endpoint without protocol, whose type was named EndpointType before the
 	// protocol enum was renamed to EndpointProtocol.
 	"Protocol:(v1alpha1.EndpointProtocol) Type:(v1alpha1.EndpointProtocol)", "Type:(v1alpha1.EndpointType)",
+	// A workload endpoint without appProtocol, its last field.
+	" AppProtocol:(string)}", "}",
 )
 
 // EqualReleaseTemplate returns true if lhs and rhs have the same hash.

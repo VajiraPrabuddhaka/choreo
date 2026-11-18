@@ -447,3 +447,29 @@ func TestReleaseHash_EndpointWithoutNewFieldsKeepsItsHash(t *testing.T) {
 		t.Fatalf("expected the ComponentType gaining allowedEndpoints to change the release hash")
 	}
 }
+
+func TestReleaseHash_EndpointWithoutAppProtocolKeepsItsHash(t *testing.T) {
+	withEndpoints := func(appProtocol string) *ReleaseSpec {
+		return &ReleaseSpec{
+			ComponentType: openchoreov1alpha1.ComponentReleaseComponentType{
+				Kind: "ClusterComponentType", Name: "deployment/service",
+				Spec: openchoreov1alpha1.ComponentTypeSpec{WorkloadType: "deployment"},
+			},
+			Workload: openchoreov1alpha1.WorkloadTemplateSpec{
+				Container: openchoreov1alpha1.Container{Image: "nginx:1.27"},
+				Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
+					"http": {Protocol: "HTTP", Port: 8080, BasePath: "/api", AppProtocol: appProtocol},
+					"grpc": {Type: "gRPC", Port: 9090, Schema: &openchoreov1alpha1.Schema{Type: "proto", Content: "syntax"}},
+				},
+			},
+		}
+	}
+
+	// The hash the same spec had before workload endpoints had appProtocol.
+	if got := ComputeReleaseHash(withEndpoints(""), nil); got != "84844fc955" {
+		t.Fatalf("release hash of endpoints without appProtocol = %s, want 84844fc955", got)
+	}
+	if ComputeReleaseHash(withEndpoints("a2a"), nil) == ComputeReleaseHash(withEndpoints(""), nil) {
+		t.Fatalf("expected setting appProtocol to change the release hash")
+	}
+}
