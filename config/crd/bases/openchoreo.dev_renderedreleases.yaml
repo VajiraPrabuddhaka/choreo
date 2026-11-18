@@ -313,6 +313,14 @@ spec:
                   description: RenderedManifestStatus tracks a resource that was applied
                     to, or observed on, the target plane.
                   properties:
+                    generation:
+                      description: |-
+                        Generation is the metadata.generation of the resource on the target plane, as
+                        last observed. Compared with an observedGeneration in Status, it tells whether
+                        the resource's own controller has seen its latest spec. Absent until the
+                        resource is observed.
+                      format: int64
+                      type: integer
                     group:
                       description: |-
                         Group is the API group of the resource (e.g., "apps", "batch")
@@ -370,6 +378,14 @@ spec:
                   description: RenderedManifestStatus tracks a resource that was applied
                     to, or observed on, the target plane.
                   properties:
+                    generation:
+                      description: |-
+                        Generation is the metadata.generation of the resource on the target plane, as
+                        last observed. Compared with an observedGeneration in Status, it tells whether
+                        the resource's own controller has seen its latest spec. Absent until the
+                        resource is observed.
+                      format: int64
+                      type: integer
                     group:
                       description: |-
                         Group is the API group of the resource (e.g., "apps", "batch")

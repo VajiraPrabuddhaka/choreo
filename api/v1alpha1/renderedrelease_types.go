@@ -270,6 +270,13 @@ type RenderedManifestStatus struct {
 	// +optional
 	HealthStatus HealthStatus `json:"healthStatus,omitempty"`
 
+	// Generation is the metadata.generation of the resource on the target plane, as
+	// last observed. Compared with an observedGeneration in Status, it tells whether
+	// the resource's own controller has seen its latest spec. Absent until the
+	// resource is observed.
+	// +optional
+	Generation int64 `json:"generation,omitempty"`
+
 	// LastObservedTime stores the last time the status was observed
 	// +optional
 	LastObservedTime *metav1.Time `json:"lastObservedTime,omitempty"`
