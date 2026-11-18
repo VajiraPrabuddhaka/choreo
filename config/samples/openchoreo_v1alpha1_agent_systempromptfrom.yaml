@@ -1,0 +1,45 @@
+# The prompt file of the agent, kept next to its code. Create the ConfigMap from
+# the file with:
+#   kubectl create configmap agent-sample-prompt --from-file=prompt.md
+# The Agent reads the prompt without the frontmatter block.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-sample-prompt
+  namespace: default
+data:
+  prompt.md: |
+    ---
+    name: orders-assistant
+    description: Answers questions about the orders of a customer.
+    ---
+
+    Answer questions about the orders of a customer. Look up an order with the
+    orders tool, and never change an order.
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: Agent
+metadata:
+  labels:
+    app.kubernetes.io/name: openchoreo
+    app.kubernetes.io/managed-by: kustomize
+  name: agent-sample-prompt-file
+  namespace: default
+spec:
+  owner:
+    projectName: default
+  agentType:
+    kind: AgentType
+    name: agenttype-sample
+  autoDeploy: true
+  workload:
+    container:
+      image: ghcr.io/openchoreo/samples/agent@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    endpoints:
+      a2a:
+        protocol: HTTP
+        port: 8080
+  systemPromptFrom:
+    configMapKeyRef:
+      name: agent-sample-prompt
+      key: prompt.md
