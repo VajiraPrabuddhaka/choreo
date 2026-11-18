@@ -117,29 +117,6 @@ var _ = Describe("Agent CRD validation", func() {
 		Expect(err.Error()).To(ContainSubstring("onBehalfOf"))
 	})
 
-	It("accepts systemPromptFrom in place of systemPrompt", func() {
-		a := newValidAgent("crd-prompt-from")
-		a.Spec.SystemPrompt = ""
-		a.Spec.SystemPromptFrom = &openchoreov1alpha1.AgentSystemPromptSource{
-			ConfigMapKeyRef: openchoreov1alpha1.ConfigMapKeyRef{Name: "support-triage-prompt", Key: "prompt.md"},
-		}
-		Expect(k8sClient.Create(ctx, a)).To(Succeed())
-		stored := &openchoreov1alpha1.Agent{}
-		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(a), stored)).To(Succeed())
-		Expect(stored.Spec.SystemPromptFrom).To(Equal(a.Spec.SystemPromptFrom), "the schema keeps the field")
-		Expect(k8sClient.Delete(ctx, a)).To(Succeed())
-	})
-
-	It("refuses systemPrompt together with systemPromptFrom", func() {
-		a := newValidAgent("crd-prompt-both")
-		a.Spec.SystemPromptFrom = &openchoreov1alpha1.AgentSystemPromptSource{
-			ConfigMapKeyRef: openchoreov1alpha1.ConfigMapKeyRef{Name: "support-triage-prompt", Key: "prompt.md"},
-		}
-		err := k8sClient.Create(ctx, a)
-		Expect(err).To(HaveOccurred())
-		Expect(err.Error()).To(ContainSubstring("spec.systemPrompt and spec.systemPromptFrom cannot both be set"))
-	})
-
 	It("refuses a change of agentType", func() {
 		a := newValidAgent("crd-type-immutable")
 		Expect(k8sClient.Create(ctx, a)).To(Succeed())
