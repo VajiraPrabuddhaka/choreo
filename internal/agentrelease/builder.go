@@ -3,7 +3,6 @@
 
 // Package agentrelease assembles the AgentRelease of an Agent: a frozen copy of the
 // type, the traits, the parameters, the workload, the entries and the pinned skills.
-// It also reads the system prompt out of a prompt file.
 package agentrelease
 
 import (
@@ -38,11 +37,6 @@ type BuildInput struct {
 
 	// Skills are the Agent's skills, pinned, in the order of the Agent.
 	Skills []openchoreov1alpha1.AgentReleaseSkill
-
-	// SystemPrompt is the system prompt that the caller read from the Agent's
-	// spec.systemPromptFrom, as ParseSystemPrompt returns it. The release freezes it
-	// when the Agent sets systemPromptFrom, and spec.systemPrompt otherwise.
-	SystemPrompt string
 }
 
 // BuildSpec assembles the spec of the AgentRelease of an Agent.
@@ -66,13 +60,6 @@ func BuildSpec(in BuildInput) (*openchoreov1alpha1.AgentReleaseSpec, error) {
 			return nil, fmt.Errorf("agent trait %q is missing", t.Name)
 		}
 	}
-	systemPrompt := in.Agent.Spec.SystemPrompt
-	if in.Agent.Spec.SystemPromptFrom != nil {
-		if in.SystemPrompt == "" {
-			return nil, fmt.Errorf("agent %q takes its system prompt from spec.systemPromptFrom, which is not read", in.Agent.Name)
-		}
-		systemPrompt = in.SystemPrompt
-	}
 
 	agentType := in.AgentType
 	if agentType.Kind == "" {
@@ -88,7 +75,7 @@ func BuildSpec(in BuildInput) (*openchoreov1alpha1.AgentReleaseSpec, error) {
 		Traits:       componentrelease.MergeTraits(in.Traits, in.ClusterTraits),
 		AgentProfile: buildProfile(in.Agent),
 		Workload:     *in.Agent.Spec.Workload.DeepCopy(),
-		Agent:        buildEntries(in.Agent, systemPrompt, in.ModelResourceTypes),
+		Agent:        buildEntries(in.Agent, in.ModelResourceTypes),
 		Skills:       in.Skills,
 	}, nil
 }
@@ -158,8 +145,8 @@ func buildProfile(agent *openchoreov1alpha1.Agent) *openchoreov1alpha1.Component
 
 // buildEntries freezes the system prompt, the models and the tools of the Agent. Each
 // model Resource carries the type of its Resource.
-func buildEntries(agent *openchoreov1alpha1.Agent, systemPrompt string, resourceTypes map[string]string) openchoreov1alpha1.AgentReleaseEntries {
-	entries := openchoreov1alpha1.AgentReleaseEntries{SystemPrompt: systemPrompt}
+func buildEntries(agent *openchoreov1alpha1.Agent, resourceTypes map[string]string) openchoreov1alpha1.AgentReleaseEntries {
+	entries := openchoreov1alpha1.AgentReleaseEntries{SystemPrompt: agent.Spec.SystemPrompt}
 	if models := agent.Spec.Models; models != nil {
 		for _, r := range models.Resources {
 			entries.Models.Resources = append(entries.Models.Resources, openchoreov1alpha1.AgentReleaseModelResource{
