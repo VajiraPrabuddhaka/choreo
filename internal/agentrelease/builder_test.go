@@ -93,6 +93,37 @@ func TestBuildSpec_MissingInputs(t *testing.T) {
 	assert.ErrorContains(t, err, `agent trait "hpa"`)
 }
 
+func TestBuildSpec_SystemPromptFrom(t *testing.T) {
+	in := newInput()
+	inline, err := BuildSpec(in)
+	require.NoError(t, err)
+
+	in.Agent.Spec.SystemPrompt = ""
+	in.Agent.Spec.SystemPromptFrom = &openchoreov1alpha1.AgentSystemPromptSource{
+		ConfigMapKeyRef: openchoreov1alpha1.ConfigMapKeyRef{Name: "support-triage-prompt", Key: "prompt.md"},
+	}
+	_, err = BuildSpec(in)
+	assert.ErrorContains(t, err, "spec.systemPromptFrom, which is not read")
+
+	in.SystemPrompt = "Triage incoming support tickets."
+	spec, err := BuildSpec(in)
+	require.NoError(t, err)
+	assert.Equal(t, "Triage incoming support tickets.", spec.Agent.SystemPrompt)
+	assert.Equal(t, ComputeHash(inline), ComputeHash(spec),
+		"the release holds the text and not its source, so the same text read from a ConfigMap cuts no release")
+
+	in.SystemPrompt = "Triage incoming support tickets, and hand invoices to the billing agent."
+	changed, err := BuildSpec(in)
+	require.NoError(t, err)
+	assert.NotEqual(t, ComputeHash(spec), ComputeHash(changed), "a change to the text read cuts a new release")
+
+	in = newInput()
+	in.SystemPrompt = "Ignored, as the Agent has no systemPromptFrom."
+	spec, err = BuildSpec(in)
+	require.NoError(t, err)
+	assert.Equal(t, "Triage incoming support tickets.", spec.Agent.SystemPrompt)
+}
+
 func TestComputeHash(t *testing.T) {
 	base, err := BuildSpec(newInput())
 	require.NoError(t, err)

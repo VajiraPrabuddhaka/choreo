@@ -49,6 +49,11 @@ const (
 	// digest.
 	ReasonSkillNotPinned controller.ConditionReason = "SkillNotPinned"
 
+	// ReasonSystemPromptNotResolved indicates the system prompt of spec.systemPromptFrom
+	// could not be read: the ConfigMap or the key does not exist, the frontmatter is
+	// not valid, or the prompt is empty or too large.
+	ReasonSystemPromptNotResolved controller.ConditionReason = "SystemPromptNotResolved"
+
 	// ReasonProjectNotFound indicates the Project does not exist.
 	ReasonProjectNotFound controller.ConditionReason = "ProjectNotFound"
 

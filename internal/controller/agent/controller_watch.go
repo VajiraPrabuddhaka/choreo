@@ -25,6 +25,10 @@ const (
 
 	// agentProjectIndex indexes an Agent by its project.
 	agentProjectIndex = "agent.spec.owner.projectName"
+
+	// agentSystemPromptConfigMapIndex indexes an Agent by the ConfigMap that holds its
+	// system prompt.
+	agentSystemPromptConfigMapIndex = "agent.spec.systemPromptFrom.configMapKeyRef.name"
 )
 
 // agentTypeRefKey returns the index key of an agent type reference.
@@ -56,6 +60,14 @@ func indexAgentProject(obj client.Object) []string {
 	return []string{obj.(*openchoreov1alpha1.Agent).Spec.Owner.ProjectName}
 }
 
+func indexAgentSystemPromptConfigMap(obj client.Object) []string {
+	a := obj.(*openchoreov1alpha1.Agent)
+	if a.Spec.SystemPromptFrom == nil {
+		return nil
+	}
+	return []string{a.Spec.SystemPromptFrom.ConfigMapKeyRef.Name}
+}
+
 func (r *Reconciler) setupIndexes(ctx context.Context, mgr ctrl.Manager) error {
 	indexer := mgr.GetFieldIndexer()
 	if err := indexer.IndexField(ctx, &openchoreov1alpha1.Agent{}, agentTypeRefIndex, indexAgentTypeRef); err != nil {
@@ -64,7 +76,10 @@ func (r *Reconciler) setupIndexes(ctx context.Context, mgr ctrl.Manager) error {
 	if err := indexer.IndexField(ctx, &openchoreov1alpha1.Agent{}, agentModelResourceIndex, indexAgentModelResources); err != nil {
 		return err
 	}
-	return indexer.IndexField(ctx, &openchoreov1alpha1.Agent{}, agentProjectIndex, indexAgentProject)
+	if err := indexer.IndexField(ctx, &openchoreov1alpha1.Agent{}, agentProjectIndex, indexAgentProject); err != nil {
+		return err
+	}
+	return indexer.IndexField(ctx, &openchoreov1alpha1.Agent{}, agentSystemPromptConfigMapIndex, indexAgentSystemPromptConfigMap)
 }
 
 // listAgents returns a request for each Agent that matches opts.
@@ -109,6 +124,13 @@ func (r *Reconciler) agentsForResource(ctx context.Context, obj client.Object) [
 func (r *Reconciler) agentsForProject(ctx context.Context, obj client.Object) []reconcile.Request {
 	return r.listAgents(ctx, client.InNamespace(obj.GetNamespace()),
 		client.MatchingFields{agentProjectIndex: obj.GetName()})
+}
+
+// agentsForConfigMap maps a ConfigMap to the Agents that read their system prompt from
+// it. The watch passes only the ConfigMap's metadata, which is enough to find them.
+func (r *Reconciler) agentsForConfigMap(ctx context.Context, obj client.Object) []reconcile.Request {
+	return r.listAgents(ctx, client.InNamespace(obj.GetNamespace()),
+		client.MatchingFields{agentSystemPromptConfigMapIndex: obj.GetName()})
 }
 
 // agentWithSameName maps a Component to the Agent of the same name, which cannot
