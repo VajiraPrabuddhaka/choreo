@@ -76,6 +76,7 @@ type Container struct {
 
 	// File configurations.
 	// +optional
+	// +kubebuilder:validation:MaxItems=100
 	Files []FileVar `json:"files,omitempty"`
 }
 

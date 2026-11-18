@@ -50,6 +50,8 @@ const (
 // AgentSpec defines the desired state of Agent.
 // +kubebuilder:validation:XValidation:rule="!(has(self.workload) && has(self.workflow))",message="spec.workload and spec.workflow cannot both be set; a build writes a Workload object"
 // +kubebuilder:validation:XValidation:rule="!has(self.autoBuild) || !self.autoBuild || has(self.workflow)",message="spec.autoBuild needs spec.workflow"
+// +kubebuilder:validation:XValidation:rule="!has(self.systemPrompt) || !has(self.systemPrompt.valueFrom) || (has(self.workload) && has(self.workload.container.files) && self.workload.container.files.exists(f, f.key == self.systemPrompt.valueFrom.workloadFile))",message="spec.systemPrompt.valueFrom.workloadFile needs a file with that key in spec.workload.container.files"
+// +kubebuilder:validation:XValidation:rule="!has(self.systemPrompt) || !has(self.systemPrompt.valueFrom) || !has(self.workload) || !has(self.workload.container.files) || self.workload.container.files.all(f, f.key != self.systemPrompt.valueFrom.workloadFile || has(f.value))",message="spec.systemPrompt.valueFrom.workloadFile needs a file with an inline value; the controller cannot read a file from secretKeyRef"
 type AgentSpec struct {
 	// Owner is the project of the agent.
 	// +kubebuilder:validation:Required
@@ -87,11 +89,11 @@ type AgentSpec struct {
 	// +optional
 	Traits []ComponentTrait `json:"traits,omitempty"`
 
-	// SystemPrompt is the system prompt of the agent. The release freezes it, and
-	// the type decides how it reaches the runtime.
+	// SystemPrompt is the system prompt of the agent, inline in value or read from a
+	// file of the workload with valueFrom. The release freezes the text, and the type
+	// decides how it reaches the runtime.
 	// +optional
-	// +kubebuilder:validation:MaxLength=65536
-	SystemPrompt string `json:"systemPrompt,omitempty"`
+	SystemPrompt *AgentSystemPrompt `json:"systemPrompt,omitempty"`
 
 	// Models are the models that the agent calls. A model is always called as the
 	// agent itself.
@@ -117,6 +119,35 @@ type AgentOwner struct {
 	// ProjectName is the name of the project.
 	// +kubebuilder:validation:MinLength=1
 	ProjectName string `json:"projectName"`
+}
+
+// AgentSystemPrompt is the system prompt of an Agent. Exactly one of value and
+// valueFrom is set.
+// +kubebuilder:validation:XValidation:rule="has(self.value) != has(self.valueFrom)",message="set exactly one of value and valueFrom"
+type AgentSystemPrompt struct {
+	// Value is the text of the prompt.
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=65536
+	Value string `json:"value,omitempty"`
+
+	// ValueFrom reads the prompt from a file of the Agent's workload.
+	// +optional
+	ValueFrom *AgentSystemPromptValueFrom `json:"valueFrom,omitempty"`
+}
+
+// AgentSystemPromptValueFrom is where the system prompt of an Agent is read from.
+type AgentSystemPromptValueFrom struct {
+	// WorkloadFile is the key of a file in spec.workload.container.files that holds
+	// the prompt, such as a prompt.md of the agent's source. The file needs an inline
+	// value, as a file from secretKeyRef cannot be read. When the text starts with a
+	// YAML frontmatter block (a first line of "---" up to the next "---" line), the
+	// block is removed and the text after it is the prompt. The prompt cannot be empty
+	// or larger than 65536 bytes.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	WorkloadFile string `json:"workloadFile"`
 }
 
 // AgentModels lists the models that an agent calls.

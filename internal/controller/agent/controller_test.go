@@ -62,7 +62,7 @@ func agentFor(name string) *openchoreov1alpha1.Agent {
 					"a2a": {Protocol: openchoreov1alpha1.EndpointProtocolHTTP, Port: 8080, AppProtocol: "a2a"},
 				},
 			},
-			SystemPrompt: "Triage incoming support tickets.",
+			SystemPrompt: &openchoreov1alpha1.AgentSystemPrompt{Value: "Triage incoming support tickets."},
 			Parameters:   &runtime.RawExtension{Raw: []byte(`{"maxTurns":15}`)},
 			Models: &openchoreov1alpha1.AgentModels{
 				Resources: []openchoreov1alpha1.WorkloadResourceDependency{{
@@ -163,7 +163,9 @@ var _ = Describe("Agent Controller", Ordered, func() {
 			if err := k8sClient.Get(ctx, key, a); err != nil {
 				return err
 			}
-			a.Spec.SystemPrompt = "Triage incoming support tickets, and hand invoices to the billing agent."
+			a.Spec.SystemPrompt = &openchoreov1alpha1.AgentSystemPrompt{
+				Value: "Triage incoming support tickets, and hand invoices to the billing agent.",
+			}
 			return k8sClient.Update(ctx, a)
 		}, timeout, interval).Should(Succeed())
 
