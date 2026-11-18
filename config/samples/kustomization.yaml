@@ -60,6 +60,7 @@ resources:
   - openchoreo_v1alpha1_agenttype.yaml
   - openchoreo_v1alpha1_clusteragenttype.yaml
   - openchoreo_v1alpha1_agent.yaml
+  - openchoreo_v1alpha1_agent_systempromptfrom.yaml
   - openchoreo_v1alpha1_agentrelease.yaml
   - openchoreo_v1alpha1_agentreleasebinding.yaml
 # +kubebuilder:scaffold:manifestskustomizesamples
