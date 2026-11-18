@@ -199,6 +199,7 @@ func (r *Reconciler) readObservedResources(ctx context.Context, planeClient clie
 		}
 
 		status.Status, status.HealthStatus = liveStatusAndHealth(logger, entry.id, live.GroupVersionKind(), live)
+		status.Generation = live.GetGeneration()
 		status.LastObservedTime = nextLastObservedTime(prev[observedStatusKeyOf(&status)], status.Status, status.HealthStatus)
 		result.statuses = append(result.statuses, status)
 		result.live = append(result.live, live)

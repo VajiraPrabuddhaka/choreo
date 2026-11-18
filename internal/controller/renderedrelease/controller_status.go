@@ -115,10 +115,12 @@ func (r *Reconciler) buildResourceStatus(ctx context.Context, old *openchoreov1a
 
 		var resourceStatus *runtime.RawExtension
 		var lastObservedTime *metav1.Time
+		var generation int64
 		healthStatus := openchoreov1alpha1.HealthStatusUnknown
 
 		if liveResource, found := liveIndex.lookup(desiredObj); found {
 			resourceStatus, healthStatus = liveStatusAndHealth(logger, resourceID, gvk, liveResource)
+			generation = liveResource.GetGeneration()
 
 			// The live snapshot can predate the apply this reconcile just made:
 			// server-side apply is a quorum write, while List is served from the
@@ -148,6 +150,7 @@ func (r *Reconciler) buildResourceStatus(ctx context.Context, old *openchoreov1a
 			Namespace:        desiredObj.GetNamespace(),
 			Status:           resourceStatus,
 			HealthStatus:     healthStatus,
+			Generation:       generation,
 			LastObservedTime: lastObservedTime,
 		}
 

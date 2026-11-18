@@ -1684,6 +1684,21 @@ func TestBuildResourceStatus(t *testing.T) {
 			t.Error("expected non-nil LastObservedTime")
 		}
 	})
+
+	t.Run("records the live generation, and none for a resource not observed yet", func(t *testing.T) {
+		desired := buildResourcesDesired("res-1", "my-cm")
+		live := buildResourcesLive("res-1", "my-cm", map[string]interface{}{"observedGeneration": int64(3)})
+		live.SetGeneration(4)
+		result := r.buildResourceStatus(ctx, emptyRelease, []*unstructured.Unstructured{desired}, []*unstructured.Unstructured{live})
+		if len(result) != 1 || result[0].Generation != 4 {
+			t.Fatalf("expected generation 4, got %+v", result)
+		}
+
+		result = r.buildResourceStatus(ctx, emptyRelease, []*unstructured.Unstructured{desired}, nil)
+		if len(result) != 1 || result[0].Generation != 0 {
+			t.Fatalf("expected no generation for an unobserved resource, got %+v", result)
+		}
+	})
 }
 
 func TestBuildResourceStatusStatusMarshaling(t *testing.T) {
