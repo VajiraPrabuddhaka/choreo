@@ -3,6 +3,7 @@
 
 // Package agentrelease assembles the AgentRelease of an Agent: a frozen copy of the
 // type, the traits, the parameters, the workload, the entries and the pinned skills.
+// It also reads the system prompt out of a workload file.
 package agentrelease
 
 import (
@@ -65,6 +66,10 @@ func BuildSpec(in BuildInput) (*openchoreov1alpha1.AgentReleaseSpec, error) {
 	if agentType.Kind == "" {
 		agentType.Kind = openchoreov1alpha1.AgentTypeRefKindAgentType
 	}
+	entries, err := buildEntries(in.Agent, in.ModelResourceTypes)
+	if err != nil {
+		return nil, err
+	}
 
 	return &openchoreov1alpha1.AgentReleaseSpec{
 		Owner: openchoreov1alpha1.AgentReleaseOwner{
@@ -75,7 +80,7 @@ func BuildSpec(in BuildInput) (*openchoreov1alpha1.AgentReleaseSpec, error) {
 		Traits:       componentrelease.MergeTraits(in.Traits, in.ClusterTraits),
 		AgentProfile: buildProfile(in.Agent),
 		Workload:     *in.Agent.Spec.Workload.DeepCopy(),
-		Agent:        buildEntries(in.Agent, in.ModelResourceTypes),
+		Agent:        entries,
 		Skills:       in.Skills,
 	}, nil
 }
@@ -143,13 +148,15 @@ func buildProfile(agent *openchoreov1alpha1.Agent) *openchoreov1alpha1.Component
 	}
 }
 
-// buildEntries freezes the system prompt, the models and the tools of the Agent. Each
-// model Resource carries the type of its Resource.
-func buildEntries(agent *openchoreov1alpha1.Agent, resourceTypes map[string]string) openchoreov1alpha1.AgentReleaseEntries {
-	entries := openchoreov1alpha1.AgentReleaseEntries{}
-	if prompt := agent.Spec.SystemPrompt; prompt != nil {
-		entries.SystemPrompt = prompt.Value
+// buildEntries freezes the system prompt, the models and the tools of the Agent. The
+// system prompt is read from its workload file when it names one, and each model
+// Resource carries the type of its Resource.
+func buildEntries(agent *openchoreov1alpha1.Agent, resourceTypes map[string]string) (openchoreov1alpha1.AgentReleaseEntries, error) {
+	systemPrompt, err := ResolveSystemPrompt(agent)
+	if err != nil {
+		return openchoreov1alpha1.AgentReleaseEntries{}, fmt.Errorf("system prompt of agent %q: %w", agent.Name, err)
 	}
+	entries := openchoreov1alpha1.AgentReleaseEntries{SystemPrompt: systemPrompt}
 	if models := agent.Spec.Models; models != nil {
 		for _, r := range models.Resources {
 			entries.Models.Resources = append(entries.Models.Resources, openchoreov1alpha1.AgentReleaseModelResource{
@@ -164,5 +171,5 @@ func buildEntries(agent *openchoreov1alpha1.Agent, resourceTypes map[string]stri
 	if agent.Spec.Tools != nil {
 		entries.Tools = *agent.Spec.Tools.DeepCopy()
 	}
-	return entries
+	return entries, nil
 }

@@ -93,6 +93,36 @@ func TestBuildSpec_MissingInputs(t *testing.T) {
 	assert.ErrorContains(t, err, `agent trait "hpa"`)
 }
 
+func TestBuildSpec_SystemPrompt(t *testing.T) {
+	const prompt = "---\nname: support-triage\n---\n\nTriage incoming support tickets.\n"
+
+	in := newInput()
+	in.Agent.Spec.SystemPrompt.Value = prompt
+	spec, err := BuildSpec(in)
+	require.NoError(t, err)
+	assert.Equal(t, prompt, spec.Agent.SystemPrompt, "an inline value is frozen as it is")
+
+	in = newInput()
+	in.Agent.Spec.Workload.Container.Files = []openchoreov1alpha1.FileVar{{Key: "prompt.md", MountPath: "/etc/agent", Value: prompt}}
+	in.Agent.Spec.SystemPrompt = &openchoreov1alpha1.AgentSystemPrompt{
+		ValueFrom: &openchoreov1alpha1.AgentSystemPromptValueFrom{WorkloadFile: "prompt.md"},
+	}
+	spec, err = BuildSpec(in)
+	require.NoError(t, err)
+	assert.Equal(t, "Triage incoming support tickets.\n", spec.Agent.SystemPrompt, "a workload file is frozen without its frontmatter")
+	assert.Equal(t, prompt, spec.Workload.Container.Files[0].Value, "the workload keeps the file as it is")
+
+	in.Agent.Spec.SystemPrompt.ValueFrom.WorkloadFile = "system-prompt.md"
+	_, err = BuildSpec(in)
+	assert.ErrorContains(t, err, `system prompt of agent "support-triage": spec.workload.container.files has no file "system-prompt.md"`)
+
+	in = newInput()
+	in.Agent.Spec.SystemPrompt = nil
+	spec, err = BuildSpec(in)
+	require.NoError(t, err)
+	assert.Empty(t, spec.Agent.SystemPrompt, "an Agent without a system prompt has an empty one")
+}
+
 func TestComputeHash(t *testing.T) {
 	base, err := BuildSpec(newInput())
 	require.NoError(t, err)

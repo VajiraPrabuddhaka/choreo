@@ -42,6 +42,10 @@ const (
 	// ReasonWorkloadNotFound indicates the Agent has no workload.
 	ReasonWorkloadNotFound controller.ConditionReason = "WorkloadNotFound"
 
+	// ReasonSystemPromptNotResolved indicates the system prompt cannot be read from the
+	// workload file that it names.
+	ReasonSystemPromptNotResolved controller.ConditionReason = "SystemPromptNotResolved"
+
 	// ReasonResourceNotFound indicates a model Resource does not exist.
 	ReasonResourceNotFound controller.ConditionReason = "ResourceNotFound"
 
