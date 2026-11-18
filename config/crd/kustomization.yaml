@@ -49,6 +49,11 @@ resources:
   - bases/openchoreo.dev_endpoints.yaml
   - bases/openchoreo.dev_endpointreleases.yaml
   - bases/openchoreo.dev_endpointreleasebindings.yaml
+  - bases/openchoreo.dev_agenttypes.yaml
+  - bases/openchoreo.dev_clusteragenttypes.yaml
+  - bases/openchoreo.dev_agents.yaml
+  - bases/openchoreo.dev_agentreleases.yaml
+  - bases/openchoreo.dev_agentreleasebindings.yaml
 # +kubebuilder:scaffold:crdkustomizeresource
 
 # patches:

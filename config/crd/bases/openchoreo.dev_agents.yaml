@@ -1,0 +1,1024 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.23.0
+  name: agents.openchoreo.dev
+spec:
+  group: openchoreo.dev
+  names:
+    kind: Agent
+    listKind: AgentList
+    plural: agents
+    singular: agent
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.owner.projectName
+      name: Project
+      type: string
+    - jsonPath: .spec.agentType.name
+      name: AgentType
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.latestRelease.name
+      name: Release
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          Agent is the Schema for the agents API. A developer writes it to run an AI agent:
+          it names an AgentType and says what the agent is, with its system prompt, models,
+          tools and skills. The AgentType decides how the agent runs.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: AgentSpec defines the desired state of Agent.
+            properties:
+              agentType:
+                description: |-
+                  AgentType is the type of the agent. To run the agent on another type, delete
+                  the Agent and create it again under the same name.
+                properties:
+                  kind:
+                    default: AgentType
+                    description: Kind is the kind of the type (AgentType or ClusterAgentType).
+                    enum:
+                    - AgentType
+                    - ClusterAgentType
+                    type: string
+                  name:
+                    description: Name is the name of the type (e.g., agent-service).
+                    minLength: 1
+                    pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                    type: string
+                required:
+                - name
+                type: object
+                x-kubernetes-validations:
+                - message: spec.agentType cannot be changed after creation
+                  rule: self == oldSelf
+              autoBuild:
+                description: AutoBuild builds when code is pushed to the repository.
+                  It needs workflow.
+                type: boolean
+              autoDeploy:
+                description: |-
+                  AutoDeploy deploys each new release to the first environment of the project's
+                  deployment pipeline.
+                type: boolean
+              models:
+                description: |-
+                  Models are the models that the agent calls. A model is always called as the
+                  agent itself.
+                properties:
+                  endpoints:
+                    description: |-
+                      Endpoints are models that another Component serves, such as a proxy in front of
+                      a hosted provider that holds the provider's key.
+                    items:
+                      description: WorkloadConnection represents a connection to another
+                        component's endpoint.
+                      properties:
+                        component:
+                          description: Component is the target component name.
+                          minLength: 1
+                          type: string
+                        envBindings:
+                          description: EnvBindings maps semantic URL components to
+                            environment variable names.
+                          properties:
+                            address:
+                              description: |-
+                                Address is the env var name for the protocol-appropriate connection string.
+                                For HTTP/HTTPS/WS/WSS: scheme://host:port/basePath
+                                For gRPC/TCP/UDP: host:port
+                              type: string
+                            basePath:
+                              description: BasePath is the optional env var name for
+                                just the base path.
+                              type: string
+                            host:
+                              description: Host is the optional env var name for just
+                                the hostname.
+                              type: string
+                            port:
+                              description: Port is the optional env var name for just
+                                the port number.
+                              type: string
+                          type: object
+                        name:
+                          description: Name is the target endpoint name on the target
+                            component.
+                          minLength: 1
+                          type: string
+                        project:
+                          description: |-
+                            Project is the target component's project name.
+                            If empty, defaults to the same project as the consumer.
+                            Required when namespace is specified.
+                          type: string
+                        releaseLine:
+                          description: |-
+                            ReleaseLine is the target component's release line. Empty targets its main line.
+                            It never follows the consumer's own line.
+                          maxLength: 63
+                          pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                          type: string
+                          x-kubernetes-validations:
+                          - message: main is the implicit line; omit releaseLine for
+                              it
+                            rule: self != 'main'
+                          - message: default is a reserved name; omit releaseLine
+                              for the main line
+                            rule: self != 'default'
+                        visibility:
+                          description: Visibility is the visibility level at which
+                            this connection consumes the endpoint.
+                          enum:
+                          - project
+                          - namespace
+                          type: string
+                      required:
+                      - component
+                      - envBindings
+                      - name
+                      - visibility
+                      type: object
+                    maxItems: 20
+                    type: array
+                  resources:
+                    description: |-
+                      Resources are models that Resources of the agent's project provide. The
+                      outputs of each Resource reach the agent under the env names in envBindings.
+                    items:
+                      description: |-
+                        WorkloadResourceDependency represents a dependency on a project-bound Resource. Output names
+                        declared on the referenced ResourceType are wired into the consuming container as env vars
+                        (envBindings) and file mounts (fileBindings). Outputs not listed in either map are ignored.
+                      properties:
+                        envBindings:
+                          additionalProperties:
+                            type: string
+                          description: |-
+                            EnvBindings maps a ResourceType output name to a container environment variable name.
+                            The output's source kind (value, secretKeyRef, configMapKeyRef) determines whether the
+                            resulting env var is a literal or a valueFrom reference.
+                          maxProperties: 50
+                          type: object
+                          x-kubernetes-validations:
+                          - message: envBindings keys (output names) and values (env
+                              var names) cannot be empty
+                            rule: self.all(k, k.size() > 0 && self[k].size() > 0)
+                        fileBindings:
+                          additionalProperties:
+                            type: string
+                          description: |-
+                            FileBindings maps a ResourceType output name to a container mount path. The referenced
+                            output's source kind must be secretKeyRef or configMapKeyRef; value-kind outputs cannot
+                            be mounted as files because there is no DP-side object to mount.
+                          maxProperties: 50
+                          type: object
+                          x-kubernetes-validations:
+                          - message: fileBindings keys (output names) and values (mount
+                              paths) cannot be empty
+                            rule: self.all(k, k.size() > 0 && self[k].size() > 0)
+                        ref:
+                          description: |-
+                            Ref is the name of the Resource to consume. The Resource must live in the same project as
+                            the consuming Component (cross-project consumption is deferred to a later release).
+                          minLength: 1
+                          type: string
+                      required:
+                      - ref
+                      type: object
+                    maxItems: 20
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - ref
+                    x-kubernetes-list-type: map
+                type: object
+              owner:
+                description: Owner is the project of the agent.
+                properties:
+                  projectName:
+                    description: ProjectName is the name of the project.
+                    minLength: 1
+                    type: string
+                required:
+                - projectName
+                type: object
+                x-kubernetes-validations:
+                - message: spec.owner is immutable
+                  rule: self == oldSelf
+              parameters:
+                description: Parameters are values for the type's parameters schema.
+                x-kubernetes-preserve-unknown-fields: true
+              systemPrompt:
+                description: |-
+                  SystemPrompt is the system prompt of the agent. The release freezes it, and
+                  the type decides how it reaches the runtime.
+                maxLength: 65536
+                type: string
+              tools:
+                description: Tools are the MCP servers and the other agents that the
+                  agent calls.
+                properties:
+                  a2a:
+                    description: A2A are the other agents that the agent calls over
+                      A2A.
+                    items:
+                      description: AgentA2ATool is another agent that an agent calls
+                        over A2A.
+                      properties:
+                        agent:
+                          description: Agent is the name of the target Agent.
+                          minLength: 1
+                          type: string
+                        envBindings:
+                          description: EnvBindings names the env vars that receive
+                            the resolved address.
+                          properties:
+                            address:
+                              description: |-
+                                Address is the env var name for the protocol-appropriate connection string.
+                                For HTTP/HTTPS/WS/WSS: scheme://host:port/basePath
+                                For gRPC/TCP/UDP: host:port
+                              type: string
+                            basePath:
+                              description: BasePath is the optional env var name for
+                                just the base path.
+                              type: string
+                            host:
+                              description: Host is the optional env var name for just
+                                the hostname.
+                              type: string
+                            port:
+                              description: Port is the optional env var name for just
+                                the port number.
+                              type: string
+                          type: object
+                        name:
+                          description: Name is the name of the endpoint on the target
+                            Agent.
+                          minLength: 1
+                          type: string
+                        onBehalfOf:
+                          default: self
+                          description: |-
+                            OnBehalfOf says in whose name the agent calls the target: self (the default)
+                            or caller.
+                          enum:
+                          - self
+                          - caller
+                          type: string
+                        project:
+                          description: |-
+                            Project is the project of the target Agent. If empty, it is the calling
+                            agent's project.
+                          type: string
+                        releaseLine:
+                          description: ReleaseLine is the target Agent's release line.
+                            Empty targets its main line.
+                          maxLength: 63
+                          pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                          type: string
+                          x-kubernetes-validations:
+                          - message: main is the implicit line; omit releaseLine for
+                              it
+                            rule: self != 'main'
+                          - message: default is a reserved name; omit releaseLine
+                              for the main line
+                            rule: self != 'default'
+                        visibility:
+                          description: Visibility is the visibility level at which
+                            the agent consumes the endpoint.
+                          enum:
+                          - project
+                          - namespace
+                          type: string
+                      required:
+                      - agent
+                      - envBindings
+                      - name
+                      - visibility
+                      type: object
+                    maxItems: 50
+                    type: array
+                  mcp:
+                    description: MCP are the MCP servers that the agent calls.
+                    items:
+                      description: |-
+                        AgentMCPTool is an MCP server that an agent calls. Each entry asks for a
+                        credential for the server and a network path to it. The owners of the server
+                        decide whether to accept the agent.
+                      properties:
+                        component:
+                          description: Component is the target component name.
+                          minLength: 1
+                          type: string
+                        envBindings:
+                          description: EnvBindings maps semantic URL components to
+                            environment variable names.
+                          properties:
+                            address:
+                              description: |-
+                                Address is the env var name for the protocol-appropriate connection string.
+                                For HTTP/HTTPS/WS/WSS: scheme://host:port/basePath
+                                For gRPC/TCP/UDP: host:port
+                              type: string
+                            basePath:
+                              description: BasePath is the optional env var name for
+                                just the base path.
+                              type: string
+                            host:
+                              description: Host is the optional env var name for just
+                                the hostname.
+                              type: string
+                            port:
+                              description: Port is the optional env var name for just
+                                the port number.
+                              type: string
+                          type: object
+                        name:
+                          description: Name is the target endpoint name on the target
+                            component.
+                          minLength: 1
+                          type: string
+                        onBehalfOf:
+                          default: self
+                          description: |-
+                            OnBehalfOf says in whose name the agent calls the server: self (the default)
+                            or caller.
+                          enum:
+                          - self
+                          - caller
+                          type: string
+                        project:
+                          description: |-
+                            Project is the target component's project name.
+                            If empty, defaults to the same project as the consumer.
+                            Required when namespace is specified.
+                          type: string
+                        releaseLine:
+                          description: |-
+                            ReleaseLine is the target component's release line. Empty targets its main line.
+                            It never follows the consumer's own line.
+                          maxLength: 63
+                          pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                          type: string
+                          x-kubernetes-validations:
+                          - message: main is the implicit line; omit releaseLine for
+                              it
+                            rule: self != 'main'
+                          - message: default is a reserved name; omit releaseLine
+                              for the main line
+                            rule: self != 'default'
+                        tools:
+                          description: |-
+                            Tools are the tools of the server that the agent uses. A type can require the
+                            list.
+                          items:
+                            type: string
+                          maxItems: 100
+                          type: array
+                          x-kubernetes-list-type: set
+                        visibility:
+                          description: Visibility is the visibility level at which
+                            this connection consumes the endpoint.
+                          enum:
+                          - project
+                          - namespace
+                          type: string
+                      required:
+                      - component
+                      - envBindings
+                      - name
+                      - visibility
+                      type: object
+                    maxItems: 50
+                    type: array
+                type: object
+              traits:
+                description: |-
+                  Traits are traits that the developer attaches. Each has to be in the type's
+                  allowedTraits.
+                items:
+                  description: ComponentTrait represents an trait instance attached
+                    to a component
+                  properties:
+                    instanceName:
+                      description: |-
+                        InstanceName uniquely identifies this trait instance within the component
+                        Allows the same trait to be used multiple times with different configurations
+                        Must be unique across all traits in the component
+                        It must be a DNS-1123 label (lowercase letters, digits and '-', at most 63 characters),
+                        because traits use it in resource and volume names.
+                      maxLength: 63
+                      minLength: 1
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                    kind:
+                      default: Trait
+                      description: Kind is the kind of trait (Trait or ClusterTrait)
+                      enum:
+                      - Trait
+                      - ClusterTrait
+                      type: string
+                    name:
+                      description: Name is the name of the Trait resource to use
+                      minLength: 1
+                      type: string
+                    parameters:
+                      description: |-
+                        Parameters contains the trait parameter values
+                        The schema for these values is defined in the Trait's parameters schema
+                      x-kubernetes-preserve-unknown-fields: true
+                  required:
+                  - instanceName
+                  - name
+                  type: object
+                type: array
+              workflow:
+                description: |-
+                  Workflow is the workflow that builds the image. It has to be in the type's
+                  allowedWorkflows. It cannot be set together with workload.
+                properties:
+                  kind:
+                    default: ClusterWorkflow
+                    description: Kind is the kind of workflow (Workflow or ClusterWorkflow).
+                    enum:
+                    - Workflow
+                    - ClusterWorkflow
+                    type: string
+                  name:
+                    description: |-
+                      Name references the Workflow or ClusterWorkflow CR to use for building the component.
+                      The Workflow must be in the allowedWorkflows list of the ComponentType.
+                    minLength: 1
+                    type: string
+                  parameters:
+                    description: |-
+                      Parameters contains the developer-provided values for the flexible parameter schema
+                      defined in the referenced Workflow CR.
+
+                      These values are validated against the Workflow's parameter schema.
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+                required:
+                - name
+                type: object
+              workload:
+                description: |-
+                  Workload is the workload of the agent, inline. It takes the place of a
+                  Workload object, and it cannot be set together with workflow.
+                properties:
+                  container:
+                    description: Container defines the container specification for
+                      this workload.
+                    properties:
+                      args:
+                        items:
+                          type: string
+                        type: array
+                      command:
+                        description: Container entrypoint & args.
+                        items:
+                          type: string
+                        type: array
+                      env:
+                        description: Explicit environment variables.
+                        items:
+                          description: EnvVar represents an environment variable present
+                            in the container.
+                          properties:
+                            key:
+                              description: The environment variable key.
+                              type: string
+                            value:
+                              description: |-
+                                The literal value of the environment variable.
+                                Mutually exclusive with valueFrom.
+                              type: string
+                            valueFrom:
+                              description: |-
+                                Extract the environment variable value from another resource.
+                                Mutually exclusive with value.
+                              properties:
+                                secretKeyRef:
+                                  description: Reference to a secret resource.
+                                  properties:
+                                    key:
+                                      minLength: 1
+                                      type: string
+                                    name:
+                                      minLength: 1
+                                      type: string
+                                  required:
+                                  - key
+                                  - name
+                                  type: object
+                              type: object
+                          required:
+                          - key
+                          type: object
+                          x-kubernetes-validations:
+                          - message: value and valueFrom are mutually exclusive
+                            rule: '!(has(self.value) && has(self.valueFrom))'
+                        type: array
+                      files:
+                        description: File configurations.
+                        items:
+                          description: FileVar represents a file configuration in
+                            a container.
+                          properties:
+                            key:
+                              description: The file key/name.
+                              type: string
+                            mountPath:
+                              description: The mount path where the file will be mounted.
+                              type: string
+                            value:
+                              description: |-
+                                The literal content of the file.
+                                Mutually exclusive with valueFrom.
+                              type: string
+                            valueFrom:
+                              description: |-
+                                Extract the environment variable value from another resource.
+                                Mutually exclusive with value.
+                              properties:
+                                secretKeyRef:
+                                  description: Reference to a secret resource.
+                                  properties:
+                                    key:
+                                      minLength: 1
+                                      type: string
+                                    name:
+                                      minLength: 1
+                                      type: string
+                                  required:
+                                  - key
+                                  - name
+                                  type: object
+                              type: object
+                          required:
+                          - key
+                          - mountPath
+                          type: object
+                          x-kubernetes-validations:
+                          - message: value and valueFrom are mutually exclusive
+                            rule: '!(has(self.value) && has(self.valueFrom))'
+                        type: array
+                      image:
+                        description: OCI image to run (digest or tag).
+                        minLength: 1
+                        type: string
+                    required:
+                    - image
+                    type: object
+                  dependencies:
+                    description: Dependencies define the dependencies of this workload
+                      on other components.
+                    properties:
+                      endpoints:
+                        description: Endpoints define how this workload consumes endpoints
+                          from other components.
+                        items:
+                          description: WorkloadConnection represents a connection
+                            to another component's endpoint.
+                          properties:
+                            component:
+                              description: Component is the target component name.
+                              minLength: 1
+                              type: string
+                            envBindings:
+                              description: EnvBindings maps semantic URL components
+                                to environment variable names.
+                              properties:
+                                address:
+                                  description: |-
+                                    Address is the env var name for the protocol-appropriate connection string.
+                                    For HTTP/HTTPS/WS/WSS: scheme://host:port/basePath
+                                    For gRPC/TCP/UDP: host:port
+                                  type: string
+                                basePath:
+                                  description: BasePath is the optional env var name
+                                    for just the base path.
+                                  type: string
+                                host:
+                                  description: Host is the optional env var name for
+                                    just the hostname.
+                                  type: string
+                                port:
+                                  description: Port is the optional env var name for
+                                    just the port number.
+                                  type: string
+                              type: object
+                            name:
+                              description: Name is the target endpoint name on the
+                                target component.
+                              minLength: 1
+                              type: string
+                            project:
+                              description: |-
+                                Project is the target component's project name.
+                                If empty, defaults to the same project as the consumer.
+                                Required when namespace is specified.
+                              type: string
+                            releaseLine:
+                              description: |-
+                                ReleaseLine is the target component's release line. Empty targets its main line.
+                                It never follows the consumer's own line.
+                              maxLength: 63
+                              pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                              type: string
+                              x-kubernetes-validations:
+                              - message: main is the implicit line; omit releaseLine
+                                  for it
+                                rule: self != 'main'
+                              - message: default is a reserved name; omit releaseLine
+                                  for the main line
+                                rule: self != 'default'
+                            visibility:
+                              description: Visibility is the visibility level at which
+                                this connection consumes the endpoint.
+                              enum:
+                              - project
+                              - namespace
+                              type: string
+                          required:
+                          - component
+                          - envBindings
+                          - name
+                          - visibility
+                          type: object
+                        maxItems: 50
+                        type: array
+                      resources:
+                        description: |-
+                          Resources define how this workload consumes outputs from project-bound Resources.
+                          Each entry references a Resource by name and binds named outputs of the resolved
+                          ResourceReleaseBinding to container env vars (envBindings) and file mounts (fileBindings).
+                        items:
+                          description: |-
+                            WorkloadResourceDependency represents a dependency on a project-bound Resource. Output names
+                            declared on the referenced ResourceType are wired into the consuming container as env vars
+                            (envBindings) and file mounts (fileBindings). Outputs not listed in either map are ignored.
+                          properties:
+                            envBindings:
+                              additionalProperties:
+                                type: string
+                              description: |-
+                                EnvBindings maps a ResourceType output name to a container environment variable name.
+                                The output's source kind (value, secretKeyRef, configMapKeyRef) determines whether the
+                                resulting env var is a literal or a valueFrom reference.
+                              maxProperties: 50
+                              type: object
+                              x-kubernetes-validations:
+                              - message: envBindings keys (output names) and values
+                                  (env var names) cannot be empty
+                                rule: self.all(k, k.size() > 0 && self[k].size() >
+                                  0)
+                            fileBindings:
+                              additionalProperties:
+                                type: string
+                              description: |-
+                                FileBindings maps a ResourceType output name to a container mount path. The referenced
+                                output's source kind must be secretKeyRef or configMapKeyRef; value-kind outputs cannot
+                                be mounted as files because there is no DP-side object to mount.
+                              maxProperties: 50
+                              type: object
+                              x-kubernetes-validations:
+                              - message: fileBindings keys (output names) and values
+                                  (mount paths) cannot be empty
+                                rule: self.all(k, k.size() > 0 && self[k].size() >
+                                  0)
+                            ref:
+                              description: |-
+                                Ref is the name of the Resource to consume. The Resource must live in the same project as
+                                the consuming Component (cross-project consumption is deferred to a later release).
+                              minLength: 1
+                              type: string
+                          required:
+                          - ref
+                          type: object
+                        maxItems: 50
+                        type: array
+                        x-kubernetes-list-map-keys:
+                        - ref
+                        x-kubernetes-list-type: map
+                    type: object
+                  endpoints:
+                    additionalProperties:
+                      description: WorkloadEndpoint represents a simple network endpoint
+                        for basic exposure.
+                      properties:
+                        basePath:
+                          description: BasePath is the base path of the API exposed
+                            via the endpoint.
+                          type: string
+                        displayName:
+                          description: DisplayName is an optional human-readable name
+                            for the endpoint.
+                          type: string
+                        port:
+                          description: Port exposed by the endpoint. If targetPort
+                            is not set, platform defaults to port for both.
+                          format: int32
+                          maximum: 65535
+                          minimum: 1
+                          type: integer
+                        protocol:
+                          description: |-
+                            Protocol is the protocol the endpoint serves. Replaces type; the admission
+                            webhook keeps the two equal, and one of them must be set.
+                          enum:
+                          - HTTP
+                          - gRPC
+                          - GraphQL
+                          - Websocket
+                          - TCP
+                          - UDP
+                          type: string
+                        schema:
+                          description: Schema for the endpoint API definition.
+                          properties:
+                            content:
+                              type: string
+                            type:
+                              type: string
+                          type: object
+                        targetPort:
+                          description: TargetPort maps to the container listening
+                            port. Optional — defaults to port.
+                          format: int32
+                          maximum: 65535
+                          minimum: 1
+                          type: integer
+                        type:
+                          description: |-
+                            Type indicates the protocol/technology of the endpoint.
+
+                            Deprecated: use protocol. The admission webhook copies one to the other, so
+                            readers of either keep working; read it through EffectiveProtocol.
+                          enum:
+                          - HTTP
+                          - gRPC
+                          - GraphQL
+                          - Websocket
+                          - TCP
+                          - UDP
+                          type: string
+                        visibility:
+                          description: |-
+                            Visibility is an array of additional endpoint visibilities beyond the implicit project visibility.
+                            Every endpoint always gets project visibility. This array adds extra scopes.
+
+                            Deprecated: expose the endpoint through an Endpoint, whose spec.visibility
+                            carries the requested visibilities. Still honored by ComponentType templates
+                            that read it; new clients do not set it.
+                          items:
+                            description: |-
+                              EndpointVisibility defines the visibility scope for an endpoint.
+                              It determines which components can access the endpoint and how that access is enforced at runtime.
+                            enum:
+                            - project
+                            - namespace
+                            - internal
+                            - external
+                            type: string
+                          type: array
+                          x-kubernetes-list-type: set
+                      required:
+                      - port
+                      type: object
+                    description: |-
+                      Endpoints define simple network endpoints for basic port exposure.
+                      The key is the endpoint name, and the value is the endpoint specification.
+                    type: object
+                  source:
+                    description: |-
+                      Source records the commit provenance of the image in Container, for Delivery
+                      Insights' Lead Time for Changes metric.
+                    properties:
+                      authoredAt:
+                        description: |-
+                          AuthoredAt is when the commit was authored, not when it was committed or
+                          built. This is the timestamp Lead Time for Changes measures from.
+                        format: date-time
+                        type: string
+                      branch:
+                        description: |-
+                          Branch is the VCS branch the commit was built from. Absent for a build pinned
+                          to a commit, which is not made from any particular branch. Not pattern-checked:
+                          git ref names permit a wide character set, and rejecting a valid one would
+                          block a deployment for a metadata field.
+                        maxLength: 255
+                        minLength: 1
+                        type: string
+                      commit:
+                        description: |-
+                          Commit is the VCS commit SHA the running image was built from. Constrained to
+                          hex so that a tag or branch name passed here is rejected rather than recorded
+                          as a commit -- an easy mistake to make when --source-branch sits next to it,
+                          and one that produces provenance pointing at nothing. A prefix is accepted
+                          because external CI often has only a short SHA; native CI canonicalizes to the
+                          full 40.
+                        maxLength: 40
+                        minLength: 7
+                        pattern: ^[0-9a-fA-F]+$
+                        type: string
+                      repository:
+                        description: |-
+                          Repository is the VCS repository URL the commit belongs to. Bounded but not
+                          format-checked, since both https and scp-style SSH forms
+                          (git@host:org/repo.git) are legitimate here.
+                        maxLength: 2048
+                        minLength: 1
+                        type: string
+                    type: object
+                required:
+                - container
+                type: object
+              workspace:
+                description: Workspace is the content that the agent works with. It
+                  holds the skills.
+                properties:
+                  skills:
+                    description: |-
+                      Skills are the skills of the agent. The release pins each one as an image with
+                      a digest, and the type hands them to the runtime.
+                    items:
+                      description: AgentSkill is a folder with a SKILL.md and files,
+                        which the agent follows.
+                      properties:
+                        name:
+                          description: Name is unique in the Agent.
+                          maxLength: 63
+                          minLength: 1
+                          pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                          type: string
+                        source:
+                          description: Source is where the skill comes from.
+                          properties:
+                            git:
+                              description: Git is a folder in a Git repository.
+                              properties:
+                                path:
+                                  description: Path is the folder of the skill in
+                                    the repository.
+                                  type: string
+                                revision:
+                                  description: |-
+                                    Revision is a tag, a branch or a commit. A tag or a branch is frozen to a
+                                    commit when a release is cut.
+                                  type: string
+                                url:
+                                  description: URL is the URL of the repository.
+                                  minLength: 1
+                                  type: string
+                              required:
+                              - url
+                              type: object
+                            oci:
+                              description: |-
+                                OCI is an image reference whose filesystem holds the skill's files. A tag is
+                                pinned to a digest when a release is cut.
+                              minLength: 1
+                              type: string
+                          type: object
+                          x-kubernetes-validations:
+                          - message: set exactly one of git and oci
+                            rule: has(self.git) != has(self.oci)
+                      required:
+                      - name
+                      - source
+                      type: object
+                    maxItems: 50
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                type: object
+            required:
+            - agentType
+            - owner
+            type: object
+            x-kubernetes-validations:
+            - message: spec.workload and spec.workflow cannot both be set; a build
+                writes a Workload object
+              rule: '!(has(self.workload) && has(self.workflow))'
+            - message: spec.autoBuild needs spec.workflow
+              rule: '!has(self.autoBuild) || !self.autoBuild || has(self.workflow)'
+          status:
+            description: AgentStatus defines the observed state of Agent.
+            properties:
+              conditions:
+                description: Conditions hold Ready, with a reason when it is False.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+              latestRelease:
+                description: LatestRelease is the name and the hash of the latest
+                  AgentRelease.
+                properties:
+                  name:
+                    description: Name of the ComponentRelease resource
+                    minLength: 1
+                    type: string
+                  releaseHash:
+                    description: ReleaseHash record the hash value of the spec of
+                      ComponentRelease.
+                    minLength: 1
+                    type: string
+                required:
+                - name
+                - releaseHash
+                type: object
+              observedGeneration:
+                description: ObservedGeneration is the generation that the controller
+                  has seen.
+                format: int64
+                type: integer
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

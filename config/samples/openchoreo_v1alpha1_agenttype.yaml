@@ -1,0 +1,67 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: AgentType
+metadata:
+  labels:
+    app.kubernetes.io/name: openchoreo
+    app.kubernetes.io/managed-by: kustomize
+  name: agenttype-sample
+  namespace: default
+spec:
+  workloadType: deployment
+  parameters:
+    openAPIV3Schema:
+      type: object
+      properties:
+        maxTurns:
+          type: integer
+          default: 10
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      properties:
+        replicas:
+          type: integer
+          default: 1
+  preRenderValidations:
+    - rule: ${agent.systemPrompt != ""}
+      message: "An agent of this type needs a system prompt."
+  resources:
+    - id: system-prompt
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ${metadata.name}-prompt
+          namespace: ${metadata.namespace}
+        data:
+          system-prompt.md: ${agent.systemPrompt}
+    - id: deployment
+      template:
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: ${metadata.name}
+          namespace: ${metadata.namespace}
+        spec:
+          replicas: ${environmentConfigs.replicas}
+          selector:
+            matchLabels: ${metadata.podSelectors}
+          template:
+            metadata:
+              labels: ${metadata.podSelectors}
+            spec:
+              containers:
+                - name: main
+                  image: ${workload.container.image}
+                  env: |
+                    ${dyn(dependencies.toContainerEnvs()) + [
+                      {"name": "AGENT_SYSTEM_PROMPT_FILE", "value": "/var/run/openchoreo/prompt/system-prompt.md"},
+                      {"name": "AGENT_MAX_TURNS", "value": string(int(parameters.maxTurns))}]}
+                  volumeMounts:
+                    - name: system-prompt
+                      mountPath: /var/run/openchoreo/prompt
+                      readOnly: true
+              volumes:
+                - name: system-prompt
+                  configMap:
+                    name: ${metadata.name}-prompt

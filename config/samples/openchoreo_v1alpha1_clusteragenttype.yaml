@@ -1,0 +1,46 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterAgentType
+metadata:
+  labels:
+    app.kubernetes.io/name: openchoreo
+    app.kubernetes.io/managed-by: kustomize
+  name: clusteragenttype-sample
+spec:
+  workloadType: agent-sandbox
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      properties:
+        replicas:
+          type: integer
+          default: 1
+  resources:
+    - id: template
+      template:
+        apiVersion: extensions.agents.x-k8s.io/v1beta1
+        kind: SandboxTemplate
+        metadata:
+          name: ${metadata.name}
+          namespace: ${metadata.namespace}
+        spec:
+          podTemplate:
+            metadata:
+              labels: ${metadata.podSelectors}
+            spec:
+              containers:
+                - name: main
+                  image: ${workload.container.image}
+    - id: pool
+      readyWhen: |
+        ${has(applied.pool.status) && has(applied.pool.status.readyReplicas)
+          && applied.pool.status.readyReplicas >= applied.pool.spec.replicas}
+      template:
+        apiVersion: extensions.agents.x-k8s.io/v1beta1
+        kind: SandboxWarmPool
+        metadata:
+          name: ${metadata.name}
+          namespace: ${metadata.namespace}
+        spec:
+          replicas: ${environmentConfigs.replicas}
+          sandboxTemplateRef:
+            name: ${metadata.name}

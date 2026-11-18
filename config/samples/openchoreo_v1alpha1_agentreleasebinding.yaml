@@ -1,0 +1,16 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: AgentReleaseBinding
+metadata:
+  labels:
+    app.kubernetes.io/name: openchoreo
+    app.kubernetes.io/managed-by: kustomize
+  name: agent-sample-development
+  namespace: default
+spec:
+  owner:
+    projectName: default
+    agentName: agent-sample
+  environment: development
+  releaseName: agent-sample-5c8f9d6b7
+  agentTypeEnvironmentConfigs:
+    replicas: 2
