@@ -344,6 +344,9 @@ type EndpointData struct {
 	Type       string   `json:"type"`
 	BasePath   string   `json:"basePath,omitempty"`
 	Visibility []string `json:"visibility"`
+	// AppProtocol is a2a or mcp when the endpoint serves one of them, and absent
+	// otherwise. Read it as ep.?appProtocol.orValue("").
+	AppProtocol string `json:"appProtocol,omitempty"`
 }
 
 // EndpointResourceMap maps an endpoint name to the routes extracted from its API
