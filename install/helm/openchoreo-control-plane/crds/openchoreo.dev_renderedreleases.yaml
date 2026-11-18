@@ -133,11 +133,17 @@ spec:
                     - ComponentName set: produced by a ReleaseBinding (component)
                     - ResourceName set:  produced by a ResourceReleaseBinding
                     - EndpointName set:  produced by an EndpointReleaseBinding
+                    - AgentName set:     produced by an AgentReleaseBinding
                     - All unset:         produced by a ProjectReleaseBinding (project-level
                       infra including the cell namespace)
 
-                  At most one of ComponentName, ResourceName or EndpointName may be set.
+                  At most one of ComponentName, ResourceName, EndpointName or AgentName may be set.
                 properties:
+                  agentName:
+                    description: |-
+                      AgentName is set when the RenderedRelease is owned by an Agent (via
+                      AgentReleaseBinding). Mutually exclusive with the other names.
+                    type: string
                   componentName:
                     description: |-
                       ComponentName is set when the RenderedRelease is owned by a Component
@@ -170,6 +176,10 @@ spec:
                 - message: endpointName cannot be set together with componentName
                     or resourceName
                   rule: '!has(self.endpointName) || !(has(self.componentName) || has(self.resourceName))'
+                - message: agentName cannot be set together with componentName, resourceName
+                    or endpointName
+                  rule: '!has(self.agentName) || !(has(self.componentName) || has(self.resourceName)
+                    || has(self.endpointName))'
               progressingInterval:
                 description: |-
                   ProgressingInterval watch interval for the release resources when transitioning.
