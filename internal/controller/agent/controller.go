@@ -19,6 +19,7 @@ import (
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
 	"k8s.io/client-go/tools/record"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
@@ -54,6 +55,11 @@ type Reconciler struct {
 	// SkillInsecureRegistries are the registries (host[:port]) that the default skill
 	// resolver may reach over plain HTTP, such as a local development registry.
 	SkillInsecureRegistries []string
+
+	// APIReader reads the ConfigMap of spec.systemPromptFrom from the API server, as
+	// the manager caches only the metadata of ConfigMaps. SetupWithManager defaults it
+	// to the manager's API reader.
+	APIReader client.Reader
 }
 
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=agents,verbs=get;list;watch;create;update;patch;delete
@@ -71,6 +77,7 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=components,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=projects,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=deploymentpipelines,verbs=get;list;watch
+// +kubebuilder:rbac:groups="",resources=configmaps,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
 
 // Reconcile is part of the main kubernetes reconciliation loop.
@@ -141,6 +148,10 @@ func (r *Reconciler) reconcileAgent(ctx context.Context, agent *openchoreov1alph
 	if err != nil || resourceTypes == nil {
 		return ctrl.Result{}, err
 	}
+	systemPrompt, ok, err := r.resolveSystemPrompt(ctx, agent)
+	if err != nil || !ok {
+		return ctrl.Result{}, err
+	}
 	skills, retry, err := r.pinSkills(ctx, agent)
 	if err != nil || skills == nil {
 		return ctrl.Result{RequeueAfter: retry}, err
@@ -155,7 +166,15 @@ func (r *Reconciler) reconcileAgent(ctx context.Context, agent *openchoreov1alph
 		return ctrl.Result{}, nil
 	}
 
-	latest, err := r.handleAutoDeploy(ctx, agent, agentType, traits, clusterTraits, resourceTypes, skills, firstEnv)
+	latest, err := r.handleAutoDeploy(ctx, agentrelease.BuildInput{
+		Agent:              agent,
+		AgentType:          *agentType,
+		Traits:             traits,
+		ClusterTraits:      clusterTraits,
+		ModelResourceTypes: resourceTypes,
+		Skills:             skills,
+		SystemPrompt:       systemPrompt,
+	}, firstEnv)
 	agent.Status.LatestRelease = latest
 	if err != nil {
 		msg := fmt.Sprintf("Failed to handle autoDeploy: %v", err)
@@ -381,6 +400,43 @@ func (r *Reconciler) resolveModelResources(ctx context.Context, agent *openchore
 	return typeNames, nil
 }
 
+// resolveSystemPrompt reads the system prompt of spec.systemPromptFrom, without its
+// frontmatter, for the release to freeze. It reads the ConfigMap from the API server,
+// as the manager caches only the metadata of ConfigMaps. It returns false with the
+// condition set when the prompt cannot be read. An Agent without systemPromptFrom
+// passes with an empty prompt, as its release takes spec.systemPrompt.
+func (r *Reconciler) resolveSystemPrompt(ctx context.Context, agent *openchoreov1alpha1.Agent) (string, bool, error) {
+	if agent.Spec.SystemPromptFrom == nil {
+		return "", true, nil
+	}
+	ref := agent.Spec.SystemPromptFrom.ConfigMapKeyRef
+	cm := &corev1.ConfigMap{}
+	if err := r.APIReader.Get(ctx, types.NamespacedName{Name: ref.Name, Namespace: agent.Namespace}, cm); err != nil {
+		if apierrors.IsNotFound(err) {
+			controller.MarkFalseCondition(agent, ConditionReady, ReasonSystemPromptNotResolved,
+				fmt.Sprintf("ConfigMap %q not found", ref.Name))
+			return "", false, nil
+		}
+		return "", false, fmt.Errorf("failed to get ConfigMap %q: %w", ref.Name, err)
+	}
+	text, found := cm.Data[ref.Key]
+	if !found {
+		msg := fmt.Sprintf("ConfigMap %q has no key %q", ref.Name, ref.Key)
+		if _, binary := cm.BinaryData[ref.Key]; binary {
+			msg = fmt.Sprintf("ConfigMap %q holds key %q in binaryData. A system prompt has to be UTF-8 text in data", ref.Name, ref.Key)
+		}
+		controller.MarkFalseCondition(agent, ConditionReady, ReasonSystemPromptNotResolved, msg)
+		return "", false, nil
+	}
+	prompt, err := agentrelease.ParseSystemPrompt(text)
+	if err != nil {
+		controller.MarkFalseCondition(agent, ConditionReady, ReasonSystemPromptNotResolved,
+			fmt.Sprintf("ConfigMap %q key %q: %v", ref.Name, ref.Key, err))
+		return "", false, nil
+	}
+	return prompt, true, nil
+}
+
 // pinSkills pins each skill of the Agent as an image with a digest. A skill whose
 // source is the same as in the latest release keeps that release's pin, so a tag that
 // moves does not cut a release by itself. It returns nil with the condition set, and
@@ -477,27 +533,12 @@ func (r *Reconciler) firstEnvironment(ctx context.Context, agent *openchoreov1al
 	return firstEnv, nil
 }
 
-// handleAutoDeploy cuts the AgentRelease of the Agent's current content and binds it in
-// the first environment. It returns the latest release to record in status, which is
-// set even when the binding fails.
-func (r *Reconciler) handleAutoDeploy(
-	ctx context.Context,
-	agent *openchoreov1alpha1.Agent,
-	agentType *openchoreov1alpha1.AgentReleaseAgentType,
-	traits map[string]openchoreov1alpha1.TraitSpec,
-	clusterTraits map[string]openchoreov1alpha1.ClusterTraitSpec,
-	resourceTypes map[string]string,
-	skills []openchoreov1alpha1.AgentReleaseSkill,
-	firstEnv string,
-) (*openchoreov1alpha1.LatestRelease, error) {
-	spec, err := agentrelease.BuildSpec(agentrelease.BuildInput{
-		Agent:              agent,
-		AgentType:          *agentType,
-		Traits:             traits,
-		ClusterTraits:      clusterTraits,
-		ModelResourceTypes: resourceTypes,
-		Skills:             skills,
-	})
+// handleAutoDeploy cuts the AgentRelease of in, the Agent's current content, and binds
+// it in the first environment. It returns the latest release to record in status,
+// which is set even when the binding fails.
+func (r *Reconciler) handleAutoDeploy(ctx context.Context, in agentrelease.BuildInput, firstEnv string) (*openchoreov1alpha1.LatestRelease, error) {
+	agent := in.Agent
+	spec, err := agentrelease.BuildSpec(in)
 	if err != nil {
 		return agent.Status.LatestRelease, fmt.Errorf("failed to build the AgentRelease: %w", err)
 	}
@@ -594,6 +635,9 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	if r.SkillResolver == nil {
 		r.SkillResolver = agentskill.NewRegistryResolver(r.SkillInsecureRegistries)
 	}
+	if r.APIReader == nil {
+		r.APIReader = mgr.GetAPIReader()
+	}
 	if err := r.setupIndexes(context.Background(), mgr); err != nil {
 		return fmt.Errorf("failed to setup Agent indexes: %w", err)
 	}
@@ -612,6 +656,11 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Watches(&openchoreov1alpha1.Component{}, handler.EnqueueRequestsFromMapFunc(r.agentWithSameName)).
 		Watches(&openchoreov1alpha1.AgentRelease{}, handler.EnqueueRequestsFromMapFunc(r.agentForRelease)).
 		Watches(&openchoreov1alpha1.AgentReleaseBinding{}, handler.EnqueueRequestsFromMapFunc(r.agentForBinding)).
+		// Only the metadata of ConfigMaps is cached, rather than every ConfigMap of the
+		// cluster. A change to the data changes the resourceVersion, so the metadata
+		// is enough to reconcile the Agents, and resolveSystemPrompt reads the data
+		// uncached.
+		Watches(&corev1.ConfigMap{}, handler.EnqueueRequestsFromMapFunc(r.agentsForConfigMap), builder.OnlyMetadata).
 		Named("agent").
 		Complete(r)
 }

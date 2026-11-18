@@ -9,6 +9,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -73,6 +74,82 @@ func agentFor(name string) *openchoreov1alpha1.Agent {
 				Name: "refund-policy", Source: openchoreov1alpha1.AgentSkillSource{OCI: "registry.example/skills/refund-policy:2.0.1"},
 			}}},
 		},
+	}
+}
+
+// promptFileAgent returns an Agent of the test type that reads its system prompt from
+// the prompt.md key of a ConfigMap.
+func promptFileAgent(name, configMap string) *openchoreov1alpha1.Agent {
+	a := agentFor(name)
+	a.Spec.SystemPrompt = ""
+	a.Spec.SystemPromptFrom = &openchoreov1alpha1.AgentSystemPromptSource{
+		ConfigMapKeyRef: openchoreov1alpha1.ConfigMapKeyRef{Name: configMap, Key: "prompt.md"},
+	}
+	return a
+}
+
+// readyMessage returns the message of the Ready condition of the Agent, or "".
+func readyMessage(name string) func() string {
+	return func() string {
+		if c := readyCondition(name)(); c != nil {
+			return c.Message
+		}
+		return ""
+	}
+}
+
+// boundPrompt returns the system prompt of the release that the Agent's binding in the
+// first environment points at, or "".
+func boundPrompt(agent string) func() string {
+	return func() string {
+		b := &openchoreov1alpha1.AgentReleaseBinding{}
+		if err := k8sClient.Get(ctx, types.NamespacedName{Name: agent + "-development", Namespace: testNamespace}, b); err != nil {
+			return ""
+		}
+		r := &openchoreov1alpha1.AgentRelease{}
+		if err := k8sClient.Get(ctx, types.NamespacedName{Name: b.Spec.ReleaseName, Namespace: testNamespace}, r); err != nil {
+			return ""
+		}
+		return r.Spec.Agent.SystemPrompt
+	}
+}
+
+// releasesOf returns the names of the AgentReleases of the Agent.
+func releasesOf(agent string) func() []string {
+	return func() []string {
+		releases := &openchoreov1alpha1.AgentReleaseList{}
+		if err := k8sClient.List(ctx, releases, client.InNamespace(testNamespace)); err != nil {
+			return nil
+		}
+		var names []string
+		for _, r := range releases.Items {
+			if r.Spec.Owner.AgentName == agent {
+				names = append(names, r.Name)
+			}
+		}
+		return names
+	}
+}
+
+// updateConfigMap applies change to the ConfigMap, retrying on a conflict.
+func updateConfigMap(name string, change func(*corev1.ConfigMap)) {
+	Eventually(func() error {
+		cm := &corev1.ConfigMap{}
+		if err := k8sClient.Get(ctx, types.NamespacedName{Name: name, Namespace: testNamespace}, cm); err != nil {
+			return err
+		}
+		change(cm)
+		return k8sClient.Update(ctx, cm)
+	}, timeout, interval).Should(Succeed())
+}
+
+// setPrompt sets the prompt.md key of the ConfigMap.
+func setPrompt(text string) func(*corev1.ConfigMap) {
+	return func(cm *corev1.ConfigMap) {
+		if cm.Data == nil {
+			cm.Data = map[string]string{}
+		}
+		cm.Data["prompt.md"] = text
 	}
 }
 
@@ -221,13 +298,7 @@ var _ = Describe("Agent Controller", Ordered, func() {
 		}
 		Expect(k8sClient.Create(ctx, comp)).To(Succeed())
 		Expect(k8sClient.Create(ctx, agentFor("shared-name"))).To(Succeed())
-		Eventually(func() string {
-			c := readyCondition("shared-name")()
-			if c == nil {
-				return ""
-			}
-			return c.Message
-		}, timeout, interval).Should(ContainSubstring("cannot share a name"))
+		Eventually(readyMessage("shared-name"), timeout, interval).Should(ContainSubstring("cannot share a name"))
 	})
 
 	It("validates without releasing when autoDeploy is off", func() {
@@ -241,6 +312,81 @@ var _ = Describe("Agent Controller", Ordered, func() {
 		for _, r := range releases.Items {
 			Expect(strings.HasPrefix(r.Name, "manual-")).To(BeFalse())
 		}
+	})
+
+	It("freezes the system prompt of a ConfigMap into the release, without its frontmatter", func() {
+		Expect(k8sClient.Create(ctx, &corev1.ConfigMap{
+			ObjectMeta: metav1.ObjectMeta{Name: "prompt-file", Namespace: testNamespace},
+			Data: map[string]string{"prompt.md": "---\nname: prompt-file\ndescription: Triages tickets.\n---\n\n" +
+				"Triage incoming support tickets.\n"},
+		})).To(Succeed())
+		Expect(k8sClient.Create(ctx, promptFileAgent("prompt-file", "prompt-file"))).To(Succeed())
+
+		Eventually(readyCondition("prompt-file"), timeout, interval).Should(
+			Satisfy(conditionWith(metav1.ConditionTrue, string(ReasonAgentReleaseReady))))
+		Expect(boundPrompt("prompt-file")()).To(Equal("Triage incoming support tickets.\n"))
+		Expect(releasesOf("prompt-file")()).To(HaveLen(1))
+	})
+
+	It("cuts a new release when the prompt in the ConfigMap changes, and none when the prompt stays the same", func() {
+		first := releasesOf("prompt-file")()
+		Expect(first).To(HaveLen(1))
+
+		By("changing only the frontmatter, which the release does not hold")
+		updateConfigMap("prompt-file", setPrompt("---\nname: prompt-file\ndescription: Triages incoming tickets.\n---\n\n"+
+			"Triage incoming support tickets.\n"))
+		Consistently(releasesOf("prompt-file"), 2*time.Second, interval).Should(Equal(first))
+
+		By("changing the prompt")
+		updateConfigMap("prompt-file", setPrompt("---\nname: prompt-file\ndescription: Triages incoming tickets.\n---\n\n"+
+			"Triage incoming support tickets, and hand invoices to the billing agent.\n"))
+		Eventually(boundPrompt("prompt-file"), timeout, interval).Should(
+			Equal("Triage incoming support tickets, and hand invoices to the billing agent.\n"))
+		Expect(releasesOf("prompt-file")()).To(HaveLen(2))
+	})
+
+	It("reports a system prompt that cannot be read, also without autoDeploy, and follows the ConfigMap", func() {
+		a := promptFileAgent("prompt-missing", "prompt-missing")
+		a.Spec.AutoDeploy = false
+		Expect(k8sClient.Create(ctx, a)).To(Succeed())
+
+		By("referencing a ConfigMap that does not exist")
+		Eventually(readyCondition("prompt-missing"), timeout, interval).Should(
+			Satisfy(conditionWith(metav1.ConditionFalse, string(ReasonSystemPromptNotResolved))))
+		Expect(readyMessage("prompt-missing")()).To(Equal(`ConfigMap "prompt-missing" not found`))
+
+		By("creating the ConfigMap without the key")
+		cm := &corev1.ConfigMap{
+			ObjectMeta: metav1.ObjectMeta{Name: "prompt-missing", Namespace: testNamespace},
+			Data:       map[string]string{"README.md": "The prompt of the agent is in prompt.md."},
+		}
+		Expect(k8sClient.Create(ctx, cm)).To(Succeed())
+		Eventually(readyMessage("prompt-missing"), timeout, interval).Should(
+			Equal(`ConfigMap "prompt-missing" has no key "prompt.md"`))
+
+		By("adding the key as binary data")
+		updateConfigMap("prompt-missing", func(cm *corev1.ConfigMap) {
+			cm.BinaryData = map[string][]byte{"prompt.md": []byte("Triage incoming support tickets.\n")}
+		})
+		Eventually(readyMessage("prompt-missing"), timeout, interval).Should(ContainSubstring("in binaryData"))
+
+		By("moving the key to data, with a frontmatter block that is not closed")
+		updateConfigMap("prompt-missing", func(cm *corev1.ConfigMap) {
+			cm.BinaryData = nil
+			setPrompt("---\nname: prompt-missing\nTriage incoming support tickets.\n")(cm)
+		})
+		Eventually(readyMessage("prompt-missing"), timeout, interval).Should(
+			Equal(`ConfigMap "prompt-missing" key "prompt.md": the frontmatter block that starts on line 1 has no closing "---" line`))
+
+		By("closing the block")
+		updateConfigMap("prompt-missing", setPrompt("---\nname: prompt-missing\n---\nTriage incoming support tickets.\n"))
+		Eventually(readyCondition("prompt-missing"), timeout, interval).Should(
+			Satisfy(conditionWith(metav1.ConditionTrue, string(ReasonReconciled))))
+
+		By("deleting the ConfigMap")
+		Expect(k8sClient.Delete(ctx, cm)).To(Succeed())
+		Eventually(readyMessage("prompt-missing"), timeout, interval).Should(Equal(`ConfigMap "prompt-missing" not found`))
+		Expect(releasesOf("prompt-missing")()).To(BeEmpty(), "without autoDeploy, no release is cut")
 	})
 
 	It("deletes the Agent's bindings and releases with it", func() {
