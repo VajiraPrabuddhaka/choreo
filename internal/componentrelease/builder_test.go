@@ -271,7 +271,7 @@ func TestBuildSpec_DeterministicTraitOrder(t *testing.T) {
 		Container: openchoreov1alpha1.Container{Image: "nginx:1.21"},
 	}
 
-	// Multiple traits across both kinds: mergeTraits ranges over maps, whose iteration
+	// Multiple traits across both kinds: MergeTraits ranges over maps, whose iteration
 	// order Go randomizes per range, so without a stable sort the frozen spec.traits order
 	// (which the release spec-hash matcher treats as significant) drifts between calls.
 	input := BuildInput{

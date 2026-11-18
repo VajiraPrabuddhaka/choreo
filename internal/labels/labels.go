@@ -89,6 +89,21 @@ const (
 	// per-rollout identity used by delivery lifecycle events.
 	LabelKeyComponentReleaseUID = "openchoreo.dev/component-release-uid"
 
+	// LabelKeyAgentName identifies the Agent that owns a rendered object. An agent's
+	// objects and pod selectors carry it in place of LabelKeyComponentName, so an egress
+	// rule selects an agent's pods with it.
+	LabelKeyAgentName = "openchoreo.dev/agent"
+
+	// LabelKeyAgentUID carries the UID of the Agent that owns a rendered object, in place
+	// of LabelKeyComponentUID.
+	LabelKeyAgentUID = "openchoreo.dev/agent-uid"
+
+	// LabelKeyAgentReleaseName records the AgentRelease a RenderedRelease was rendered from.
+	LabelKeyAgentReleaseName = "openchoreo.dev/agent-release-name"
+
+	// LabelKeyAgentReleaseUID records the UID of that AgentRelease.
+	LabelKeyAgentReleaseUID = "openchoreo.dev/agent-release-uid"
+
 	// LabelKeyNotificationChannelName identifies a notification channel resource (ConfigMap/Secret)
 	// created by the observabilityalertsnotificationchannel controller.
 	LabelKeyNotificationChannelName = "openchoreo.dev/notification-channel-name"

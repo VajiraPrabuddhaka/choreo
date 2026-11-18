@@ -1,0 +1,165 @@
+// Copyright 2026 The OpenChoreo Authors
+// SPDX-License-Identifier: Apache-2.0
+
+// Package agentrelease assembles the AgentRelease of an Agent: a frozen copy of the
+// type, the traits, the parameters, the workload, the entries and the pinned skills.
+package agentrelease
+
+import (
+	"encoding/json"
+	"fmt"
+
+	"k8s.io/utils/dump"
+
+	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	"github.com/openchoreo/openchoreo/internal/componentrelease"
+	"github.com/openchoreo/openchoreo/internal/releaseline"
+	"github.com/openchoreo/openchoreo/pkg/hash"
+)
+
+// BuildInput holds what an AgentRelease freezes. The caller fetches the type, the
+// traits, the types of the model Resources and the pinned skills.
+type BuildInput struct {
+	// Agent is the Agent to release. Its workload has to be inline.
+	Agent *openchoreov1alpha1.Agent
+
+	// AgentType is the type of the Agent, in its namespace-scoped form.
+	AgentType openchoreov1alpha1.AgentReleaseAgentType
+
+	// Traits and ClusterTraits are the specs of the embedded traits and of the
+	// traits that the Agent attaches, keyed by name.
+	Traits        map[string]openchoreov1alpha1.TraitSpec
+	ClusterTraits map[string]openchoreov1alpha1.ClusterTraitSpec
+
+	// ModelResourceTypes maps the name of each model Resource to the name of its
+	// ResourceType or ClusterResourceType.
+	ModelResourceTypes map[string]string
+
+	// Skills are the Agent's skills, pinned, in the order of the Agent.
+	Skills []openchoreov1alpha1.AgentReleaseSkill
+}
+
+// BuildSpec assembles the spec of the AgentRelease of an Agent.
+func BuildSpec(in BuildInput) (*openchoreov1alpha1.AgentReleaseSpec, error) {
+	if in.Agent == nil {
+		return nil, fmt.Errorf("agent cannot be nil")
+	}
+	if in.AgentType.Name == "" {
+		return nil, fmt.Errorf("agent type name cannot be empty")
+	}
+	if in.Agent.Spec.Workload == nil {
+		return nil, fmt.Errorf("agent %q has no inline workload", in.Agent.Name)
+	}
+	for _, et := range in.AgentType.Spec.Traits {
+		if !hasTrait(in, et.Kind, et.Name) {
+			return nil, fmt.Errorf("embedded trait %q required by the agent type is missing", et.Name)
+		}
+	}
+	for _, t := range in.Agent.Spec.Traits {
+		if !hasTrait(in, t.Kind, t.Name) {
+			return nil, fmt.Errorf("agent trait %q is missing", t.Name)
+		}
+	}
+
+	agentType := in.AgentType
+	if agentType.Kind == "" {
+		agentType.Kind = openchoreov1alpha1.AgentTypeRefKindAgentType
+	}
+
+	return &openchoreov1alpha1.AgentReleaseSpec{
+		Owner: openchoreov1alpha1.AgentReleaseOwner{
+			ProjectName: in.Agent.Spec.Owner.ProjectName,
+			AgentName:   in.Agent.Name,
+		},
+		AgentType:    *agentType.DeepCopy(),
+		Traits:       componentrelease.MergeTraits(in.Traits, in.ClusterTraits),
+		AgentProfile: buildProfile(in.Agent),
+		Workload:     *in.Agent.Spec.Workload.DeepCopy(),
+		Agent:        buildEntries(in.Agent, in.ModelResourceTypes),
+		Skills:       in.Skills,
+	}, nil
+}
+
+// ComputeHash returns the hash of everything a release freezes except its owner, so
+// the same Agent content always maps to the same release. It hashes the spec as the
+// API server stores it, so a spec that is built and the same spec read back from a
+// stored AgentRelease hash alike.
+func ComputeHash(spec *openchoreov1alpha1.AgentReleaseSpec) string {
+	s := asStored(spec)
+	s.Owner = openchoreov1alpha1.AgentReleaseOwner{}
+	return hash.ComputeHashOfString(dump.ForHash(*s), nil)
+}
+
+// asStored returns the spec after a round trip through JSON, which is how the API
+// server stores it: an empty list or map that JSON leaves out reads back as nil.
+func asStored(spec *openchoreov1alpha1.AgentReleaseSpec) *openchoreov1alpha1.AgentReleaseSpec {
+	b, err := json.Marshal(spec)
+	if err != nil {
+		return spec.DeepCopy()
+	}
+	out := &openchoreov1alpha1.AgentReleaseSpec{}
+	if err := json.Unmarshal(b, out); err != nil {
+		return spec.DeepCopy()
+	}
+	return out
+}
+
+// ReleaseName returns the name of an agent's AgentRelease with the given hash.
+func ReleaseName(agentName, releaseHash string) string {
+	return releaseline.ReleaseName(agentName, "", releaseHash)
+}
+
+func hasTrait(in BuildInput, kind openchoreov1alpha1.TraitRefKind, name string) bool {
+	if kind == openchoreov1alpha1.TraitRefKindClusterTrait {
+		_, ok := in.ClusterTraits[name]
+		return ok
+	}
+	_, ok := in.Traits[name]
+	return ok
+}
+
+// buildProfile freezes the parameters and the trait instances of the Agent. It is nil
+// when the Agent has neither.
+func buildProfile(agent *openchoreov1alpha1.Agent) *openchoreov1alpha1.ComponentProfile {
+	if agent.Spec.Parameters == nil && len(agent.Spec.Traits) == 0 {
+		return nil
+	}
+	var traits []openchoreov1alpha1.ComponentProfileTrait
+	for _, t := range agent.Spec.Traits {
+		kind := t.Kind
+		if kind == "" {
+			kind = openchoreov1alpha1.TraitRefKindTrait
+		}
+		traits = append(traits, openchoreov1alpha1.ComponentProfileTrait{
+			Kind:         kind,
+			Name:         t.Name,
+			InstanceName: t.InstanceName,
+			Parameters:   t.Parameters,
+		})
+	}
+	return &openchoreov1alpha1.ComponentProfile{
+		Parameters: agent.Spec.Parameters.DeepCopy(),
+		Traits:     traits,
+	}
+}
+
+// buildEntries freezes the system prompt, the models and the tools of the Agent. Each
+// model Resource carries the type of its Resource.
+func buildEntries(agent *openchoreov1alpha1.Agent, resourceTypes map[string]string) openchoreov1alpha1.AgentReleaseEntries {
+	entries := openchoreov1alpha1.AgentReleaseEntries{SystemPrompt: agent.Spec.SystemPrompt}
+	if models := agent.Spec.Models; models != nil {
+		for _, r := range models.Resources {
+			entries.Models.Resources = append(entries.Models.Resources, openchoreov1alpha1.AgentReleaseModelResource{
+				WorkloadResourceDependency: *r.DeepCopy(),
+				ResourceType:               resourceTypes[r.Ref],
+			})
+		}
+		for _, e := range models.Endpoints {
+			entries.Models.Endpoints = append(entries.Models.Endpoints, *e.DeepCopy())
+		}
+	}
+	if agent.Spec.Tools != nil {
+		entries.Tools = *agent.Spec.Tools.DeepCopy()
+	}
+	return entries
+}

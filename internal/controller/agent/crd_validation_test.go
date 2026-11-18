@@ -120,11 +120,19 @@ var _ = Describe("Agent CRD validation", func() {
 	It("refuses a change of agentType", func() {
 		a := newValidAgent("crd-type-immutable")
 		Expect(k8sClient.Create(ctx, a)).To(Succeed())
-		a.Spec.AgentType.Name = "agent-kagent"
-		err := k8sClient.Update(ctx, a)
-		Expect(err).To(HaveOccurred())
-		Expect(err.Error()).To(ContainSubstring("spec.agentType cannot be changed after creation"))
-		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(a), a)).To(Succeed())
+		// The controller may update the Agent in between, so retry on a fresh copy
+		// until the update reaches validation.
+		Eventually(func() string {
+			current := &openchoreov1alpha1.Agent{}
+			if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(a), current); err != nil {
+				return err.Error()
+			}
+			current.Spec.AgentType.Name = "agent-kagent"
+			if err := k8sClient.Update(ctx, current); err != nil {
+				return err.Error()
+			}
+			return "updated"
+		}).Should(ContainSubstring("spec.agentType cannot be changed after creation"))
 		Expect(k8sClient.Delete(ctx, a)).To(Succeed())
 	})
 })

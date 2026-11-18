@@ -8,18 +8,24 @@ import (
 	"fmt"
 	"path/filepath"
 	"runtime"
+	"strings"
+	"sync"
 	"testing"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/rest"
+	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
+	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	"github.com/openchoreo/openchoreo/internal/agentskill"
+	"github.com/openchoreo/openchoreo/internal/controller"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -31,6 +37,35 @@ var k8sClient client.Client
 var testEnv *envtest.Environment
 var ctx context.Context
 var cancel context.CancelFunc
+
+// skills is the skill resolver of the controller under test. It pins an OCI reference
+// to a made-up digest and refuses a Git source, without a registry.
+var skills = &fakeSkillResolver{}
+
+type fakeSkillResolver struct {
+	mu    sync.Mutex
+	calls int
+}
+
+func (f *fakeSkillResolver) Pin(_ context.Context, source openchoreov1alpha1.AgentSkillSource) (agentskill.Pin, error) {
+	if source.Git != nil {
+		return agentskill.Pin{}, fmt.Errorf("%w: pinning a skill from Git is not implemented yet", agentskill.ErrSourceNotSupported)
+	}
+	f.mu.Lock()
+	f.calls++
+	f.mu.Unlock()
+	repo, _, _ := strings.Cut(source.OCI, ":")
+	return agentskill.Pin{
+		Ref:        repo + "@sha256:" + strings.Repeat("a", 64),
+		HasScripts: strings.Contains(source.OCI, "scripts"),
+	}, nil
+}
+
+func (f *fakeSkillResolver) Calls() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.calls
+}
 
 func TestControllers(t *testing.T) {
 	RegisterFailHandler(Fail)
@@ -72,6 +107,22 @@ var _ = BeforeSuite(func() {
 	Expect(err).NotTo(HaveOccurred())
 	Expect(k8sClient).NotTo(BeNil())
 
+	By("running the Agent controller")
+	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
+		Scheme:  scheme.Scheme,
+		Metrics: metricsserver.Options{BindAddress: "0"},
+	})
+	Expect(err).NotTo(HaveOccurred())
+	Expect(controller.SetupSharedIndexes(ctx, mgr)).To(Succeed())
+	Expect((&Reconciler{
+		Client:        mgr.GetClient(),
+		Scheme:        mgr.GetScheme(),
+		SkillResolver: skills,
+	}).SetupWithManager(mgr)).To(Succeed())
+	go func() {
+		defer GinkgoRecover()
+		Expect(mgr.Start(ctx)).To(Succeed())
+	}()
 })
 
 var _ = AfterSuite(func() {
