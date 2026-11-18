@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	// +kubebuilder:scaffold:imports
@@ -139,6 +140,7 @@ func setupControlPlaneControllers(
 	secretRemoteKeys observabilityalertsnotificationchannel.RemoteKeyFormat,
 	referencedConfigRollout bool,
 	rrIntervals renderedReleaseIntervals,
+	agentSkillInsecureRegistries []string,
 ) error {
 	// Create gateway client for plane lifecycle notifications
 	var gwClient *gatewayClient.Client
@@ -247,7 +249,7 @@ func setupControlPlaneControllers(
 		// its immutable release snapshot and the per-environment binding.
 		&clusteragenttype.Reconciler{Client: c, Scheme: s},
 		&agenttype.Reconciler{Client: c, Scheme: s},
-		&agent.Reconciler{Client: c, Scheme: s},
+		&agent.Reconciler{Client: c, Scheme: s, SkillInsecureRegistries: agentSkillInsecureRegistries},
 		&agentrelease.Reconciler{Client: c, Scheme: s},
 		&agentreleasebinding.Reconciler{Client: c, Scheme: s},
 		&releasebinding.Reconciler{
@@ -366,6 +368,7 @@ func main() {
 	var secretRemoteKeySeparator string
 	var referencedConfigRollout bool
 	var rrIntervals renderedReleaseIntervals
+	var agentSkillInsecureRegistries string
 	var tlsOpts []func(*tls.Config)
 	// Environment defaults are resolved before the flags are declared, so a malformed value
 	// is reported after flag.Parse rather than silently replaced by the built-in default.
@@ -435,6 +438,11 @@ func main() {
 		"How long a RenderedRelease with transitioning resources waits before its next check, unless the "+
 			"release sets spec.progressingInterval. 20% jitter is added. Must be greater than 0. Defaults to "+
 			"the RENDEREDRELEASE_PROGRESSING_INTERVAL environment variable when set.")
+	flag.StringVar(&agentSkillInsecureRegistries, "agent-skill-insecure-registries",
+		getEnv("AGENT_SKILL_INSECURE_REGISTRIES", ""),
+		"Comma-separated registries (host[:port]) that the Agent controller may reach over plain HTTP when it pins "+
+			"the skills of an Agent, such as a local development registry. Defaults to the "+
+			"AGENT_SKILL_INSECURE_REGISTRIES environment variable when set.")
 	opts := zap.Options{
 		Development: true,
 	}
@@ -590,7 +598,7 @@ func main() {
 		}, celCostLimit, renderTimeout, observabilityalertsnotificationchannel.RemoteKeyFormat{
 			Prefix:    secretRemoteKeyPrefix,
 			Separator: secretRemoteKeySeparator,
-		}, referencedConfigRollout, rrIntervals)
+		}, referencedConfigRollout, rrIntervals, splitList(agentSkillInsecureRegistries))
 		if err != nil {
 			setupLog.Error(err, "unable to setup control plane controllers")
 			os.Exit(1)
@@ -662,6 +670,17 @@ func main() {
 		setupLog.Error(err, "problem running manager")
 		os.Exit(1)
 	}
+}
+
+// splitList splits a comma-separated list, dropping empty entries.
+func splitList(value string) []string {
+	var out []string
+	for _, item := range strings.Split(value, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			out = append(out, item)
+		}
+	}
+	return out
 }
 
 // getEnv retrieves an environment variable value, returning a default if not set

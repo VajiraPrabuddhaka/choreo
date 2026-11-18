@@ -217,7 +217,7 @@ func SetupSharedIndexes(ctx context.Context, mgr ctrl.Manager) error {
 		return fmt.Errorf("failed to setup EndpointReleaseBinding owner index: %w", err)
 	}
 
-	return nil
+	return setupAgentIndexes(ctx, mgr)
 }
 
 // IndexEndpointReleaseOwner extracts the owner endpoint name from an

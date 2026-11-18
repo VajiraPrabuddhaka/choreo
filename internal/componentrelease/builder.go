@@ -48,7 +48,7 @@ func BuildSpec(input BuildInput) (*openchoreov1alpha1.ComponentReleaseSpec, erro
 	}
 
 	// Merge both maps into a single traits slice for the spec
-	traits := mergeTraits(input.Traits, input.ClusterTraits)
+	traits := MergeTraits(input.Traits, input.ClusterTraits)
 
 	ct := input.ComponentType
 	if ct.Kind == "" {
@@ -77,11 +77,11 @@ func hasTraitByKind(input BuildInput, kind openchoreov1alpha1.TraitRefKind, name
 	return ok
 }
 
-// mergeTraits combines Traits and ClusterTraits into a []ComponentReleaseTrait slice.
+// MergeTraits combines Traits and ClusterTraits into a []ComponentReleaseTrait slice.
 // Each entry preserves its Kind (Trait or ClusterTrait) so that a namespace-scoped Trait
 // and a cluster-scoped ClusterTrait with the same name can coexist as separate entries.
 // Returns nil if both inputs are empty.
-func mergeTraits(traits map[string]openchoreov1alpha1.TraitSpec, clusterTraits map[string]openchoreov1alpha1.ClusterTraitSpec) []openchoreov1alpha1.ComponentReleaseTrait {
+func MergeTraits(traits map[string]openchoreov1alpha1.TraitSpec, clusterTraits map[string]openchoreov1alpha1.ClusterTraitSpec) []openchoreov1alpha1.ComponentReleaseTrait {
 	total := len(traits) + len(clusterTraits)
 	if total == 0 {
 		return nil
@@ -101,7 +101,7 @@ func mergeTraits(traits map[string]openchoreov1alpha1.TraitSpec, clusterTraits m
 			Spec: openchoreov1alpha1.TraitSpec(spec),
 		})
 	}
-	// Sort by (Kind, Name) so the frozen order is stable: mergeTraits ranges over maps,
+	// Sort by (Kind, Name) so the frozen order is stable: MergeTraits ranges over maps,
 	// whose iteration order Go randomizes, and the release spec-hash matcher treats the
 	// traits slice order as significant. (Kind, Name) is unique per entry, so the sort is total.
 	sort.Slice(merged, func(i, j int) bool {
