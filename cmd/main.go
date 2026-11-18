@@ -251,7 +251,12 @@ func setupControlPlaneControllers(
 		&agenttype.Reconciler{Client: c, Scheme: s},
 		&agent.Reconciler{Client: c, Scheme: s, SkillInsecureRegistries: agentSkillInsecureRegistries},
 		&agentrelease.Reconciler{Client: c, Scheme: s},
-		&agentreleasebinding.Reconciler{Client: c, Scheme: s},
+		&agentreleasebinding.Reconciler{
+			Client:        c,
+			Scheme:        s,
+			CELCostLimit:  celCostLimit,
+			RenderTimeout: renderTimeout,
+		},
 		&releasebinding.Reconciler{
 			Client:                  c,
 			Scheme:                  s,
