@@ -50,7 +50,6 @@ const (
 // AgentSpec defines the desired state of Agent.
 // +kubebuilder:validation:XValidation:rule="!(has(self.workload) && has(self.workflow))",message="spec.workload and spec.workflow cannot both be set; a build writes a Workload object"
 // +kubebuilder:validation:XValidation:rule="!has(self.autoBuild) || !self.autoBuild || has(self.workflow)",message="spec.autoBuild needs spec.workflow"
-// +kubebuilder:validation:XValidation:rule="!(has(self.systemPrompt) && has(self.systemPromptFrom))",message="spec.systemPrompt and spec.systemPromptFrom cannot both be set"
 type AgentSpec struct {
 	// Owner is the project of the agent.
 	// +kubebuilder:validation:Required
@@ -89,20 +88,10 @@ type AgentSpec struct {
 	Traits []ComponentTrait `json:"traits,omitempty"`
 
 	// SystemPrompt is the system prompt of the agent. The release freezes it, and
-	// the type decides how it reaches the runtime. It cannot be set together with
-	// systemPromptFrom.
+	// the type decides how it reaches the runtime.
 	// +optional
 	// +kubebuilder:validation:MaxLength=65536
 	SystemPrompt string `json:"systemPrompt,omitempty"`
-
-	// SystemPromptFrom reads the system prompt from a prompt file, such as a
-	// prompt.md kept next to the agent's code. When the text starts with a YAML
-	// frontmatter block (a first line of "---" up to the next "---" line), the block
-	// is removed and the text after it is the prompt. The prompt cannot be empty or
-	// larger than 65536 bytes. The release freezes the text it reads, so a change to
-	// the source cuts a new release. It cannot be set together with systemPrompt.
-	// +optional
-	SystemPromptFrom *AgentSystemPromptSource `json:"systemPromptFrom,omitempty"`
 
 	// Models are the models that the agent calls. A model is always called as the
 	// agent itself.
@@ -128,18 +117,6 @@ type AgentOwner struct {
 	// ProjectName is the name of the project.
 	// +kubebuilder:validation:MinLength=1
 	ProjectName string `json:"projectName"`
-}
-
-// AgentSystemPromptSource is where the system prompt of an Agent comes from.
-type AgentSystemPromptSource struct {
-	// ConfigMapKeyRef is the key of a ConfigMap in the Agent's namespace that holds
-	// the prompt file, such as a ConfigMap created with
-	// `kubectl create configmap <name> --from-file=prompt.md`.
-	// +kubebuilder:validation:Required
-	ConfigMapKeyRef ConfigMapKeyRef `json:"configMapKeyRef"`
-
-	// Git and OCI sources come later, with Agent builds and Git skills. Then
-	// configMapKeyRef becomes optional, and a rule requires exactly one source.
 }
 
 // AgentModels lists the models that an agent calls.

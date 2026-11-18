@@ -240,38 +240,9 @@ spec:
               systemPrompt:
                 description: |-
                   SystemPrompt is the system prompt of the agent. The release freezes it, and
-                  the type decides how it reaches the runtime. It cannot be set together with
-                  systemPromptFrom.
+                  the type decides how it reaches the runtime.
                 maxLength: 65536
                 type: string
-              systemPromptFrom:
-                description: |-
-                  SystemPromptFrom reads the system prompt from a prompt file, such as a
-                  prompt.md kept next to the agent's code. When the text starts with a YAML
-                  frontmatter block (a first line of "---" up to the next "---" line), the block
-                  is removed and the text after it is the prompt. The prompt cannot be empty or
-                  larger than 65536 bytes. The release freezes the text it reads, so a change to
-                  the source cuts a new release. It cannot be set together with systemPrompt.
-                properties:
-                  configMapKeyRef:
-                    description: |-
-                      ConfigMapKeyRef is the key of a ConfigMap in the Agent's namespace that holds
-                      the prompt file, such as a ConfigMap created with
-                      `kubectl create configmap <name> --from-file=prompt.md`.
-                    properties:
-                      key:
-                        minLength: 1
-                        type: string
-                      name:
-                        minLength: 1
-                        type: string
-                    required:
-                    - key
-                    - name
-                    type: object
-                required:
-                - configMapKeyRef
-                type: object
               tools:
                 description: Tools are the MCP servers and the other agents that the
                   agent calls.
@@ -972,9 +943,6 @@ spec:
               rule: '!(has(self.workload) && has(self.workflow))'
             - message: spec.autoBuild needs spec.workflow
               rule: '!has(self.autoBuild) || !self.autoBuild || has(self.workflow)'
-            - message: spec.systemPrompt and spec.systemPromptFrom cannot both be
-                set
-              rule: '!(has(self.systemPrompt) && has(self.systemPromptFrom))'
           status:
             description: AgentStatus defines the observed state of Agent.
             properties:
