@@ -22,6 +22,10 @@ func ExtractFields(t reflect.Type, skip map[string]bool) []FieldInfo {
 	var fields []FieldInfo
 	for i := 0; i < t.NumField(); i++ {
 		field := t.Field(i)
+		if embedded, ok := flattenedStruct(field); ok {
+			fields = append(fields, ExtractFields(embedded, skip)...)
+			continue
+		}
 		if !field.IsExported() {
 			continue
 		}

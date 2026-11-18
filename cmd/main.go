@@ -78,7 +78,9 @@ import (
 	esv1 "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes/types/externalsecrets/v1"
 	csisecretv1 "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes/types/secretstorecsi/v1"
 	"github.com/openchoreo/openchoreo/internal/version"
+	agenttypewebhook "github.com/openchoreo/openchoreo/internal/webhook/agenttype"
 	authzrolebindingwebhook "github.com/openchoreo/openchoreo/internal/webhook/authzrolebinding"
+	clusteragenttypewebhook "github.com/openchoreo/openchoreo/internal/webhook/clusteragenttype"
 	clusterauthzrolebindingwebhook "github.com/openchoreo/openchoreo/internal/webhook/clusterauthzrolebinding"
 	clustercomponenttypewebhook "github.com/openchoreo/openchoreo/internal/webhook/clustercomponenttype"
 	clusterendpointtypewebhook "github.com/openchoreo/openchoreo/internal/webhook/clusterendpointtype"
@@ -619,6 +621,8 @@ func main() {
 			{"Project", projectwebhook.SetupProjectWebhookWithManager},
 			{"ComponentType", componenttypewebhook.SetupComponentTypeWebhookWithManager},
 			{"ClusterComponentType", clustercomponenttypewebhook.SetupClusterComponentTypeWebhookWithManager},
+			{"AgentType", agenttypewebhook.SetupAgentTypeWebhookWithManager},
+			{"ClusterAgentType", clusteragenttypewebhook.SetupClusterAgentTypeWebhookWithManager},
 			{"Component", componentwebhook.SetupComponentWebhookWithManager},
 			{"Workload", workloadwebhook.SetupWorkloadWebhookWithManager},
 			{"Trait", traitwebhook.SetupTraitWebhookWithManager},

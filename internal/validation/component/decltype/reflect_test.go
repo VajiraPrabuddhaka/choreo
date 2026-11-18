@@ -342,3 +342,44 @@ func TestIsOmitempty(t *testing.T) {
 		})
 	}
 }
+
+type EmbeddedBase struct {
+	Name string `json:"name"`
+}
+
+type StructWithEmbedded struct {
+	EmbeddedBase
+	NestedChild `json:",inline"`
+	Named       NestedChild `json:"named"`
+	Extra       string      `json:"extra,omitempty"`
+}
+
+func TestFromGoType_FlattensEmbeddedStructs(t *testing.T) {
+	dt := FromGoType(reflect.TypeFor[StructWithEmbedded]())
+	require.NotNil(t, dt)
+
+	// Fields of an embedded struct without a JSON name are promoted to the parent,
+	// as encoding/json promotes them.
+	assert.Contains(t, dt.Fields, "name")
+	assert.Contains(t, dt.Fields, "value")
+	assert.NotContains(t, dt.Fields, "EmbeddedBase")
+	assert.NotContains(t, dt.Fields, "NestedChild")
+
+	// An embedded struct with a JSON name stays a nested object.
+	require.Contains(t, dt.Fields, "named")
+	assert.Contains(t, dt.Fields["named"].Type.Fields, "value")
+	assert.False(t, dt.Fields["extra"].Required)
+}
+
+func TestExtractFields_FlattensEmbeddedStructs(t *testing.T) {
+	type top struct {
+		EmbeddedBase
+		Other NestedChild `json:"other"`
+	}
+	fields := ExtractFields(reflect.TypeFor[top](), nil)
+	names := make([]string, 0, len(fields))
+	for _, f := range fields {
+		names = append(names, f.Name)
+	}
+	assert.ElementsMatch(t, []string{"name", "other"}, names)
+}
