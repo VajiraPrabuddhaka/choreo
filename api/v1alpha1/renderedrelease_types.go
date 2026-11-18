@@ -178,12 +178,14 @@ type RenderedReleaseList struct {
 //   - ComponentName set: produced by a ReleaseBinding (component)
 //   - ResourceName set:  produced by a ResourceReleaseBinding
 //   - EndpointName set:  produced by an EndpointReleaseBinding
+//   - AgentName set:     produced by an AgentReleaseBinding
 //   - All unset:         produced by a ProjectReleaseBinding (project-level
 //     infra including the cell namespace)
 //
-// At most one of ComponentName, ResourceName or EndpointName may be set.
+// At most one of ComponentName, ResourceName, EndpointName or AgentName may be set.
 // +kubebuilder:validation:XValidation:rule="!(has(self.componentName) && has(self.resourceName))",message="componentName and resourceName both cannot be set"
 // +kubebuilder:validation:XValidation:rule="!has(self.endpointName) || !(has(self.componentName) || has(self.resourceName))",message="endpointName cannot be set together with componentName or resourceName"
+// +kubebuilder:validation:XValidation:rule="!has(self.agentName) || !(has(self.componentName) || has(self.resourceName) || has(self.endpointName))",message="agentName cannot be set together with componentName, resourceName or endpointName"
 type RenderedReleaseOwner struct {
 	// ProjectName is the name of the Project the owner belongs to.
 	// +kubebuilder:validation:MinLength=1
@@ -201,6 +203,10 @@ type RenderedReleaseOwner struct {
 	// ResourceName.
 	// +optional
 	EndpointName string `json:"endpointName,omitempty"`
+	// AgentName is set when the RenderedRelease is owned by an Agent (via
+	// AgentReleaseBinding). Mutually exclusive with the other names.
+	// +optional
+	AgentName string `json:"agentName,omitempty"`
 }
 
 // RenderedManifest defines a Kubernetes resource template that can be applied to the data plane.
