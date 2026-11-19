@@ -2802,7 +2802,10 @@ spec:
       arguments:
         parameters:
           - name: component-name
-            value: ${metadata.labels['openchoreo.dev/component']}
+            value: "${'openchoreo.dev/component' in metadata.labels ? metadata.labels['openchoreo.dev/component'] : ''}"
+          # A run with the openchoreo.dev/agent label builds an Agent instead of a component.
+          - name: agent-name
+            value: "${'openchoreo.dev/agent' in metadata.labels ? metadata.labels['openchoreo.dev/agent'] : ''}"
           - name: project-name
             value: ${metadata.labels['openchoreo.dev/project']}
           - name: workflowrun-name
@@ -2828,7 +2831,7 @@ spec:
           - name: build-args
             value: ${parameters.buildArgs}
           - name: image-name
-            value: ${metadata.namespaceName}-${metadata.labels['openchoreo.dev/project']}-${metadata.labels['openchoreo.dev/component']}
+            value: "${metadata.namespaceName}-${metadata.labels['openchoreo.dev/project']}-${'openchoreo.dev/agent' in metadata.labels ? metadata.labels['openchoreo.dev/agent'] : metadata.labels['openchoreo.dev/component']}"
           - name: image-tag
             value: "${'openchoreo.dev/release-line' in metadata.labels ? 'v1-' + metadata.labels['openchoreo.dev/release-line'] : 'v1'}"
           - name: git-secret
@@ -2878,6 +2881,8 @@ spec:
                       value: '{{steps.publish-image.outputs.parameters.image}}'
                     - name: run-name
                       value: '{{workflow.parameters.workflowrun-name}}'
+                    - name: agent-name
+                      value: '{{workflow.parameters.agent-name}}'
                     - name: release-line
                       value: '{{workflow.parameters.release-line}}'
                     - name: source-commit
