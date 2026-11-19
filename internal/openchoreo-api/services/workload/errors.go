@@ -9,4 +9,5 @@ var (
 	ErrWorkloadNotFound      = errors.New("workload not found")
 	ErrWorkloadAlreadyExists = errors.New("workload already exists")
 	ErrComponentNotFound     = errors.New("component not found")
+	ErrAgentNotFound         = errors.New("agent not found")
 )

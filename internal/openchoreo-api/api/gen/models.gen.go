@@ -5370,10 +5370,13 @@ type WorkloadSpec struct {
 	// Endpoints Named endpoint specifications
 	Endpoints *map[string]WorkloadEndpoint `json:"endpoints,omitempty"`
 
-	// Owner Owner reference for the workload
+	// Owner Owner reference for the workload: a Component, or an Agent whose build writes the workload. Exactly one of componentName and agentName is set.
 	Owner *struct {
+		// AgentName Name of the owning agent, whose build writes the workload
+		AgentName *string `json:"agentName,omitempty"`
+
 		// ComponentName Name of the owning component
-		ComponentName string `json:"componentName"`
+		ComponentName *string `json:"componentName,omitempty"`
 
 		// ProjectName Name of the owning project
 		ProjectName string `json:"projectName"`

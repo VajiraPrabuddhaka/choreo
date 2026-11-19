@@ -151,11 +151,12 @@ func newWorkload(name, componentName, projectName string) gen.Workload {
 				Args:  &args,
 			},
 			Owner: &struct {
-				ComponentName string  `json:"componentName"`
+				AgentName     *string `json:"agentName,omitempty"`
+				ComponentName *string `json:"componentName,omitempty"`
 				ProjectName   string  `json:"projectName"`
 				ReleaseLine   *string `json:"releaseLine,omitempty"`
 			}{
-				ComponentName: componentName,
+				ComponentName: &componentName,
 				ProjectName:   projectName,
 			},
 			Endpoints: &map[string]gen.WorkloadEndpoint{

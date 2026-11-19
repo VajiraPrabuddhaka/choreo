@@ -78,6 +78,9 @@ func (h *Handler) CreateWorkload(
 		if errors.Is(err, workloadsvc.ErrComponentNotFound) {
 			return gen.CreateWorkload400JSONResponse{BadRequestJSONResponse: badRequest("Referenced component not found")}, nil
 		}
+		if errors.Is(err, workloadsvc.ErrAgentNotFound) {
+			return gen.CreateWorkload400JSONResponse{BadRequestJSONResponse: badRequest("Referenced agent not found")}, nil
+		}
 		if validationErr, ok := errors.AsType[*services.ValidationError](err); ok {
 			if validationErr.StatusCode == http.StatusUnprocessableEntity {
 				return gen.CreateWorkload422JSONResponse{UnprocessableContentJSONResponse: unprocessableContent(validationErr.Msg)}, nil

@@ -213,7 +213,8 @@ func componentDetail(c *openchoreov1alpha1.Component) map[string]any {
 func workloadSummary(w openchoreov1alpha1.Workload) map[string]any {
 	m := extractCommonMeta(&w)
 	m["projectName"] = w.Spec.Owner.ProjectName
-	m["componentName"] = w.Spec.Owner.ComponentName
+	setIfNotEmpty(m, "componentName", w.Spec.Owner.ComponentName)
+	setIfNotEmpty(m, "agentName", w.Spec.Owner.AgentName)
 	setIfNotEmpty(m, "releaseLine", w.Spec.Owner.ReleaseLine)
 	m["image"] = w.Spec.Container.Image
 	if len(w.Spec.Endpoints) > 0 {

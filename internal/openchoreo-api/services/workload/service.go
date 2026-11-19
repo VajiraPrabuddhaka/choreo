@@ -47,8 +47,8 @@ func (s *workloadService) CreateWorkload(ctx context.Context, namespaceName stri
 
 	s.logger.Debug("Creating workload", "namespace", namespaceName, "workload", w.Name)
 
-	// Validate that the referenced component exists
-	if err := s.validateComponentExists(ctx, namespaceName, w.Spec.Owner.ComponentName); err != nil {
+	// Validate that the owning component or agent exists
+	if err := s.validateOwnerExists(ctx, namespaceName, w.Spec.Owner); err != nil {
 		return nil, err
 	}
 	if err := services.ValidateReleaseLineOwner(ctx, s.k8sClient, namespaceName,
@@ -72,8 +72,7 @@ func (s *workloadService) CreateWorkload(ctx context.Context, namespaceName stri
 	if w.Labels == nil {
 		w.Labels = make(map[string]string)
 	}
-	w.Labels[labels.LabelKeyProjectName] = w.Spec.Owner.ProjectName
-	w.Labels[labels.LabelKeyComponentName] = w.Spec.Owner.ComponentName
+	setOwnerLabels(w.Labels, w.Spec.Owner)
 
 	if err := s.k8sClient.Create(ctx, w); err != nil {
 		if apierrors.IsAlreadyExists(err) {
@@ -121,8 +120,7 @@ func (s *workloadService) UpdateWorkload(ctx context.Context, namespaceName stri
 	if existing.Labels == nil {
 		existing.Labels = make(map[string]string)
 	}
-	existing.Labels[labels.LabelKeyProjectName] = existing.Spec.Owner.ProjectName
-	existing.Labels[labels.LabelKeyComponentName] = existing.Spec.Owner.ComponentName
+	setOwnerLabels(existing.Labels, existing.Spec.Owner)
 
 	if err := s.k8sClient.Update(ctx, existing); err != nil {
 		if vErr := services.ExtractValidationError(err); vErr != nil {
@@ -539,6 +537,41 @@ func workloadSpecSchema() *extv1.JSONSchemaProps {
 			},
 		},
 	}
+}
+
+// setOwnerLabels labels a Workload with its project, and with the component or the
+// agent that owns it.
+func setOwnerLabels(workloadLabels map[string]string, owner openchoreov1alpha1.WorkloadOwner) {
+	workloadLabels[labels.LabelKeyProjectName] = owner.ProjectName
+	if owner.AgentName != "" {
+		workloadLabels[labels.LabelKeyAgentName] = owner.AgentName
+		return
+	}
+	workloadLabels[labels.LabelKeyComponentName] = owner.ComponentName
+}
+
+// validateOwnerExists checks that the Component, or the Agent whose build writes the
+// Workload, exists. An owner that names neither is left to the CRD, which refuses it.
+func (s *workloadService) validateOwnerExists(ctx context.Context, namespaceName string, owner openchoreov1alpha1.WorkloadOwner) error {
+	switch {
+	case owner.ComponentName != "":
+		return s.validateComponentExists(ctx, namespaceName, owner.ComponentName)
+	case owner.AgentName != "":
+		return s.validateAgentExists(ctx, namespaceName, owner.AgentName)
+	default:
+		return nil
+	}
+}
+
+func (s *workloadService) validateAgentExists(ctx context.Context, namespaceName, agentName string) error {
+	agent := &openchoreov1alpha1.Agent{}
+	if err := s.k8sClient.Get(ctx, client.ObjectKey{Name: agentName, Namespace: namespaceName}, agent); err != nil {
+		if client.IgnoreNotFound(err) == nil {
+			return ErrAgentNotFound
+		}
+		return fmt.Errorf("failed to validate agent: %w", err)
+	}
+	return nil
 }
 
 func (s *workloadService) validateComponentExists(ctx context.Context, namespaceName, componentName string) error {
