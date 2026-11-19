@@ -46,6 +46,10 @@ Examples:
   occ workload create --descriptor workload.yaml --namespace acme-corp --project online-store \
     --component product-catalog --image myimage:latest --output-path workload-cr.yaml
 
+  # Create the workload that the build of an agent writes, named support-triage-workload
+  occ workload create --descriptor workload.yaml --namespace default --project support-desk \
+    --agent support-triage --image myregistry/support-triage:v1
+
   # Create the workload of a release line, named product-catalog-next-3644afd1-workload
   occ workload create --descriptor workload.yaml --namespace acme-corp --project online-store \
     --component product-catalog --release-line next --image myimage:next
@@ -63,11 +67,13 @@ Examples:
 			sourceBranch, _ := cmd.Flags().GetString("source-branch")
 			sourceRepository, _ := cmd.Flags().GetString("source-repository")
 			sourceAuthoredAt, _ := cmd.Flags().GetString("source-authored-at")
+			agent, _ := cmd.Flags().GetString("agent")
 			return New(nil).Create(CreateParams{
 				FilePath:         descriptor,
 				NamespaceName:    flags.GetNamespace(cmd),
 				ProjectName:      flags.GetProject(cmd),
 				ComponentName:    flags.GetComponent(cmd),
+				AgentName:        agent,
 				ReleaseLine:      flags.GetReleaseLine(cmd),
 				ImageURL:         image,
 				OutputPath:       flags.GetOutputPath(cmd),
@@ -91,6 +97,8 @@ Examples:
 	flags.AddNamespace(cmd)
 	flags.AddProject(cmd)
 	flags.AddComponent(cmd)
+	cmd.Flags().String("agent", "", "Name of the agent that owns the workload, for the build of an agent (exclusive with --component)")
+	cmd.MarkFlagsMutuallyExclusive("component", "agent")
 	flags.AddReleaseLine(cmd)
 	flags.AddOutputPath(cmd)
 	flags.AddDryRun(cmd)

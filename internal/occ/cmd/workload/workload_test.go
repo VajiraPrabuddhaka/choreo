@@ -191,6 +191,28 @@ func TestCreate_ValidationError_MissingFields(t *testing.T) {
 	assert.ErrorContains(t, err, "Missing required parameter")
 }
 
+func TestCreate_ComponentAndAgent(t *testing.T) {
+	err := New(mocks.NewMockInterface(t)).Create(CreateParams{
+		NamespaceName: "ns",
+		ProjectName:   "proj",
+		ComponentName: "comp",
+		AgentName:     "agent",
+		ImageURL:      "img:latest",
+	})
+	assert.ErrorContains(t, err, "--component and --agent cannot both be set")
+}
+
+func TestCreate_AgentInFileSystemMode(t *testing.T) {
+	err := New(mocks.NewMockInterface(t)).Create(CreateParams{
+		NamespaceName: "ns",
+		ProjectName:   "proj",
+		AgentName:     "agent",
+		ImageURL:      "img:latest",
+		Mode:          "file-system",
+	})
+	assert.ErrorContains(t, err, "--agent is not supported in file-system mode")
+}
+
 func TestCreate_UnsupportedMode(t *testing.T) {
 	mc := mocks.NewMockInterface(t)
 	w := New(mc)
@@ -307,6 +329,7 @@ func TestToAPIParams(t *testing.T) {
 		NamespaceName: "ns",
 		ProjectName:   "proj",
 		ComponentName: "comp",
+		AgentName:     "agent",
 		ImageURL:      "img:latest",
 		OutputPath:    "/out",
 		DryRun:        true,
@@ -318,6 +341,7 @@ func TestToAPIParams(t *testing.T) {
 	assert.Equal(t, p.NamespaceName, ap.NamespaceName)
 	assert.Equal(t, p.ProjectName, ap.ProjectName)
 	assert.Equal(t, p.ComponentName, ap.ComponentName)
+	assert.Equal(t, p.AgentName, ap.AgentName)
 	assert.Equal(t, p.ImageURL, ap.ImageURL)
 	assert.Equal(t, p.OutputPath, ap.OutputPath)
 	assert.Equal(t, p.DryRun, ap.DryRun)

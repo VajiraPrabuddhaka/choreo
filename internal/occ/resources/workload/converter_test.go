@@ -4,6 +4,7 @@
 package synth
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -68,6 +69,37 @@ func TestValidateConversionParams(t *testing.T) {
 				ComponentName: "comp",
 			},
 			wantErr: "image URL is required",
+		},
+		{
+			name: "valid agent params",
+			params: CreateWorkloadParams{
+				NamespaceName: "ns",
+				ProjectName:   "proj",
+				AgentName:     "agent",
+				ImageURL:      "image:latest",
+			},
+		},
+		{
+			name: "both a component and an agent",
+			params: CreateWorkloadParams{
+				NamespaceName: "ns",
+				ProjectName:   "proj",
+				ComponentName: "comp",
+				AgentName:     "agent",
+				ImageURL:      "image:latest",
+			},
+			wantErr: "not both",
+		},
+		{
+			name: "an agent with a release line",
+			params: CreateWorkloadParams{
+				NamespaceName: "ns",
+				ProjectName:   "proj",
+				AgentName:     "agent",
+				ReleaseLine:   "next",
+				ImageURL:      "image:latest",
+			},
+			wantErr: "an agent's workload has no release line",
 		},
 	}
 	for _, tt := range tests {
@@ -1258,6 +1290,60 @@ configurations:
 		assert.Contains(t, err.Error(), "failed to read file")
 	})
 }
+
+// TestConvertWorkloadDescriptorToWorkloadCR_Agent checks the Workload that the build of
+// an agent writes: the agent owns it, and its prompt.md is inlined from the source.
+func TestConvertWorkloadDescriptorToWorkloadCR_Agent(t *testing.T) {
+	dir := t.TempDir()
+	prompt := "---\nname: support-triage\n---\nTriage incoming support tickets.\n"
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "prompt.md"), []byte(prompt), 0o600))
+	testutil.WriteYAML(t, dir, "workload.yaml", `apiVersion: openchoreo.dev/v1alpha1
+metadata:
+  name: support-triage
+endpoints:
+  - name: a2a
+    port: 8001
+    type: HTTP
+configurations:
+  env:
+    - name: LOG_LEVEL
+      value: info
+  files:
+    - name: prompt.md
+      mountPath: /etc/agent
+      valueFrom:
+        path: prompt.md
+`)
+
+	w, err := ConvertWorkloadDescriptorToWorkloadCR(filepath.Join(dir, "workload.yaml"), CreateWorkloadParams{
+		NamespaceName: "default",
+		ProjectName:   "support-desk",
+		AgentName:     "support-triage",
+		ImageURL:      "host.k3d.internal:10082/default-support-desk-support-triage:v1-abc123",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "support-triage-workload", w.Name)
+	assert.Equal(t, openchoreov1alpha1.WorkloadOwner{ProjectName: "support-desk", AgentName: "support-triage"}, w.Spec.Owner)
+	require.Len(t, w.Spec.Container.Files, 1)
+	assert.Equal(t, "prompt.md", w.Spec.Container.Files[0].Key)
+	assert.Equal(t, "/etc/agent", w.Spec.Container.Files[0].MountPath)
+	assert.Equal(t, prompt, w.Spec.Container.Files[0].Value, "the file is inlined from the source")
+	assert.Equal(t, int32(8001), w.Spec.Endpoints["a2a"].Port)
+}
+
+func TestCreateBasicWorkload_Agent(t *testing.T) {
+	w, err := CreateBasicWorkload(CreateWorkloadParams{
+		NamespaceName: "default",
+		ProjectName:   "support-desk",
+		AgentName:     "support-triage",
+		ImageURL:      "registry/support-triage:v1",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "support-triage-workload", w.Name)
+	assert.Equal(t, "support-triage", w.Spec.Owner.AgentName)
+	assert.Empty(t, w.Spec.Owner.ComponentName)
+}
+
 func TestConvertWorkloadCRToYAML(t *testing.T) {
 	tests := []struct {
 		name     string

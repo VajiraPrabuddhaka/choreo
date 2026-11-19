@@ -9,12 +9,15 @@ type CreateWorkloadParams struct {
 	NamespaceName string
 	ProjectName   string
 	ComponentName string
-	ReleaseLine   string // Empty or main for the component's main line
-	ImageURL      string
-	OutputPath    string
-	DryRun        bool
-	Mode          string // "api-server" or "file-system"
-	RootDir       string
+	// AgentName names the Agent that owns the workload, for the build of an agent. Set
+	// exactly one of ComponentName and AgentName.
+	AgentName   string
+	ReleaseLine string // Empty or main for the component's main line
+	ImageURL    string
+	OutputPath  string
+	DryRun      bool
+	Mode        string // "api-server" or "file-system"
+	RootDir     string
 
 	// SourceCommit, SourceBranch, and SourceRepository record the VCS commit this
 	// image was built from. Optional: DF/CFR/MTTR compute without them; Delivery

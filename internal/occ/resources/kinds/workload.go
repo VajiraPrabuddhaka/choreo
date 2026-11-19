@@ -40,8 +40,8 @@ func (w *WorkloadResource) CreateWorkload(params synth.CreateWorkloadParams) err
 	if params.ProjectName == "" {
 		return fmt.Errorf("project name is required (--project)")
 	}
-	if params.ComponentName == "" {
-		return fmt.Errorf("component name is required (--component)")
+	if params.ComponentName == "" && params.AgentName == "" {
+		return fmt.Errorf("component name is required (--component), or an agent name (--agent) for the build of an agent")
 	}
 	if params.ImageURL == "" {
 		return fmt.Errorf("image URL is required (--image)")
@@ -87,8 +87,8 @@ func (w *WorkloadResource) GenerateWorkloadCR(params synth.CreateWorkloadParams)
 	if params.ProjectName == "" {
 		return nil, fmt.Errorf("project name is required (--project)")
 	}
-	if params.ComponentName == "" {
-		return nil, fmt.Errorf("component name is required (--component)")
+	if params.ComponentName == "" && params.AgentName == "" {
+		return nil, fmt.Errorf("component name is required (--component), or an agent name (--agent) for the build of an agent")
 	}
 	if params.ImageURL == "" {
 		return nil, fmt.Errorf("image URL is required (--image)")
