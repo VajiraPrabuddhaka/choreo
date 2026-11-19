@@ -457,6 +457,21 @@ func TestWorkloadSummary_NoEndpoints(t *testing.T) {
 	assert.NotContains(t, m, "endpoints")
 }
 
+func TestWorkloadSummary_AgentOwned(t *testing.T) {
+	w := openchoreov1alpha1.Workload{
+		ObjectMeta: metav1.ObjectMeta{Name: "support-triage-workload", Namespace: "org-ns"},
+		Spec: openchoreov1alpha1.WorkloadSpec{
+			Owner: openchoreov1alpha1.WorkloadOwner{ProjectName: "support-desk", AgentName: "support-triage"},
+			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
+				Container: openchoreov1alpha1.Container{Image: "registry/support-triage:v1"},
+			},
+		},
+	}
+	m := workloadSummary(w)
+	assert.Equal(t, "support-triage", m["agentName"])
+	assert.NotContains(t, m, "componentName", "an agent's Workload has no component")
+}
+
 func TestWorkloadDetail(t *testing.T) {
 	w := &openchoreov1alpha1.Workload{
 		ObjectMeta: metav1.ObjectMeta{Name: "wl-1", Namespace: "org-ns"},

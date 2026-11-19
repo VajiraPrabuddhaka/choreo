@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
@@ -96,6 +97,55 @@ func TestCreateWorkload(t *testing.T) {
 		assert.Equal(t, testProjectName, result.Labels[labels.LabelKeyProjectName])
 		assert.Equal(t, testComponentName, result.Labels[labels.LabelKeyComponentName])
 	})
+}
+
+// newAgentWorkload returns the Workload that the build of the Agent support-triage
+// writes.
+func newAgentWorkload() *openchoreov1alpha1.Workload {
+	return &openchoreov1alpha1.Workload{
+		ObjectMeta: metav1.ObjectMeta{Name: "support-triage-workload", Namespace: testNamespace},
+		Spec: openchoreov1alpha1.WorkloadSpec{
+			Owner: openchoreov1alpha1.WorkloadOwner{ProjectName: testProjectName, AgentName: "support-triage"},
+			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
+				Container: openchoreov1alpha1.Container{Image: "registry/support-triage:v1"},
+			},
+		},
+	}
+}
+
+func TestCreateWorkload_AgentOwned(t *testing.T) {
+	ctx := context.Background()
+	agent := &openchoreov1alpha1.Agent{
+		ObjectMeta: metav1.ObjectMeta{Name: "support-triage", Namespace: testNamespace},
+		Spec:       openchoreov1alpha1.AgentSpec{Owner: openchoreov1alpha1.AgentOwner{ProjectName: testProjectName}},
+	}
+
+	t.Run("labels the Workload with its agent", func(t *testing.T) {
+		svc := newService(t, agent)
+		result, err := svc.CreateWorkload(ctx, testNamespace, newAgentWorkload())
+		require.NoError(t, err)
+		assert.Equal(t, testProjectName, result.Labels[labels.LabelKeyProjectName])
+		assert.Equal(t, "support-triage", result.Labels[labels.LabelKeyAgentName])
+		assert.NotContains(t, result.Labels, labels.LabelKeyComponentName)
+	})
+
+	t.Run("agent not found", func(t *testing.T) {
+		svc := newService(t)
+		_, err := svc.CreateWorkload(ctx, testNamespace, newAgentWorkload())
+		require.ErrorIs(t, err, ErrAgentNotFound)
+	})
+}
+
+func TestUpdateWorkload_AgentOwned(t *testing.T) {
+	svc := newService(t, newAgentWorkload())
+	update := newAgentWorkload()
+	update.Spec.Container.Image = "registry/support-triage:v2"
+
+	result, err := svc.UpdateWorkload(context.Background(), testNamespace, update)
+	require.NoError(t, err)
+	assert.Equal(t, "registry/support-triage:v2", result.Spec.Container.Image)
+	assert.Equal(t, "support-triage", result.Labels[labels.LabelKeyAgentName])
+	assert.NotContains(t, result.Labels, labels.LabelKeyComponentName)
 }
 
 func TestUpdateWorkload(t *testing.T) {

@@ -282,10 +282,11 @@ func TestGet_SuccessWithSpec(t *testing.T) {
 		Spec: &gen.WorkloadSpec{
 			Container: &gen.WorkloadContainer{Image: "registry/my-svc:v1"},
 			Owner: &struct {
-				ComponentName string  `json:"componentName"`
+				AgentName     *string `json:"agentName,omitempty"`
+				ComponentName *string `json:"componentName,omitempty"`
 				ProjectName   string  `json:"projectName"`
 				ReleaseLine   *string `json:"releaseLine,omitempty"`
-			}{ComponentName: "comp-a", ProjectName: "proj-1"},
+			}{ComponentName: new("comp-a"), ProjectName: "proj-1"},
 		},
 	}, nil)
 

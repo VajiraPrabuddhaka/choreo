@@ -154,12 +154,13 @@ func newCreateWorkloadBody() *gen.Workload {
 		Metadata: gen.ObjectMeta{Name: "new-wl"},
 		Spec: &gen.WorkloadSpec{
 			Owner: &struct {
-				ComponentName string  `json:"componentName"`
+				AgentName     *string `json:"agentName,omitempty"`
+				ComponentName *string `json:"componentName,omitempty"`
 				ProjectName   string  `json:"projectName"`
 				ReleaseLine   *string `json:"releaseLine,omitempty"`
 			}{
 				ProjectName:   "my-proj",
-				ComponentName: "my-comp",
+				ComponentName: new("my-comp"),
 			},
 		},
 	}
