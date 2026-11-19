@@ -9,12 +9,15 @@ type CreateParams struct {
 	NamespaceName string
 	ProjectName   string
 	ComponentName string
-	ReleaseLine   string // Empty or main for the component's main line
-	ImageURL      string
-	OutputPath    string
-	DryRun        bool
-	Mode          string // Operational mode: "api-server" or "file-system"
-	RootDir       string // Root directory path for file-system mode
+	// AgentName names the Agent that owns the workload, for the build of an agent. It
+	// is exclusive with ComponentName.
+	AgentName   string
+	ReleaseLine string // Empty or main for the component's main line
+	ImageURL    string
+	OutputPath  string
+	DryRun      bool
+	Mode        string // Operational mode: "api-server" or "file-system"
+	RootDir     string // Root directory path for file-system mode
 
 	// SourceCommit, SourceBranch, SourceRepository, and SourceAuthoredAt record
 	// the VCS commit this image was built from, enabling Delivery Insights' Lead

@@ -44,18 +44,31 @@ func New(c client.Interface) *Workload {
 
 // Create creates a workload from a descriptor or basic parameters.
 func (w *Workload) Create(params CreateParams) error {
-	if err := cmdutil.RequireFields("create", "workload", map[string]string{
+	owner := map[string]string{"component": params.ComponentName}
+	if params.AgentName != "" {
+		owner = map[string]string{"agent": params.AgentName}
+	}
+	required := map[string]string{
 		"namespace": params.NamespaceName,
 		"project":   params.ProjectName,
-		"component": params.ComponentName,
 		"image":     params.ImageURL,
-	}); err != nil {
+	}
+	for k, v := range owner {
+		required[k] = v
+	}
+	if err := cmdutil.RequireFields("create", "workload", required); err != nil {
 		return err
+	}
+	if params.ComponentName != "" && params.AgentName != "" {
+		return fmt.Errorf("--component and --agent cannot both be set")
 	}
 
 	mode := params.Mode
 	if mode == "" {
 		mode = flags.ModeAPIServer
+	}
+	if params.AgentName != "" && mode == flags.ModeFileSystem {
+		return fmt.Errorf("--agent is not supported in %s mode", flags.ModeFileSystem)
 	}
 
 	synthParams := toSynthParams(params)
@@ -245,6 +258,7 @@ func toSynthParams(p CreateParams) synth.CreateWorkloadParams {
 		NamespaceName:    p.NamespaceName,
 		ProjectName:      p.ProjectName,
 		ComponentName:    p.ComponentName,
+		AgentName:        p.AgentName,
 		ReleaseLine:      p.ReleaseLine,
 		ImageURL:         p.ImageURL,
 		OutputPath:       p.OutputPath,

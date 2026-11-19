@@ -207,13 +207,35 @@ func validateConversionParams(params CreateWorkloadParams) error {
 	if params.ProjectName == "" {
 		return fmt.Errorf("project name is required")
 	}
-	if params.ComponentName == "" {
-		return fmt.Errorf("component name is required")
+	if err := validateOwner(params); err != nil {
+		return err
 	}
 	if params.ImageURL == "" {
 		return fmt.Errorf("image URL is required")
 	}
 	return nil
+}
+
+// validateOwner checks that the parameters name exactly one owner, a component or an
+// agent, and that an agent's workload has no release line.
+func validateOwner(params CreateWorkloadParams) error {
+	switch {
+	case params.ComponentName == "" && params.AgentName == "":
+		return fmt.Errorf("component name is required (--component), or an agent name (--agent) for the build of an agent")
+	case params.ComponentName != "" && params.AgentName != "":
+		return fmt.Errorf("set either a component name (--component) or an agent name (--agent), not both")
+	case params.AgentName != "" && releaseline.Normalize(params.ReleaseLine) != "":
+		return fmt.Errorf("an agent's workload has no release line; omit --release-line with --agent")
+	}
+	return nil
+}
+
+// ownerName returns the name of the component or the agent that owns the workload.
+func ownerName(params CreateWorkloadParams) string {
+	if params.AgentName != "" {
+		return params.AgentName
+	}
+	return params.ComponentName
 }
 
 // WorkloadName names the Workload of a component's release line: "{component}-workload" for its
@@ -242,6 +264,7 @@ func createBaseWorkload(workloadName string, params CreateWorkloadParams) (*open
 			Owner: openchoreov1alpha1.WorkloadOwner{
 				ProjectName:   params.ProjectName,
 				ComponentName: params.ComponentName,
+				AgentName:     params.AgentName,
 				ReleaseLine:   releaseline.Normalize(params.ReleaseLine),
 			},
 			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
@@ -284,7 +307,7 @@ func SourceFromParams(params CreateWorkloadParams) (*openchoreov1alpha1.Workload
 
 func convertDescriptorToWorkload(descriptor *WorkloadDescriptor, params CreateWorkloadParams, descriptorPath string) (*openchoreov1alpha1.Workload, error) {
 	// Determine workload name
-	workloadName := WorkloadName(params.ComponentName, params.ReleaseLine)
+	workloadName := WorkloadName(ownerName(params), params.ReleaseLine)
 	if workloadName == "" {
 		return nil, fmt.Errorf("workload name must be provided either in params or descriptor metadata")
 	}
@@ -564,8 +587,8 @@ func CreateBasicWorkload(params CreateWorkloadParams) (*openchoreov1alpha1.Workl
 		return nil, fmt.Errorf("invalid conversion parameters: %w", err)
 	}
 
-	// Generate workload name from component name and release line
-	workloadName := WorkloadName(params.ComponentName, params.ReleaseLine)
+	// Generate workload name from the owner's name and release line
+	workloadName := WorkloadName(ownerName(params), params.ReleaseLine)
 
 	// Create the basic workload using shared function
 	workload, err := createBaseWorkload(workloadName, params)
