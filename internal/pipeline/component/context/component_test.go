@@ -765,31 +765,6 @@ func TestExtractWorkloadData_WithEndpoints(t *testing.T) {
 	assert.Contains(t, grpcEp.Visibility, "namespace")
 }
 
-func TestExtractWorkloadData_AppProtocol(t *testing.T) {
-	workload := &v1alpha1.Workload{
-		Spec: v1alpha1.WorkloadSpec{
-			WorkloadTemplateSpec: v1alpha1.WorkloadTemplateSpec{
-				Container: v1alpha1.Container{Image: "agent:v1"},
-				Endpoints: map[string]v1alpha1.WorkloadEndpoint{
-					"a2a":  {Protocol: v1alpha1.EndpointProtocolHTTP, Port: 8080, AppProtocol: "a2a"},
-					"http": {Protocol: v1alpha1.EndpointProtocolHTTP, Port: 8081},
-				},
-			},
-		},
-	}
-
-	data := ExtractWorkloadData(workload)
-	assert.Equal(t, "a2a", data.Endpoints["a2a"].AppProtocol)
-	assert.Empty(t, data.Endpoints["http"].AppProtocol)
-
-	// The context omits an unset appProtocol, so templates read it with ?.
-	m, err := structToMap(data)
-	require.NoError(t, err)
-	endpoints := m["endpoints"].(map[string]any)
-	assert.Equal(t, "a2a", endpoints["a2a"].(map[string]any)["appProtocol"])
-	assert.NotContains(t, endpoints["http"].(map[string]any), "appProtocol")
-}
-
 func TestExtractWorkloadData_NilWorkload(t *testing.T) {
 	data := ExtractWorkloadData(nil)
 	assert.NotNil(t, data.Endpoints, "Endpoints map should be initialized, not nil")

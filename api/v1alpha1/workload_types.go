@@ -164,13 +164,6 @@ type WorkloadEndpoint struct {
 	// Schema for the endpoint API definition.
 	// +optional
 	Schema *Schema `json:"schema,omitempty"`
-
-	// AppProtocol is the application protocol that the endpoint serves on top of
-	// its protocol: a2a for an agent that other agents call, or mcp for an MCP
-	// server. Templates read it to tell such endpoints apart.
-	// +optional
-	// +kubebuilder:validation:Enum=a2a;mcp
-	AppProtocol string `json:"appProtocol,omitempty"`
 }
 
 // EffectiveProtocol returns the endpoint's protocol: protocol when set,

@@ -374,7 +374,6 @@ func ExtractWorkloadData(workload *v1alpha1.Workload) WorkloadData {
 			Type:        string(endpoint.EffectiveProtocol()),
 			BasePath:    endpoint.BasePath,
 			Visibility:  visibility,
-			AppProtocol: endpoint.AppProtocol,
 		}
 		data.Endpoints[name] = epData
 	}

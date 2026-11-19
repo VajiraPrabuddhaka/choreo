@@ -83,7 +83,7 @@ resources:
         origins: ${dependencies.items.filter(d, has(d.url)).map(d, d.url.origin).join(",")}
         roles: ${dependencies.items.map(d, d.role + ":" + d.onBehalfOf).join(",")}
         outputs: ${dependencies.resources.map(r, r.audience + "=" + r.outputs.baseUrl).join(",")}
-        a2a: ${workload.endpoints.?a2a.?appProtocol.orValue("")}
+        a2a: ${workload.endpoints.?a2a.?protocol.orValue("")}
 `
 
 func parseAgentTypeSpec(t *testing.T, doc string) *v1alpha1.AgentTypeSpec {

@@ -173,7 +173,7 @@ func conformance(t *testing.T, dir, out string, run conformanceRun, cluster clus
 	// The context this controller adds is the context the prototype added.
 	got := input.AgentContext.ToMap()
 	want := prototypeContext.AgentContext
-	delete(want, "workload") // the prototype added appProtocol here; the workload context has it now
+	delete(want, "workload") // the prototype added appProtocol here, which the Workload API does not have
 	if !reflect.DeepEqual(normalize(t, got), normalize(t, want)) {
 		t.Errorf("the agent context differs from the prototype's:\n%s", diff(t, want, got))
 	}
