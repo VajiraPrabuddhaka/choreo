@@ -46,7 +46,7 @@ func testTypeSpec() openchoreov1alpha1.AgentTypeSpec {
 
 func a2aEndpoints() map[string]openchoreov1alpha1.WorkloadEndpoint {
 	return map[string]openchoreov1alpha1.WorkloadEndpoint{
-		"a2a": {Protocol: openchoreov1alpha1.EndpointProtocolHTTP, AppProtocol: "a2a", Port: 8080},
+		"a2a": {Protocol: openchoreov1alpha1.EndpointProtocolHTTP, Port: 8080},
 	}
 }
 

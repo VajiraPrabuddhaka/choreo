@@ -765,15 +765,6 @@ spec:
                       description: WorkloadEndpoint represents a simple network endpoint
                         for basic exposure.
                       properties:
-                        appProtocol:
-                          description: |-
-                            AppProtocol is the application protocol that the endpoint serves on top of
-                            its protocol: a2a for an agent that other agents call, or mcp for an MCP
-                            server. Templates read it to tell such endpoints apart.
-                          enum:
-                          - a2a
-                          - mcp
-                          type: string
                         basePath:
                           description: BasePath is the base path of the API exposed
                             via the endpoint.

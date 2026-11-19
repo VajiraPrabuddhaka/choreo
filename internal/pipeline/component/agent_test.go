@@ -55,7 +55,6 @@ spec:
           resourceAudience: ${dependencies.resources[0].audience}
           resourceOutput: ${dependencies.resources[0].outputs.baseUrl}
           envCount: ${string(size(dependencies.envVars))}
-          appProtocol: ${workload.endpoints.a2a.?appProtocol.orValue("")}
 `
 
 // agentIDTrait checks that an Agent's metadata reaches a trait, and that the type's
@@ -118,7 +117,7 @@ func newAgentRenderInput(t *testing.T) *RenderInput {
 		Workload: &v1alpha1.Workload{Spec: v1alpha1.WorkloadSpec{WorkloadTemplateSpec: v1alpha1.WorkloadTemplateSpec{
 			Container: v1alpha1.Container{Image: "agent@sha256:0123"},
 			Endpoints: map[string]v1alpha1.WorkloadEndpoint{
-				"a2a": {Protocol: v1alpha1.EndpointProtocolHTTP, Port: 8080, AppProtocol: "a2a"},
+				"a2a": {Protocol: v1alpha1.EndpointProtocolHTTP, Port: 8080},
 			},
 		}}},
 		Environment:             &v1alpha1.Environment{},
@@ -168,7 +167,6 @@ func TestRender_AgentContext(t *testing.T) {
 	assert.Equal(t, "acme/customer-support/llama-3-70b@development", data["resourceAudience"])
 	assert.Equal(t, "http://llama:8000/v1", data["resourceOutput"])
 	assert.Equal(t, "2", data["envCount"], "dependencies.envVars stays the merged list of the component context")
-	assert.Equal(t, "a2a", data["appProtocol"])
 
 	md := out.Context["metadata"].(map[string]any)
 	assert.Equal(t, "support-triage", md["agentName"])

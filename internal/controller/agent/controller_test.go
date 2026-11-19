@@ -59,7 +59,7 @@ func agentFor(name string) *openchoreov1alpha1.Agent {
 			Workload: &openchoreov1alpha1.WorkloadTemplateSpec{
 				Container: openchoreov1alpha1.Container{Image: "registry.example/agents/" + name + "@sha256:0123"},
 				Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
-					"a2a": {Protocol: openchoreov1alpha1.EndpointProtocolHTTP, Port: 8080, AppProtocol: "a2a"},
+					"a2a": {Protocol: openchoreov1alpha1.EndpointProtocolHTTP, Port: 8080},
 				},
 			},
 			SystemPrompt: &openchoreov1alpha1.AgentSystemPrompt{Value: "Triage incoming support tickets."},
@@ -144,7 +144,7 @@ var _ = Describe("Agent Controller", Ordered, func() {
 		Expect(release.Spec.Agent.Models.Resources[0].ResourceType).To(Equal("self-hosted-llm"))
 		Expect(release.Spec.Skills).To(HaveLen(1))
 		Expect(release.Spec.Skills[0].Ref).To(HavePrefix("registry.example/skills/refund-policy@sha256:"))
-		Expect(release.Spec.Workload.Endpoints["a2a"].AppProtocol).To(Equal("a2a"))
+		Expect(release.Spec.Workload.Endpoints["a2a"].Port).To(Equal(int32(8080)))
 
 		binding := &openchoreov1alpha1.AgentReleaseBinding{}
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "support-triage-development", Namespace: testNamespace}, binding)).To(Succeed())
