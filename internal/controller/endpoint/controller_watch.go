@@ -95,6 +95,9 @@ func (r *Reconciler) listEndpointsForClusterEndpointType(ctx context.Context, ob
 // removing a workload endpoint re-validates the Endpoints that name it.
 func (r *Reconciler) listEndpointsForWorkload(ctx context.Context, obj client.Object) []reconcile.Request {
 	w := obj.(*openchoreov1alpha1.Workload)
+	if w.Spec.Owner.ComponentName == "" {
+		return nil // an Agent owns it, and Endpoints route to components only
+	}
 	indexKey := backendComponentKey(w.Spec.Owner.ProjectName, w.Spec.Owner.ComponentName)
 	return r.requestsForIndex(ctx, backendComponentIndex, indexKey, client.InNamespace(w.Namespace))
 }

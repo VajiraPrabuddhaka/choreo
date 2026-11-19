@@ -72,14 +72,18 @@ func (r *Reconciler) setupWorkflowRefIndex(ctx context.Context, mgr ctrl.Manager
 // setupWorkloadOwnerIndex sets up the field index for workload owner references
 func (r *Reconciler) setupWorkloadOwnerIndex(ctx context.Context, mgr ctrl.Manager) error {
 	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Workload{},
-		workloadOwnerIndex, func(obj client.Object) []string {
-			workload := obj.(*openchoreov1alpha1.Workload)
-			// Create a composite key: projectName/componentName
-			ownerKey := fmt.Sprintf("%s/%s",
-				workload.Spec.Owner.ProjectName,
-				workload.Spec.Owner.ComponentName)
-			return []string{ownerKey}
-		})
+		workloadOwnerIndex, indexWorkloadOwner)
+}
+
+// indexWorkloadOwner returns the composite key projectName/componentName of a Workload
+// that a Component owns. A Workload that an Agent owns has no key here; the agent
+// controllers index it by agentName.
+func indexWorkloadOwner(obj client.Object) []string {
+	workload := obj.(*openchoreov1alpha1.Workload)
+	if workload.Spec.Owner.ComponentName == "" {
+		return nil
+	}
+	return []string{fmt.Sprintf("%s/%s", workload.Spec.Owner.ProjectName, workload.Spec.Owner.ComponentName)}
 }
 
 // setupComponentReleaseOwnerIndex registers an index for ComponentRelease by owner component name.
@@ -256,6 +260,9 @@ func (r *Reconciler) listComponentsForClusterWorkflow(ctx context.Context, obj c
 // listComponentsForWorkload returns reconcile requests for the Component owning this Workload
 func (r *Reconciler) listComponentsForWorkload(ctx context.Context, obj client.Object) []reconcile.Request {
 	workload := obj.(*openchoreov1alpha1.Workload)
+	if workload.Spec.Owner.ComponentName == "" {
+		return nil // an Agent owns it
+	}
 
 	// Use the owner reference from workload spec to find the owning component
 	return []reconcile.Request{{

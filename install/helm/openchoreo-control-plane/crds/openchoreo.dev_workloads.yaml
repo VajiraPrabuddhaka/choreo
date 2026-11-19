@@ -20,6 +20,9 @@ spec:
     - jsonPath: .spec.owner.componentName
       name: Component
       type: string
+    - jsonPath: .spec.owner.agentName
+      name: Agent
+      type: string
     - jsonPath: .metadata.creationTimestamp
       name: Age
       type: date
@@ -369,8 +372,18 @@ spec:
                   The key is the endpoint name, and the value is the endpoint specification.
                 type: object
               owner:
+                description: |-
+                  WorkloadOwner names the owner of a Workload: a Component, or an Agent whose build
+                  writes the Workload. Exactly one of componentName and agentName is set.
                 properties:
+                  agentName:
+                    description: |-
+                      AgentName is the Agent that owns the Workload. The Agent's build writes it, and
+                      the Agent takes its workload from it.
+                    minLength: 1
+                    type: string
                   componentName:
+                    description: ComponentName is the Component that owns the Workload.
                     minLength: 1
                     type: string
                   projectName:
@@ -390,12 +403,16 @@ spec:
                         main line
                       rule: self != 'default'
                 required:
-                - componentName
                 - projectName
                 type: object
                 x-kubernetes-validations:
                 - message: spec.owner is immutable
                   rule: self == oldSelf
+                - message: set exactly one of componentName and agentName
+                  rule: has(self.componentName) != has(self.agentName)
+                - message: releaseLine is not supported for an agent's Workload; an
+                    Agent has only its main line
+                  rule: '!has(self.agentName) || !has(self.releaseLine)'
               source:
                 description: |-
                   Source records the commit provenance of the image in Container, for Delivery
