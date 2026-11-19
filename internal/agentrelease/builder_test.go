@@ -80,7 +80,7 @@ func TestBuildSpec_MissingInputs(t *testing.T) {
 	in := newInput()
 	in.Agent.Spec.Workload = nil
 	_, err := BuildSpec(in)
-	assert.ErrorContains(t, err, "no inline workload")
+	assert.ErrorContains(t, err, `agent "support-triage" has no workload`)
 
 	in = newInput()
 	delete(in.ClusterTraits, "caller-grants")
@@ -121,6 +121,44 @@ func TestBuildSpec_SystemPrompt(t *testing.T) {
 	spec, err = BuildSpec(in)
 	require.NoError(t, err)
 	assert.Empty(t, spec.Agent.SystemPrompt, "an Agent without a system prompt has an empty one")
+}
+
+func TestBuildSpec_BuiltWorkload(t *testing.T) {
+	const prompt = "---\nname: support-triage\n---\n\nTriage incoming support tickets.\n"
+	inline := newInput()
+	inline.Agent.Spec.Workload.Container.Files = []openchoreov1alpha1.FileVar{{Key: "prompt.md", MountPath: "/etc/agent", Value: prompt}}
+	inline.Agent.Spec.SystemPrompt = &openchoreov1alpha1.AgentSystemPrompt{
+		ValueFrom: &openchoreov1alpha1.AgentSystemPromptValueFrom{WorkloadFile: "prompt.md"},
+	}
+	inlineSpec, err := BuildSpec(inline)
+	require.NoError(t, err)
+
+	built := newInput()
+	built.Agent.Spec.SystemPrompt = inline.Agent.Spec.SystemPrompt.DeepCopy()
+	built.Workload = &openchoreov1alpha1.Workload{Spec: openchoreov1alpha1.WorkloadSpec{
+		Owner:                openchoreov1alpha1.WorkloadOwner{ProjectName: "customer-support", AgentName: "support-triage"},
+		WorkloadTemplateSpec: *inline.Agent.Spec.Workload.DeepCopy(),
+	}}
+	built.Workload.Name = "support-triage-workload"
+	built.Agent.Spec.Workload = nil
+	built.Agent.Spec.Workflow = &openchoreov1alpha1.ComponentWorkflowConfig{
+		Kind: openchoreov1alpha1.WorkflowRefKindClusterWorkflow, Name: "dockerfile-builder",
+	}
+	builtSpec, err := BuildSpec(built)
+	require.NoError(t, err)
+	assert.Equal(t, "Triage incoming support tickets.\n", builtSpec.Agent.SystemPrompt, "the prompt comes from the built Workload's file")
+	assert.Equal(t, built.Workload.Spec.Container.Image, builtSpec.Workload.Container.Image, "the release freezes the built workload")
+	assert.Equal(t, ComputeHash(inlineSpec), ComputeHash(builtSpec),
+		"the same workload releases the same content, inline or built")
+
+	built.Workload.Spec.Container.Image = "acmecr.azurecr.io/agents/support-triage@sha256:4444"
+	rebuilt, err := BuildSpec(built)
+	require.NoError(t, err)
+	assert.NotEqual(t, ComputeHash(builtSpec), ComputeHash(rebuilt), "a new image of a build cuts a new release")
+
+	built.Workload = nil
+	_, err = BuildSpec(built)
+	assert.ErrorContains(t, err, `agent "support-triage" has no workload`)
 }
 
 func TestComputeHash(t *testing.T) {

@@ -23,6 +23,30 @@ func agentWithPrompt(prompt *openchoreov1alpha1.AgentSystemPrompt, files ...open
 	}}
 }
 
+// builtWorkload returns the Workload that the build of support-triage wrote, with the
+// given files.
+func builtWorkload(files ...openchoreov1alpha1.FileVar) *openchoreov1alpha1.Workload {
+	w := &openchoreov1alpha1.Workload{Spec: openchoreov1alpha1.WorkloadSpec{
+		Owner: openchoreov1alpha1.WorkloadOwner{ProjectName: "customer-support", AgentName: "support-triage"},
+		WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
+			Container: openchoreov1alpha1.Container{Image: "acmecr.azurecr.io/agents/support-triage:v1-abc123", Files: files},
+		},
+	}}
+	w.Name = "support-triage-workload"
+	return w
+}
+
+// agentThatBuilds returns an Agent with the given system prompt that takes its
+// workload from its build.
+func agentThatBuilds(prompt *openchoreov1alpha1.AgentSystemPrompt) *openchoreov1alpha1.Agent {
+	a := agentWithPrompt(prompt)
+	a.Spec.Workload = nil
+	a.Spec.Workflow = &openchoreov1alpha1.ComponentWorkflowConfig{
+		Kind: openchoreov1alpha1.WorkflowRefKindClusterWorkflow, Name: "dockerfile-builder",
+	}
+	return a
+}
+
 func fromFile(key string) *openchoreov1alpha1.AgentSystemPrompt {
 	return &openchoreov1alpha1.AgentSystemPrompt{
 		ValueFrom: &openchoreov1alpha1.AgentSystemPromptValueFrom{WorkloadFile: key},
@@ -36,6 +60,7 @@ func TestResolveSystemPrompt(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		agent *openchoreov1alpha1.Agent
+		built *openchoreov1alpha1.Workload
 		want  string
 	}{
 		{
@@ -54,9 +79,15 @@ func TestResolveSystemPrompt(t *testing.T) {
 				openchoreov1alpha1.FileVar{Key: "prompt.md", MountPath: "/etc/agent", Value: withFrontmatter}),
 			want: "Triage incoming support tickets.\n",
 		},
+		{
+			name:  "a file of the Workload that a build wrote, without its frontmatter",
+			agent: agentThatBuilds(fromFile("prompt.md")),
+			built: builtWorkload(config, openchoreov1alpha1.FileVar{Key: "prompt.md", MountPath: "/etc/agent", Value: withFrontmatter}),
+			want:  "Triage incoming support tickets.\n",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := ResolveSystemPrompt(tc.agent)
+			got, err := ResolveSystemPrompt(tc.agent, tc.built)
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, got)
 		})
@@ -70,6 +101,7 @@ func TestResolveSystemPrompt_Invalid(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		agent   *openchoreov1alpha1.Agent
+		built   *openchoreov1alpha1.Workload
 		wantErr string
 	}{
 		{
@@ -82,6 +114,12 @@ func TestResolveSystemPrompt_Invalid(t *testing.T) {
 			name:    "an Agent without a workload",
 			agent:   noWorkload,
 			wantErr: `spec.workload.container.files has no file "prompt.md"`,
+		},
+		{
+			name:    "a file that the Workload of a build does not have",
+			agent:   agentThatBuilds(fromFile("prompt.md")),
+			built:   builtWorkload(openchoreov1alpha1.FileVar{Key: "config.yaml", MountPath: "/etc/agent", Value: "a"}),
+			wantErr: `Workload "support-triage-workload" has no file "prompt.md"`,
 		},
 		{
 			name: "a file from secretKeyRef",
@@ -107,7 +145,7 @@ func TestResolveSystemPrompt_Invalid(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := ResolveSystemPrompt(tc.agent)
+			_, err := ResolveSystemPrompt(tc.agent, tc.built)
 			assert.EqualError(t, err, tc.wantErr)
 		})
 	}

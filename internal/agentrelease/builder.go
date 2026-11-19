@@ -21,8 +21,12 @@ import (
 // BuildInput holds what an AgentRelease freezes. The caller fetches the type, the
 // traits, the types of the model Resources and the pinned skills.
 type BuildInput struct {
-	// Agent is the Agent to release. Its workload has to be inline.
+	// Agent is the Agent to release.
 	Agent *openchoreov1alpha1.Agent
+
+	// Workload is the Workload object that the build of the Agent wrote. It is nil for
+	// an Agent that holds its workload inline. WorkloadOf picks the one to release.
+	Workload *openchoreov1alpha1.Workload
 
 	// AgentType is the type of the Agent, in its namespace-scoped form.
 	AgentType openchoreov1alpha1.AgentReleaseAgentType
@@ -48,8 +52,9 @@ func BuildSpec(in BuildInput) (*openchoreov1alpha1.AgentReleaseSpec, error) {
 	if in.AgentType.Name == "" {
 		return nil, fmt.Errorf("agent type name cannot be empty")
 	}
-	if in.Agent.Spec.Workload == nil {
-		return nil, fmt.Errorf("agent %q has no inline workload", in.Agent.Name)
+	workload := WorkloadOf(in.Agent, in.Workload)
+	if workload == nil {
+		return nil, fmt.Errorf("agent %q has no workload: neither spec.workload nor a Workload that its build wrote", in.Agent.Name)
 	}
 	for _, et := range in.AgentType.Spec.Traits {
 		if !hasTrait(in, et.Kind, et.Name) {
@@ -66,7 +71,7 @@ func BuildSpec(in BuildInput) (*openchoreov1alpha1.AgentReleaseSpec, error) {
 	if agentType.Kind == "" {
 		agentType.Kind = openchoreov1alpha1.AgentTypeRefKindAgentType
 	}
-	entries, err := buildEntries(in.Agent, in.ModelResourceTypes)
+	entries, err := buildEntries(in.Agent, in.Workload, in.ModelResourceTypes)
 	if err != nil {
 		return nil, err
 	}
@@ -79,10 +84,24 @@ func BuildSpec(in BuildInput) (*openchoreov1alpha1.AgentReleaseSpec, error) {
 		AgentType:    *agentType.DeepCopy(),
 		Traits:       componentrelease.MergeTraits(in.Traits, in.ClusterTraits),
 		AgentProfile: buildProfile(in.Agent),
-		Workload:     *in.Agent.Spec.Workload.DeepCopy(),
+		Workload:     *workload.DeepCopy(),
 		Agent:        entries,
 		Skills:       in.Skills,
 	}, nil
+}
+
+// WorkloadOf returns the workload of an Agent: its inline spec.workload, or, for an
+// Agent that builds through spec.workflow, the spec of the Workload object that its
+// build wrote. It is nil when the Agent has neither. The release, the system prompt
+// and the checks of the controller all read the workload through it.
+func WorkloadOf(agent *openchoreov1alpha1.Agent, built *openchoreov1alpha1.Workload) *openchoreov1alpha1.WorkloadTemplateSpec {
+	if agent.Spec.Workload != nil {
+		return agent.Spec.Workload
+	}
+	if built != nil {
+		return &built.Spec.WorkloadTemplateSpec
+	}
+	return nil
 }
 
 // ComputeHash returns the hash of everything a release freezes except its owner, so
@@ -151,8 +170,9 @@ func buildProfile(agent *openchoreov1alpha1.Agent) *openchoreov1alpha1.Component
 // buildEntries freezes the system prompt, the models and the tools of the Agent. The
 // system prompt is read from its workload file when it names one, and each model
 // Resource carries the type of its Resource.
-func buildEntries(agent *openchoreov1alpha1.Agent, resourceTypes map[string]string) (openchoreov1alpha1.AgentReleaseEntries, error) {
-	systemPrompt, err := ResolveSystemPrompt(agent)
+func buildEntries(agent *openchoreov1alpha1.Agent, built *openchoreov1alpha1.Workload,
+	resourceTypes map[string]string) (openchoreov1alpha1.AgentReleaseEntries, error) {
+	systemPrompt, err := ResolveSystemPrompt(agent, built)
 	if err != nil {
 		return openchoreov1alpha1.AgentReleaseEntries{}, fmt.Errorf("system prompt of agent %q: %w", agent.Name, err)
 	}

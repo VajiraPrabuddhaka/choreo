@@ -21,8 +21,10 @@ var errFrontmatterNotClosed = errors.New(`the frontmatter block that starts on l
 
 // ResolveSystemPrompt returns the system prompt of an Agent: the inline value as it
 // is, or the prompt that the workload file of valueFrom holds, read with
-// ParseSystemPrompt. An Agent without a system prompt has an empty one.
-func ResolveSystemPrompt(agent *openchoreov1alpha1.Agent) (string, error) {
+// ParseSystemPrompt. The file is one of the workload that WorkloadOf returns, so a
+// prompt from a built Workload reads like one from spec.workload. An Agent without a
+// system prompt has an empty one.
+func ResolveSystemPrompt(agent *openchoreov1alpha1.Agent, built *openchoreov1alpha1.Workload) (string, error) {
 	prompt := agent.Spec.SystemPrompt
 	if prompt == nil {
 		return "", nil
@@ -31,9 +33,13 @@ func ResolveSystemPrompt(agent *openchoreov1alpha1.Agent) (string, error) {
 		return prompt.Value, nil
 	}
 	key := prompt.ValueFrom.WorkloadFile
-	file := workloadFile(agent.Spec.Workload, key)
+	file := workloadFile(WorkloadOf(agent, built), key)
 	if file == nil {
-		return "", fmt.Errorf("spec.workload.container.files has no file %q", key)
+		where := "spec.workload.container.files"
+		if agent.Spec.Workload == nil && built != nil {
+			where = fmt.Sprintf("Workload %q", built.Name)
+		}
+		return "", fmt.Errorf("%s has no file %q", where, key)
 	}
 	if file.Value == "" {
 		if file.ValueFrom != nil {

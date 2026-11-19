@@ -125,6 +125,16 @@ func (r *Reconciler) agentForRelease(_ context.Context, obj client.Object) []rec
 	return []reconcile.Request{{NamespacedName: types.NamespacedName{Name: ar.Spec.Owner.AgentName, Namespace: ar.Namespace}}}
 }
 
+// agentForWorkload enqueues the Agent that owns a Workload, so a build that writes a
+// new image cuts a new release.
+func (r *Reconciler) agentForWorkload(_ context.Context, obj client.Object) []reconcile.Request {
+	w, ok := obj.(*openchoreov1alpha1.Workload)
+	if !ok || w.Spec.Owner.AgentName == "" {
+		return nil
+	}
+	return []reconcile.Request{{NamespacedName: types.NamespacedName{Name: w.Spec.Owner.AgentName, Namespace: w.Namespace}}}
+}
+
 func (r *Reconciler) agentForBinding(_ context.Context, obj client.Object) []reconcile.Request {
 	b, ok := obj.(*openchoreov1alpha1.AgentReleaseBinding)
 	if !ok || b.Spec.Owner.AgentName == "" {

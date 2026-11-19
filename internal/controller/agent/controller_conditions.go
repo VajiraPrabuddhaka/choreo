@@ -39,8 +39,13 @@ const (
 	// ReasonTraitNotFound indicates an embedded or attached trait does not exist.
 	ReasonTraitNotFound controller.ConditionReason = "TraitNotFound"
 
-	// ReasonWorkloadNotFound indicates the Agent has no workload.
+	// ReasonWorkloadNotFound indicates the Agent has no workload: neither spec.workload
+	// nor spec.workflow.
 	ReasonWorkloadNotFound controller.ConditionReason = "WorkloadNotFound"
+
+	// ReasonAwaitingBuild indicates the Agent builds through spec.workflow, and no build
+	// has written its Workload yet.
+	ReasonAwaitingBuild controller.ConditionReason = "AwaitingBuild"
 
 	// ReasonSystemPromptNotResolved indicates the system prompt cannot be read from the
 	// workload file that it names.
