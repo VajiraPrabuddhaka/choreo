@@ -11,6 +11,9 @@ spec:
           - name: run-name
           - name: release-line
             default: ""
+          # agent-name is set for the build of an Agent, and empty for a component.
+          - name: agent-name
+            default: ""
           - name: source-commit
             default: ""
           - name: source-branch
@@ -71,6 +74,8 @@ spec:
             value: '{{workflow.parameters.project-name}}'
           - name: COMPONENT_NAME
             value: '{{workflow.parameters.component-name}}'
+          - name: AGENT_NAME
+            value: '{{inputs.parameters.agent-name}}'
           - name: NAMESPACE_NAME
             value: '{{workflow.parameters.namespace-name}}'
           - name: APP_PATH
@@ -105,7 +110,17 @@ spec:
             echo ">> Image: ${IMAGE}"
             echo ">> occ version: $(occ version 2>/dev/null || echo 'unknown')"
             echo ">> Descriptor path: ${DESCRIPTOR_PATH}"
-            echo ">> Namespace: ${NAMESPACE_NAME}, Project: ${PROJECT_NAME}, Component: ${COMPONENT_NAME}"
+            # The build of an agent writes the Workload of the agent, and a component
+            # build the Workload of the component.
+            if [ -n "${AGENT_NAME}" ]; then
+              OWNER_FLAG="--agent"
+              OWNER_NAME="${AGENT_NAME}"
+              echo ">> Namespace: ${NAMESPACE_NAME}, Project: ${PROJECT_NAME}, Agent: ${AGENT_NAME}"
+            else
+              OWNER_FLAG="--component"
+              OWNER_NAME="${COMPONENT_NAME}"
+              echo ">> Namespace: ${NAMESPACE_NAME}, Project: ${PROJECT_NAME}, Component: ${COMPONENT_NAME}"
+            fi
             echo ">> Release line: ${RELEASE_LINE:-main}"
             if [ -f "${DESCRIPTOR_PATH}/workload.yaml" ]; then
               echo ">> Workload descriptor: found (${DESCRIPTOR_PATH}/workload.yaml)"
@@ -147,7 +162,7 @@ spec:
               occ workload create \
                 --namespace "${NAMESPACE_NAME}" \
                 --project "${PROJECT_NAME}" \
-                --component "${COMPONENT_NAME}" \
+                "${OWNER_FLAG}" "${OWNER_NAME}" \
                 ${RELEASE_LINE:+--release-line "${RELEASE_LINE}"} \
                 --image "${IMAGE}" \
                 --descriptor "workload.yaml" \
@@ -162,7 +177,7 @@ spec:
               occ workload create \
                 --namespace "${NAMESPACE_NAME}" \
                 --project "${PROJECT_NAME}" \
-                --component "${COMPONENT_NAME}" \
+                "${OWNER_FLAG}" "${OWNER_NAME}" \
                 ${RELEASE_LINE:+--release-line "${RELEASE_LINE}"} \
                 --image "${IMAGE}" \
                 --source-commit "${SOURCE_COMMIT}" \

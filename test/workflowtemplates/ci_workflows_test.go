@@ -22,6 +22,8 @@ type ciWorkflowContract struct {
 	buildEnvArg   bool
 	buildArgsArg  bool
 	dockerParams  bool
+	// agentBuild marks a workflow that also builds Agents.
+	agentBuild bool
 }
 
 // lineImageTag tags a release line's images with the line, so lines that build the same commit don't
@@ -36,6 +38,7 @@ var ciWorkflowContracts = []ciWorkflowContract{
 		buildEnvArg:   true,
 		buildArgsArg:  true,
 		dockerParams:  true,
+		agentBuild:    true,
 	},
 	{
 		file:          "ballerina-buildpack-builder.yaml",
@@ -169,8 +172,40 @@ func TestCIWorkflows_RunTemplateStepHandoffs(t *testing.T) {
 				"generate-workload step must receive the git-repo workflow parameter")
 			requireParameterValue(t, workload.Arguments, "source-authored-at", "{{steps.checkout-source.outputs.parameters.commit-authored-at}}",
 				"generate-workload step must receive the commit author timestamp from checkout-source output")
+			if tc.agentBuild {
+				requireParameterValue(t, workload.Arguments, "agent-name", "{{workflow.parameters.agent-name}}",
+					"generate-workload step must receive the agent of an agent build")
+			}
 		})
 	}
+}
+
+// TestCIWorkflows_AgentBuildNames renders the names that dockerfile-builder derives from
+// the labels of a run: a component run keeps the names it had, and an agent run names
+// the image after the agent.
+func TestCIWorkflows_AgentBuildNames(t *testing.T) {
+	wf := loadCIWorkflow(t, "dockerfile-builder.yaml")
+	values := map[string]string{}
+	for _, p := range wf.Spec.RunTemplate.Spec.Arguments.Parameters {
+		values[p.Name] = p.Value
+	}
+	render := func(name string, labels map[string]any) any {
+		got, err := template.NewEngine().Render(context.Background(), values[name], map[string]any{
+			"metadata": map[string]any{"namespaceName": "default", "labels": labels},
+		})
+		require.NoError(t, err, name)
+		return got
+	}
+
+	component := map[string]any{"openchoreo.dev/project": "shop", "openchoreo.dev/component": "cart"}
+	assert.Equal(t, "cart", render("component-name", component))
+	assert.Equal(t, "", render("agent-name", component))
+	assert.Equal(t, "default-shop-cart", render("image-name", component))
+
+	agent := map[string]any{"openchoreo.dev/project": "support-desk", "openchoreo.dev/agent": "support-triage"}
+	assert.Equal(t, "", render("component-name", agent))
+	assert.Equal(t, "support-triage", render("agent-name", agent))
+	assert.Equal(t, "default-support-desk-support-triage", render("image-name", agent))
 }
 
 func TestCIWorkflows_BuildParameters(t *testing.T) {
