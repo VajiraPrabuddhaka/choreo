@@ -24,6 +24,122 @@ type validateComponentWorkflowResult struct {
 	result       ctrl.Result
 }
 
+// validateBuildWorkflowRun validates a WorkflowRun that builds a Component or an Agent.
+// Its openchoreo.dev/component or openchoreo.dev/agent label says which one, and a run
+// cannot have both. A run without these labels and the project label is a standalone
+// run.
+func (r *Reconciler) validateBuildWorkflowRun(
+	ctx context.Context,
+	workflowRun *openchoreodevv1alpha1.WorkflowRun,
+) validateComponentWorkflowResult {
+	if workflowRun.Labels[labels.LabelKeyAgentName] == "" {
+		return r.validateComponentWorkflowRun(ctx, workflowRun)
+	}
+	if workflowRun.Labels[labels.LabelKeyComponentName] != "" {
+		setAgentValidationFailedCondition(workflowRun,
+			"workflow run cannot have both openchoreo.dev/component and openchoreo.dev/agent labels")
+		return validateComponentWorkflowResult{shouldReturn: true, result: ctrl.Result{}}
+	}
+	return r.validateAgentWorkflowRun(ctx, workflowRun)
+}
+
+// validateAgentWorkflowRun validates a WorkflowRun that builds an Agent: the Agent exists
+// in the project of the run, its type allows the run's workflow, and the workflow is
+// the Agent's spec.workflow. Its last step writes the Workload that the Agent takes its
+// workload from.
+func (r *Reconciler) validateAgentWorkflowRun(
+	ctx context.Context,
+	workflowRun *openchoreodevv1alpha1.WorkflowRun,
+) validateComponentWorkflowResult {
+	projectLabel := workflowRun.Labels[labels.LabelKeyProjectName]
+	agentLabel := workflowRun.Labels[labels.LabelKeyAgentName]
+	fail := func(msg string) validateComponentWorkflowResult {
+		setAgentValidationFailedCondition(workflowRun, msg)
+		return validateComponentWorkflowResult{shouldReturn: true, result: ctrl.Result{}}
+	}
+	if projectLabel == "" {
+		return fail("agent workflow run must have both openchoreo.dev/project and openchoreo.dev/agent labels")
+	}
+
+	logger := log.FromContext(ctx)
+	agent := &openchoreodevv1alpha1.Agent{}
+	if err := r.Get(ctx, types.NamespacedName{Name: agentLabel, Namespace: workflowRun.Namespace}, agent); err != nil {
+		if errors.IsNotFound(err) {
+			return fail(fmt.Sprintf("agent %q not found", agentLabel))
+		}
+		logger.Error(err, "failed to fetch Agent", "agent", agentLabel)
+		return validateComponentWorkflowResult{shouldReturn: true, result: ctrl.Result{Requeue: true}}
+	}
+	if agent.Spec.Owner.ProjectName != projectLabel {
+		return fail(fmt.Sprintf("workflow run project label %q does not match agent %q owner project %q",
+			projectLabel, agent.Name, agent.Spec.Owner.ProjectName))
+	}
+
+	allowedWorkflows, found, err := r.agentTypeWorkflows(ctx, agent)
+	if err != nil {
+		logger.Error(err, "failed to resolve the type of the Agent", "agent", agent.Name)
+		return validateComponentWorkflowResult{shouldReturn: true, result: ctrl.Result{Requeue: true}}
+	}
+	if !found {
+		return fail(fmt.Sprintf("agent type %q not found for agent %q", agent.Spec.AgentType.Name, agent.Name))
+	}
+
+	wfKind := workflowRun.Spec.Workflow.Kind
+	wfName := workflowRun.Spec.Workflow.Name
+	if len(allowedWorkflows) == 0 {
+		return fail(fmt.Sprintf("no workflows are allowed by agent type %q, but workflow run references workflow %s/%s",
+			agent.Spec.AgentType.Name, wfKind, wfName))
+	}
+	allowed := false
+	for _, ref := range allowedWorkflows {
+		if ref.Kind == wfKind && ref.Name == wfName {
+			allowed = true
+			break
+		}
+	}
+	if !allowed {
+		return fail(fmt.Sprintf("workflow %s/%s is not allowed for agent type %q; allowed: %v",
+			wfKind, wfName, agent.Spec.AgentType.Name, formatAllowedWorkflows(allowedWorkflows)))
+	}
+
+	wf := agent.Spec.Workflow
+	if wf == nil {
+		return fail(fmt.Sprintf("agent %q has no spec.workflow, so a workflow run cannot build it", agent.Name))
+	}
+	if wfKind != wf.Kind || wfName != wf.Name {
+		return fail(fmt.Sprintf("workflow run references workflow %s/%s but agent %q is configured with workflow %s/%s",
+			wfKind, wfName, agent.Name, wf.Kind, wf.Name))
+	}
+	return validateComponentWorkflowResult{}
+}
+
+// agentTypeWorkflows returns the allowed workflows of the AgentType or ClusterAgentType of
+// an Agent. It reports false when the type does not exist.
+func (r *Reconciler) agentTypeWorkflows(
+	ctx context.Context,
+	agent *openchoreodevv1alpha1.Agent,
+) ([]openchoreodevv1alpha1.WorkflowRef, bool, error) {
+	ref := agent.Spec.AgentType
+	if ref.Kind == openchoreodevv1alpha1.AgentTypeRefKindClusterAgentType {
+		cat := &openchoreodevv1alpha1.ClusterAgentType{}
+		if err := r.Get(ctx, types.NamespacedName{Name: ref.Name}, cat); err != nil {
+			if errors.IsNotFound(err) {
+				return nil, false, nil
+			}
+			return nil, false, fmt.Errorf("failed to fetch ClusterAgentType %q: %w", ref.Name, err)
+		}
+		return cat.Spec.ToAgentTypeSpec().AllowedWorkflows, true, nil
+	}
+	at := &openchoreodevv1alpha1.AgentType{}
+	if err := r.Get(ctx, types.NamespacedName{Name: ref.Name, Namespace: agent.Namespace}, at); err != nil {
+		if errors.IsNotFound(err) {
+			return nil, false, nil
+		}
+		return nil, false, fmt.Errorf("failed to fetch AgentType %q: %w", ref.Name, err)
+	}
+	return at.Spec.AllowedWorkflows, true, nil
+}
+
 // validateComponentWorkflowRun validates that a component-scoped WorkflowRun references
 // a workflow that is allowed by the component's ComponentType and matches the component's
 // configured workflow. Returns a result indicating whether the caller should return early.
