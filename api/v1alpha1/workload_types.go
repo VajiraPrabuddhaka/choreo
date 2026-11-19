@@ -365,11 +365,24 @@ func (w *WorkloadTemplateSpec) GetDependencyResources() []WorkloadResourceDepend
 	return w.Dependencies.Resources
 }
 
+// WorkloadOwner names the owner of a Workload: a Component, or an Agent whose build
+// writes the Workload. Exactly one of componentName and agentName is set.
+// +kubebuilder:validation:XValidation:rule="has(self.componentName) != has(self.agentName)",message="set exactly one of componentName and agentName"
+// +kubebuilder:validation:XValidation:rule="!has(self.agentName) || !has(self.releaseLine)",message="releaseLine is not supported for an agent's Workload; an Agent has only its main line"
 type WorkloadOwner struct {
 	// +kubebuilder:validation:MinLength=1
 	ProjectName string `json:"projectName"`
+
+	// ComponentName is the Component that owns the Workload.
+	// +optional
 	// +kubebuilder:validation:MinLength=1
-	ComponentName string `json:"componentName"`
+	ComponentName string `json:"componentName,omitempty"`
+
+	// AgentName is the Agent that owns the Workload. The Agent's build writes it, and
+	// the Agent takes its workload from it.
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	AgentName string `json:"agentName,omitempty"`
 
 	// ReleaseLine names the ReleaseLine this resource belongs to.
 	// Empty for the component's main line, which is implicit and has no ReleaseLine.
@@ -409,6 +422,7 @@ type WorkloadStatus struct {
 // +kubebuilder:subresource:status
 // +kubebuilder:printcolumn:name="Project",type=string,JSONPath=`.spec.owner.projectName`
 // +kubebuilder:printcolumn:name="Component",type=string,JSONPath=`.spec.owner.componentName`
+// +kubebuilder:printcolumn:name="Agent",type=string,JSONPath=`.spec.owner.agentName`
 // +kubebuilder:printcolumn:name="Age",type="date",JSONPath=".metadata.creationTimestamp"
 
 // Workload is the Schema for the workloads API.

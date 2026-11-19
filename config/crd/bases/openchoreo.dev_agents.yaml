@@ -82,8 +82,9 @@ spec:
                 - message: spec.agentType cannot be changed after creation
                   rule: self == oldSelf
               autoBuild:
-                description: AutoBuild builds when code is pushed to the repository.
-                  It needs workflow.
+                description: |-
+                  AutoBuild builds when code is pushed to the repository. It needs workflow.
+                  Agents do not build on a push yet, so start a build with a WorkflowRun.
                 type: boolean
               autoDeploy:
                 description: |-
@@ -254,8 +255,9 @@ spec:
                     properties:
                       workloadFile:
                         description: |-
-                          WorkloadFile is the key of a file in spec.workload.container.files that holds
-                          the prompt, such as a prompt.md of the agent's source. The file needs an inline
+                          WorkloadFile is the key of a file of the Agent's workload (container.files of
+                          spec.workload, or of the Workload object that a build writes) that holds the
+                          prompt, such as a prompt.md of the agent's source. The file needs an inline
                           value, as a file from secretKeyRef cannot be read. When the text starts with a
                           YAML frontmatter block (a first line of "---" up to the next "---" line), the
                           block is removed and the text after it is the prompt. The prompt cannot be empty
@@ -492,7 +494,9 @@ spec:
               workflow:
                 description: |-
                   Workflow is the workflow that builds the image. It has to be in the type's
-                  allowedWorkflows. It cannot be set together with workload.
+                  allowedWorkflows. A build writes a Workload object named <agent>-workload,
+                  owned by the Agent, and the Agent takes its workload from that object. It
+                  cannot be set together with workload.
                 properties:
                   kind:
                     default: ClusterWorkflow
@@ -520,8 +524,9 @@ spec:
                 type: object
               workload:
                 description: |-
-                  Workload is the workload of the agent, inline. It takes the place of a
-                  Workload object, and it cannot be set together with workflow.
+                  Workload is the workload of the agent, inline, for an agent that is not built
+                  by OpenChoreo. It takes the place of the Workload object that a build writes,
+                  and it cannot be set together with workflow.
                 properties:
                   container:
                     description: Container defines the container specification for

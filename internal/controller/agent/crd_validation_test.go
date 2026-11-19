@@ -179,3 +179,59 @@ var _ = Describe("Agent CRD validation", func() {
 		Expect(k8sClient.Delete(ctx, a)).To(Succeed())
 	})
 })
+
+// newAgentWorkload returns a Workload that an Agent owns, as the Agent's build writes
+// it.
+func newAgentWorkload(name string) *openchoreov1alpha1.Workload {
+	return &openchoreov1alpha1.Workload{
+		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
+		Spec: openchoreov1alpha1.WorkloadSpec{
+			Owner: openchoreov1alpha1.WorkloadOwner{ProjectName: "customer-support", AgentName: "crd-agent"},
+			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
+				Container: openchoreov1alpha1.Container{Image: "registry.example/agents/crd-agent@sha256:0123"},
+			},
+		},
+	}
+}
+
+var _ = Describe("Workload owner CRD validation", func() {
+	It("accepts a Workload that an Agent owns", func() {
+		w := newAgentWorkload("crd-agent-workload")
+		Expect(k8sClient.Create(ctx, w)).To(Succeed())
+		Expect(k8sClient.Delete(ctx, w)).To(Succeed())
+	})
+
+	It("refuses a Workload that names both a Component and an Agent", func() {
+		w := newAgentWorkload("crd-both-owners")
+		w.Spec.Owner.ComponentName = "crd-agent"
+		err := k8sClient.Create(ctx, w)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("set exactly one of componentName and agentName"))
+	})
+
+	It("refuses a Workload that names neither a Component nor an Agent", func() {
+		w := newAgentWorkload("crd-no-owner")
+		w.Spec.Owner.AgentName = ""
+		err := k8sClient.Create(ctx, w)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("set exactly one of componentName and agentName"))
+	})
+
+	It("refuses a release line on an agent's Workload", func() {
+		w := newAgentWorkload("crd-agent-line")
+		w.Spec.Owner.ReleaseLine = "canary"
+		err := k8sClient.Create(ctx, w)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("releaseLine is not supported for an agent's Workload"))
+	})
+
+	It("refuses a change of the agent that owns a Workload", func() {
+		w := newAgentWorkload("crd-agent-immutable")
+		Expect(k8sClient.Create(ctx, w)).To(Succeed())
+		w.Spec.Owner.AgentName = "other-agent"
+		err := k8sClient.Update(ctx, w)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("spec.owner is immutable"))
+		Expect(k8sClient.Delete(ctx, newAgentWorkload("crd-agent-immutable"))).To(Succeed())
+	})
+})

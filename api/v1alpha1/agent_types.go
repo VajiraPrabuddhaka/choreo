@@ -68,11 +68,14 @@ type AgentSpec struct {
 	AutoDeploy bool `json:"autoDeploy,omitempty"`
 
 	// AutoBuild builds when code is pushed to the repository. It needs workflow.
+	// Agents do not build on a push yet, so start a build with a WorkflowRun.
 	// +optional
 	AutoBuild *bool `json:"autoBuild,omitempty"`
 
 	// Workflow is the workflow that builds the image. It has to be in the type's
-	// allowedWorkflows. It cannot be set together with workload.
+	// allowedWorkflows. A build writes a Workload object named <agent>-workload,
+	// owned by the Agent, and the Agent takes its workload from that object. It
+	// cannot be set together with workload.
 	// +optional
 	Workflow *ComponentWorkflowConfig `json:"workflow,omitempty"`
 
@@ -106,8 +109,9 @@ type AgentSpec struct {
 	// +optional
 	Workspace *AgentWorkspace `json:"workspace,omitempty"`
 
-	// Workload is the workload of the agent, inline. It takes the place of a
-	// Workload object, and it cannot be set together with workflow.
+	// Workload is the workload of the agent, inline, for an agent that is not built
+	// by OpenChoreo. It takes the place of the Workload object that a build writes,
+	// and it cannot be set together with workflow.
 	// +optional
 	Workload *WorkloadTemplateSpec `json:"workload,omitempty"`
 }
@@ -136,8 +140,9 @@ type AgentSystemPrompt struct {
 
 // AgentSystemPromptValueFrom is where the system prompt of an Agent is read from.
 type AgentSystemPromptValueFrom struct {
-	// WorkloadFile is the key of a file in spec.workload.container.files that holds
-	// the prompt, such as a prompt.md of the agent's source. The file needs an inline
+	// WorkloadFile is the key of a file of the Agent's workload (container.files of
+	// spec.workload, or of the Workload object that a build writes) that holds the
+	// prompt, such as a prompt.md of the agent's source. The file needs an inline
 	// value, as a file from secretKeyRef cannot be read. When the text starts with a
 	// YAML frontmatter block (a first line of "---" up to the next "---" line), the
 	// block is removed and the text after it is the prompt. The prompt cannot be empty
