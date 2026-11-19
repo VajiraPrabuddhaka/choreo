@@ -618,7 +618,6 @@ spec:
                           x-kubernetes-validations:
                           - message: value and valueFrom are mutually exclusive
                             rule: '!(has(self.value) && has(self.valueFrom))'
-                        maxItems: 100
                         type: array
                       image:
                         description: OCI image to run (digest or tag).
@@ -961,16 +960,6 @@ spec:
               rule: '!(has(self.workload) && has(self.workflow))'
             - message: spec.autoBuild needs spec.workflow
               rule: '!has(self.autoBuild) || !self.autoBuild || has(self.workflow)'
-            - message: spec.systemPrompt.valueFrom.workloadFile needs a file with
-                that key in spec.workload.container.files
-              rule: '!has(self.systemPrompt) || !has(self.systemPrompt.valueFrom)
-                || (has(self.workload) && has(self.workload.container.files) && self.workload.container.files.exists(f,
-                f.key == self.systemPrompt.valueFrom.workloadFile))'
-            - message: spec.systemPrompt.valueFrom.workloadFile needs a file with
-                an inline value; the controller cannot read a file from secretKeyRef
-              rule: '!has(self.systemPrompt) || !has(self.systemPrompt.valueFrom)
-                || !has(self.workload) || !has(self.workload.container.files) || self.workload.container.files.all(f,
-                f.key != self.systemPrompt.valueFrom.workloadFile || has(f.value))'
           status:
             description: AgentStatus defines the observed state of Agent.
             properties:

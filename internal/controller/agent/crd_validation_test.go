@@ -65,11 +65,10 @@ func promptFile(value string) openchoreov1alpha1.FileVar {
 	return openchoreov1alpha1.FileVar{Key: "prompt.md", MountPath: "/etc/agent", Value: value}
 }
 
-// fromWorkloadFile is a system prompt that is read from the workload file with the
-// given key.
-func fromWorkloadFile(key string) *openchoreov1alpha1.AgentSystemPrompt {
+// fromPromptFile is a system prompt that is read from the workload file prompt.md.
+func fromPromptFile() *openchoreov1alpha1.AgentSystemPrompt {
 	return &openchoreov1alpha1.AgentSystemPrompt{
-		ValueFrom: &openchoreov1alpha1.AgentSystemPromptValueFrom{WorkloadFile: key},
+		ValueFrom: &openchoreov1alpha1.AgentSystemPromptValueFrom{WorkloadFile: "prompt.md"},
 	}
 }
 
@@ -102,12 +101,12 @@ var _ = Describe("Agent CRD validation", func() {
 		const file = "---\nname: support-triage\n---\nTriage incoming support tickets.\n"
 		a := newValidAgent("crd-prompt-file")
 		a.Spec.Workload.Container.Files = []openchoreov1alpha1.FileVar{promptFile(file)}
-		a.Spec.SystemPrompt = fromWorkloadFile("prompt.md")
+		a.Spec.SystemPrompt = fromPromptFile()
 		Expect(k8sClient.Create(ctx, a)).To(Succeed())
 
 		stored := &openchoreov1alpha1.Agent{}
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(a), stored)).To(Succeed())
-		Expect(stored.Spec.SystemPrompt).To(Equal(fromWorkloadFile("prompt.md")))
+		Expect(stored.Spec.SystemPrompt).To(Equal(fromPromptFile()))
 		Expect(stored.Spec.Workload.Container.Files[0].Value).To(Equal(file))
 		Expect(k8sClient.Delete(ctx, a)).To(Succeed())
 	})
@@ -127,38 +126,6 @@ var _ = Describe("Agent CRD validation", func() {
 		err := k8sClient.Create(ctx, a)
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("set exactly one of value and valueFrom"))
-	})
-
-	It("refuses a workload file that the workload does not have", func() {
-		a := newValidAgent("crd-prompt-unknown")
-		a.Spec.Workload.Container.Files = []openchoreov1alpha1.FileVar{promptFile("Triage incoming support tickets.")}
-		a.Spec.SystemPrompt = fromWorkloadFile("system-prompt.md")
-		err := k8sClient.Create(ctx, a)
-		Expect(err).To(HaveOccurred())
-		Expect(err.Error()).To(ContainSubstring("needs a file with that key in spec.workload.container.files"))
-
-		By("refusing it on an Agent without a workload too")
-		a = newValidAgent("crd-prompt-no-workload")
-		a.Spec.Workload = nil
-		a.Spec.SystemPrompt = fromWorkloadFile("prompt.md")
-		err = k8sClient.Create(ctx, a)
-		Expect(err).To(HaveOccurred())
-		Expect(err.Error()).To(ContainSubstring("needs a file with that key in spec.workload.container.files"))
-	})
-
-	It("refuses a workload file from secretKeyRef", func() {
-		a := newValidAgent("crd-prompt-secret")
-		a.Spec.Workload.Container.Files = []openchoreov1alpha1.FileVar{{
-			Key: "prompt.md", MountPath: "/etc/agent",
-			ValueFrom: &openchoreov1alpha1.EnvVarValueFrom{
-				SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "prompts", Key: "support-triage"},
-			},
-		}}
-		a.Spec.SystemPrompt = fromWorkloadFile("prompt.md")
-		err := k8sClient.Create(ctx, a)
-		Expect(err).To(HaveOccurred())
-		Expect(err.Error()).To(ContainSubstring("needs a file with an inline value"))
-		Expect(err.Error()).NotTo(ContainSubstring("needs a file with that key"), "the file exists")
 	})
 
 	It("refuses a skill with two sources", func() {

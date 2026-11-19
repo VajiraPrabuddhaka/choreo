@@ -42,6 +42,18 @@ func readyCondition(name string) func() *metav1.Condition {
 	}
 }
 
+// notResolvedMessage returns the message of the Agent's Ready condition when it is
+// False with SystemPromptNotResolved, or "".
+func notResolvedMessage(name string) func() string {
+	return func() string {
+		c := readyCondition(name)()
+		if c == nil || c.Status != metav1.ConditionFalse || c.Reason != string(ReasonSystemPromptNotResolved) {
+			return ""
+		}
+		return c.Message
+	}
+}
+
 func conditionWith(status metav1.ConditionStatus, reason string) func(*metav1.Condition) bool {
 	return func(c *metav1.Condition) bool {
 		return c != nil && c.Status == status && c.Reason == reason
@@ -249,7 +261,7 @@ var _ = Describe("Agent Controller", Ordered, func() {
 		const file = "---\nname: support-triage\ndescription: Triages incoming support tickets.\n---\n\nTriage incoming support tickets.\n"
 		a := agentFor("prompt-file")
 		a.Spec.Workload.Container.Files = []openchoreov1alpha1.FileVar{promptFile(file)}
-		a.Spec.SystemPrompt = fromWorkloadFile("prompt.md")
+		a.Spec.SystemPrompt = fromPromptFile()
 		Expect(k8sClient.Create(ctx, a)).To(Succeed())
 		Eventually(readyCondition("prompt-file"), timeout, interval).Should(
 			Satisfy(conditionWith(metav1.ConditionTrue, string(ReasonAgentReleaseReady))))
@@ -267,15 +279,10 @@ var _ = Describe("Agent Controller", Ordered, func() {
 		a.Spec.Workload.Container.Files = []openchoreov1alpha1.FileVar{
 			promptFile("---\nname: support-triage\nTriage incoming support tickets.\n"),
 		}
-		a.Spec.SystemPrompt = fromWorkloadFile("prompt.md")
+		a.Spec.SystemPrompt = fromPromptFile()
 		Expect(k8sClient.Create(ctx, a)).To(Succeed())
-		Eventually(func() string {
-			c := readyCondition("broken-prompt")()
-			if c == nil || c.Status != metav1.ConditionFalse || c.Reason != string(ReasonSystemPromptNotResolved) {
-				return ""
-			}
-			return c.Message
-		}, timeout, interval).Should(ContainSubstring(`workload file "prompt.md": the frontmatter block that starts on line 1 has no closing "---" line`))
+		Eventually(notResolvedMessage("broken-prompt"), timeout, interval).Should(Equal(
+			`Cannot read the system prompt: workload file "prompt.md": the frontmatter block that starts on line 1 has no closing "---" line`))
 
 		By("closing the frontmatter block")
 		Eventually(func() error {
@@ -288,6 +295,26 @@ var _ = Describe("Agent Controller", Ordered, func() {
 		Eventually(readyCondition("broken-prompt"), timeout, interval).Should(
 			Satisfy(conditionWith(metav1.ConditionTrue, string(ReasonReconciled))))
 	})
+
+	DescribeTable("reports a workload file that the controller cannot read",
+		func(name string, files []openchoreov1alpha1.FileVar, message string) {
+			a := agentFor(name)
+			a.Spec.AutoDeploy = false
+			a.Spec.Workload.Container.Files = files
+			a.Spec.SystemPrompt = fromPromptFile()
+			Expect(k8sClient.Create(ctx, a)).To(Succeed())
+			Eventually(notResolvedMessage(name), timeout, interval).Should(Equal("Cannot read the system prompt: " + message))
+		},
+		Entry("a missing file", "prompt-missing", []openchoreov1alpha1.FileVar{
+			{Key: "config.yaml", MountPath: "/etc/agent", Value: "maxTurns: 15\n"},
+		}, `spec.workload.container.files has no file "prompt.md"`),
+		Entry("a file from secretKeyRef", "prompt-secret", []openchoreov1alpha1.FileVar{{
+			Key: "prompt.md", MountPath: "/etc/agent",
+			ValueFrom: &openchoreov1alpha1.EnvVarValueFrom{
+				SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "prompts", Key: "support-triage"},
+			},
+		}}, `workload file "prompt.md" has no inline value, and a file from secretKeyRef cannot be read`),
+	)
 
 	It("deletes the Agent's bindings and releases with it", func() {
 		key := types.NamespacedName{Name: "support-triage", Namespace: testNamespace}
@@ -309,42 +336,5 @@ var _ = Describe("Agent Controller", Ordered, func() {
 		for _, b := range bindings.Items {
 			Expect(b.Spec.Owner.AgentName).NotTo(Equal("support-triage"))
 		}
-	})
-})
-
-var _ = Describe("Agent system prompt check", func() {
-	// The CRD refuses these Agents, so the check is called on them directly.
-	DescribeTable("reports a workload file that the controller cannot read",
-		func(files []openchoreov1alpha1.FileVar, message string) {
-			a := agentFor("unreadable-prompt")
-			a.Spec.Workload.Container.Files = files
-			a.Spec.SystemPrompt = fromWorkloadFile("prompt.md")
-			Expect(validateSystemPrompt(a)).To(BeFalse())
-
-			c := meta.FindStatusCondition(a.Status.Conditions, string(ConditionReady))
-			Expect(c).NotTo(BeNil())
-			Expect(c.Status).To(Equal(metav1.ConditionFalse))
-			Expect(c.Reason).To(Equal(string(ReasonSystemPromptNotResolved)))
-			Expect(c.Message).To(Equal("Cannot read the system prompt: " + message))
-		},
-		Entry("a missing file", []openchoreov1alpha1.FileVar{
-			{Key: "config.yaml", MountPath: "/etc/agent", Value: "maxTurns: 15\n"},
-		}, `spec.workload.container.files has no file "prompt.md"`),
-		Entry("a file from secretKeyRef", []openchoreov1alpha1.FileVar{{
-			Key: "prompt.md", MountPath: "/etc/agent",
-			ValueFrom: &openchoreov1alpha1.EnvVarValueFrom{
-				SecretKeyRef: &openchoreov1alpha1.SecretKeyRef{Name: "prompts", Key: "support-triage"},
-			},
-		}}, `workload file "prompt.md" has no inline value, and a file from secretKeyRef cannot be read`),
-	)
-
-	It("passes an inline value and a readable workload file", func() {
-		a := agentFor("readable-prompt")
-		Expect(validateSystemPrompt(a)).To(BeTrue())
-
-		a.Spec.Workload.Container.Files = []openchoreov1alpha1.FileVar{promptFile("Triage incoming support tickets.\n")}
-		a.Spec.SystemPrompt = fromWorkloadFile("prompt.md")
-		Expect(validateSystemPrompt(a)).To(BeTrue())
-		Expect(a.Status.Conditions).To(BeEmpty())
 	})
 })

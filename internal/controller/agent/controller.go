@@ -269,8 +269,7 @@ func validateWorkload(agent *openchoreov1alpha1.Agent) bool {
 
 // validateSystemPrompt checks that the system prompt of the Agent can be read. A
 // workload file that it names has to exist, have an inline value and hold a prompt
-// after its frontmatter. The CRD refuses a missing file and a file without an inline
-// value, so this mostly reports a prompt that is empty or has broken frontmatter.
+// after its frontmatter.
 func validateSystemPrompt(agent *openchoreov1alpha1.Agent) bool {
 	if _, err := agentrelease.ResolveSystemPrompt(agent); err != nil {
 		controller.MarkFalseCondition(agent, ConditionReady, ReasonSystemPromptNotResolved,
