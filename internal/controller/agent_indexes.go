@@ -25,6 +25,11 @@ const (
 	// IndexKeyAgentReleaseBindingOwnerEnv indexes AgentReleaseBinding by
 	// "projectName/agentName/environment", the binding of one agent in one environment.
 	IndexKeyAgentReleaseBindingOwnerEnv = "agentreleasebinding.spec.owner/environment"
+
+	// IndexKeyWorkloadAgentOwner indexes Workload by "projectName/agentName", the
+	// Workload that the build of an agent writes. A component's Workload has no key
+	// here; the component controller indexes it by componentName.
+	IndexKeyWorkloadAgentOwner = "workload.spec.owner.agentName"
 )
 
 // MakeAgentOwnerKey creates the index key of an agent's releases and bindings.
@@ -67,6 +72,15 @@ func IndexAgentReleaseBindingOwnerEnv(obj client.Object) []string {
 	return []string{MakeAgentReleaseBindingOwnerEnvKey(b.Spec.Owner.ProjectName, b.Spec.Owner.AgentName, b.Spec.Environment)}
 }
 
+// IndexWorkloadAgentOwner extracts the agent owner key of a Workload.
+func IndexWorkloadAgentOwner(obj client.Object) []string {
+	w := obj.(*openchoreov1alpha1.Workload)
+	if w.Spec.Owner.ProjectName == "" || w.Spec.Owner.AgentName == "" {
+		return nil
+	}
+	return []string{MakeAgentOwnerKey(w.Spec.Owner.ProjectName, w.Spec.Owner.AgentName)}
+}
+
 // setupAgentIndexes registers the field indexes of the agent kinds.
 func setupAgentIndexes(ctx context.Context, mgr ctrl.Manager) error {
 	indexer := mgr.GetFieldIndexer()
@@ -81,6 +95,10 @@ func setupAgentIndexes(ctx context.Context, mgr ctrl.Manager) error {
 	if err := indexer.IndexField(ctx, &openchoreov1alpha1.AgentReleaseBinding{},
 		IndexKeyAgentReleaseBindingOwnerEnv, IndexAgentReleaseBindingOwnerEnv); err != nil {
 		return fmt.Errorf("failed to setup AgentReleaseBinding owner+env index: %w", err)
+	}
+	if err := indexer.IndexField(ctx, &openchoreov1alpha1.Workload{},
+		IndexKeyWorkloadAgentOwner, IndexWorkloadAgentOwner); err != nil {
+		return fmt.Errorf("failed to setup Workload agent owner index: %w", err)
 	}
 	return nil
 }

@@ -18,8 +18,9 @@ import (
 	"github.com/openchoreo/openchoreo/internal/controller"
 )
 
-// AgentFinalizer makes sure the bindings and releases of an Agent are deleted before
-// the Agent. A binding removes the agent's objects from the data plane when it goes.
+// AgentFinalizer makes sure the bindings, the releases and the built Workload of an
+// Agent are deleted before the Agent. A binding removes the agent's objects from the
+// data plane when it goes.
 const AgentFinalizer = "openchoreo.dev/agent-cleanup"
 
 // ensureFinalizer adds the finalizer. It reports whether the Agent was updated.
@@ -33,8 +34,8 @@ func (r *Reconciler) ensureFinalizer(ctx context.Context, agent *openchoreov1alp
 	return false, nil
 }
 
-// finalize deletes the AgentReleaseBindings and the AgentReleases of the Agent, and
-// removes the finalizer once they are gone.
+// finalize deletes the AgentReleaseBindings, the AgentReleases and the Workloads of the
+// Agent, and removes the finalizer once they are gone.
 func (r *Reconciler) finalize(ctx context.Context, old, agent *openchoreov1alpha1.Agent) (ctrl.Result, error) {
 	logger := log.FromContext(ctx).WithValues("agent", agent.Name)
 
@@ -59,6 +60,18 @@ func (r *Reconciler) finalize(ctx context.Context, old, agent *openchoreov1alpha
 		client.MatchingFields{controller.IndexKeyAgentReleaseOwner: ownerKey}); err != nil {
 		return ctrl.Result{}, fmt.Errorf("failed to list AgentReleases: %w", err)
 	}
+	workloads := &openchoreov1alpha1.WorkloadList{}
+	if err := r.List(ctx, workloads, client.InNamespace(agent.Namespace),
+		client.MatchingFields{controller.IndexKeyWorkloadAgentOwner: ownerKey}); err != nil {
+		return ctrl.Result{}, fmt.Errorf("failed to list Workloads: %w", err)
+	}
+
+	// The releases froze the workload, so the Workload that a build wrote can go first.
+	for i := range workloads.Items {
+		if err := deleteIfLive(ctx, r.Client, &workloads.Items[i]); err != nil {
+			return ctrl.Result{}, err
+		}
+	}
 
 	for i := range bindings.Items {
 		if err := deleteIfLive(ctx, r.Client, &bindings.Items[i]); err != nil {
@@ -74,9 +87,9 @@ func (r *Reconciler) finalize(ctx context.Context, old, agent *openchoreov1alpha
 		}
 	}
 
-	if len(bindings.Items) > 0 || len(releases.Items) > 0 {
-		logger.Info("Waiting for the Agent's bindings and releases to be deleted",
-			"bindings", len(bindings.Items), "releases", len(releases.Items))
+	if len(bindings.Items) > 0 || len(releases.Items) > 0 || len(workloads.Items) > 0 {
+		logger.Info("Waiting for the Agent's bindings, releases and Workloads to be deleted",
+			"bindings", len(bindings.Items), "releases", len(releases.Items), "workloads", len(workloads.Items))
 		return ctrl.Result{RequeueAfter: 5 * time.Second}, nil
 	}
 

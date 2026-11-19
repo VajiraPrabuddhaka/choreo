@@ -23,6 +23,8 @@ const (
 	testNamespace = "default"
 	testProject   = "customer-support"
 	testType      = "agent-service-test"
+	testWorkflow  = "dockerfile-builder"
+	builtAgent    = "built-agent"
 	timeout       = 20 * time.Second
 	interval      = 200 * time.Millisecond
 )
@@ -88,6 +90,51 @@ func agentFor(name string) *openchoreov1alpha1.Agent {
 	}
 }
 
+// agentThatBuilds returns an Agent of the test type that builds its image through the
+// test workflow, and reads its system prompt from the prompt.md of its build.
+func agentThatBuilds() *openchoreov1alpha1.Agent {
+	a := agentFor(builtAgent)
+	a.Spec.Workload = nil
+	a.Spec.Workflow = &openchoreov1alpha1.ComponentWorkflowConfig{
+		Kind: openchoreov1alpha1.WorkflowRefKindClusterWorkflow, Name: testWorkflow,
+	}
+	a.Spec.SystemPrompt = fromPromptFile()
+	return a
+}
+
+// workloadOfBuild returns the Workload that the build of builtAgent writes.
+func workloadOfBuild() *openchoreov1alpha1.Workload {
+	return &openchoreov1alpha1.Workload{
+		ObjectMeta: metav1.ObjectMeta{Name: builtAgent + "-workload", Namespace: testNamespace},
+		Spec: openchoreov1alpha1.WorkloadSpec{
+			Owner: openchoreov1alpha1.WorkloadOwner{ProjectName: testProject, AgentName: builtAgent},
+			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
+				Container: openchoreov1alpha1.Container{
+					Image: "registry.example/agents/built-agent:v1-abc123",
+					Files: []openchoreov1alpha1.FileVar{promptFile("---\nname: built-agent\n---\nTriage incoming support tickets.\n")},
+				},
+				Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
+					"a2a": {Protocol: openchoreov1alpha1.EndpointProtocolHTTP, Port: 8080},
+				},
+			},
+		},
+	}
+}
+
+// boundRelease returns the AgentRelease that builtAgent has bound in the first
+// environment, or nil.
+func boundRelease() *openchoreov1alpha1.AgentRelease {
+	b := &openchoreov1alpha1.AgentReleaseBinding{}
+	if err := k8sClient.Get(ctx, types.NamespacedName{Name: builtAgent + "-development", Namespace: testNamespace}, b); err != nil {
+		return nil
+	}
+	r := &openchoreov1alpha1.AgentRelease{}
+	if err := k8sClient.Get(ctx, types.NamespacedName{Name: b.Spec.ReleaseName, Namespace: testNamespace}, r); err != nil {
+		return nil
+	}
+	return r
+}
+
 var _ = Describe("Agent Controller", Ordered, func() {
 	BeforeAll(func() {
 		By("creating the platform objects the agents use")
@@ -107,6 +154,12 @@ var _ = Describe("Agent Controller", Ordered, func() {
 				},
 			},
 			&openchoreov1alpha1.ClusterTrait{ObjectMeta: metav1.ObjectMeta{Name: "caller-grants"}},
+			&openchoreov1alpha1.ClusterWorkflow{
+				ObjectMeta: metav1.ObjectMeta{Name: testWorkflow},
+				Spec: openchoreov1alpha1.ClusterWorkflowSpec{RunTemplate: &runtime.RawExtension{
+					Raw: []byte(`{"apiVersion":"argoproj.io/v1alpha1","kind":"Workflow","metadata":{"generateName":"build-"}}`),
+				}},
+			},
 			&openchoreov1alpha1.Resource{
 				ObjectMeta: metav1.ObjectMeta{Name: "llama-3-70b", Namespace: testNamespace},
 				Spec: openchoreov1alpha1.ResourceSpec{
@@ -118,6 +171,9 @@ var _ = Describe("Agent Controller", Ordered, func() {
 				ObjectMeta: metav1.ObjectMeta{Name: testType},
 				Spec: openchoreov1alpha1.ClusterAgentTypeSpec{
 					WorkloadType: openchoreov1alpha1.AgentWorkloadTypeDeployment,
+					AllowedWorkflows: []openchoreov1alpha1.ClusterWorkflowRef{{
+						Kind: openchoreov1alpha1.ClusterWorkflowRefKindClusterWorkflow, Name: testWorkflow,
+					}},
 					Traits: []openchoreov1alpha1.ClusterComponentTypeTrait{{
 						Kind: openchoreov1alpha1.ClusterTraitRefKindClusterTrait, Name: "caller-grants", InstanceName: "callers",
 					}},
@@ -315,6 +371,55 @@ var _ = Describe("Agent Controller", Ordered, func() {
 			},
 		}}, `workload file "prompt.md" has no inline value, and a file from secretKeyRef cannot be read`),
 	)
+
+	It("waits for a build while an Agent that builds has no Workload", func() {
+		Expect(k8sClient.Create(ctx, agentThatBuilds())).To(Succeed())
+		Eventually(readyCondition(builtAgent), timeout, interval).Should(
+			Satisfy(conditionWith(metav1.ConditionFalse, string(ReasonAwaitingBuild))))
+		Expect(readyCondition(builtAgent)().Message).To(ContainSubstring("openchoreo.dev/agent=" + builtAgent))
+		Consistently(boundRelease, "1s", interval).Should(BeNil())
+	})
+
+	It("releases the workload and the prompt of the Workload that the build wrote", func() {
+		Expect(k8sClient.Create(ctx, workloadOfBuild())).To(Succeed())
+		Eventually(readyCondition(builtAgent), timeout, interval).Should(
+			Satisfy(conditionWith(metav1.ConditionTrue, string(ReasonAgentReleaseReady))))
+		Eventually(boundRelease, timeout, interval).ShouldNot(BeNil())
+		release := boundRelease()
+		Expect(release.Spec.Workload.Container.Image).To(Equal("registry.example/agents/built-agent:v1-abc123"))
+		Expect(release.Spec.Agent.SystemPrompt).To(Equal("Triage incoming support tickets.\n"),
+			"the prompt of the built Workload's file, without its frontmatter")
+	})
+
+	It("cuts a new release when the build writes a new image", func() {
+		first := boundRelease().Name
+		Eventually(func() error {
+			w := &openchoreov1alpha1.Workload{}
+			if err := k8sClient.Get(ctx, types.NamespacedName{Name: builtAgent + "-workload", Namespace: testNamespace}, w); err != nil {
+				return err
+			}
+			w.Spec.Container.Image = "registry.example/agents/built-agent:v2-def456"
+			return k8sClient.Update(ctx, w)
+		}, timeout, interval).Should(Succeed())
+		Eventually(func() string {
+			if r := boundRelease(); r != nil && r.Name != first {
+				return r.Spec.Workload.Container.Image
+			}
+			return ""
+		}, timeout, interval).Should(Equal("registry.example/agents/built-agent:v2-def456"))
+	})
+
+	It("deletes the Workload that the build wrote with the Agent", func() {
+		Expect(k8sClient.Delete(ctx, agentThatBuilds())).To(Succeed())
+		Eventually(func() bool {
+			return apierrors.IsNotFound(k8sClient.Get(ctx,
+				types.NamespacedName{Name: builtAgent + "-workload", Namespace: testNamespace}, &openchoreov1alpha1.Workload{}))
+		}, timeout, interval).Should(BeTrue())
+		Eventually(func() bool {
+			return apierrors.IsNotFound(k8sClient.Get(ctx,
+				types.NamespacedName{Name: builtAgent, Namespace: testNamespace}, &openchoreov1alpha1.Agent{}))
+		}, timeout, interval).Should(BeTrue())
+	})
 
 	It("deletes the Agent's bindings and releases with it", func() {
 		key := types.NamespacedName{Name: "support-triage", Namespace: testNamespace}

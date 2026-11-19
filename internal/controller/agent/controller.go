@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
@@ -27,6 +28,7 @@ import (
 	"github.com/openchoreo/openchoreo/internal/agentrelease"
 	"github.com/openchoreo/openchoreo/internal/agentskill"
 	"github.com/openchoreo/openchoreo/internal/controller"
+	"github.com/openchoreo/openchoreo/internal/labels"
 	"github.com/openchoreo/openchoreo/internal/releaseline"
 	componentvalidation "github.com/openchoreo/openchoreo/internal/validation/component"
 )
@@ -68,6 +70,7 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=workflows,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=clusterworkflows,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=resources,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openchoreo.dev,resources=workloads,verbs=get;list;watch;delete
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=components,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=projects,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=deploymentpipelines,verbs=get;list;watch
@@ -124,10 +127,14 @@ func (r *Reconciler) reconcileAgent(ctx context.Context, agent *openchoreov1alph
 	if ok, err := r.validateWorkflow(ctx, agent, &agentType.Spec); err != nil || !ok {
 		return ctrl.Result{}, err
 	}
-	if !validateWorkload(agent) {
+	built, ok, err := r.fetchBuiltWorkload(ctx, agent)
+	if err != nil || !ok {
+		return ctrl.Result{}, err
+	}
+	if !validateWorkload(agent, built) {
 		return ctrl.Result{}, nil
 	}
-	if !validateSystemPrompt(agent) {
+	if !validateSystemPrompt(agent, built) {
 		return ctrl.Result{}, nil
 	}
 	if !validateTraits(agent, agentType) {
@@ -158,7 +165,7 @@ func (r *Reconciler) reconcileAgent(ctx context.Context, agent *openchoreov1alph
 		return ctrl.Result{}, nil
 	}
 
-	latest, err := r.handleAutoDeploy(ctx, agent, agentType, traits, clusterTraits, resourceTypes, skills, firstEnv)
+	latest, err := r.handleAutoDeploy(ctx, agent, built, agentType, traits, clusterTraits, resourceTypes, skills, firstEnv)
 	agent.Status.LatestRelease = latest
 	if err != nil {
 		msg := fmt.Sprintf("Failed to handle autoDeploy: %v", err)
@@ -243,22 +250,58 @@ func (r *Reconciler) validateWorkflow(ctx context.Context, agent *openchoreov1al
 	return true, nil
 }
 
-// validateWorkload checks that the Agent holds its workload inline, and that every
-// endpoint of it has a protocol.
-func validateWorkload(agent *openchoreov1alpha1.Agent) bool {
-	if agent.Spec.Workload == nil {
+// fetchBuiltWorkload returns the Workload object that the build of the Agent wrote, or
+// nil for an Agent without spec.workflow. While an Agent that builds has no Workload
+// yet, it reports false with the condition set. That is not an error: the Workload
+// watch brings the Agent back once its build writes one.
+func (r *Reconciler) fetchBuiltWorkload(ctx context.Context, agent *openchoreov1alpha1.Agent) (*openchoreov1alpha1.Workload, bool, error) {
+	wf := agent.Spec.Workflow
+	if agent.Spec.Workload != nil || wf == nil {
+		return nil, true, nil
+	}
+	workloads := &openchoreov1alpha1.WorkloadList{}
+	if err := r.List(ctx, workloads, client.InNamespace(agent.Namespace), client.MatchingFields{
+		controller.IndexKeyWorkloadAgentOwner: controller.MakeAgentOwnerKey(agent.Spec.Owner.ProjectName, agent.Name),
+	}); err != nil {
+		return nil, false, fmt.Errorf("failed to list the Workloads of the Agent: %w", err)
+	}
+	switch len(workloads.Items) {
+	case 0:
+		controller.MarkFalseCondition(agent, ConditionReady, ReasonAwaitingBuild, fmt.Sprintf(
+			"Waiting for a build to write the Agent's Workload. Start one with a WorkflowRun of workflow %q (kind %s) "+
+				"labeled %s=%s and %s=%s", wf.Name, wf.Kind,
+			labels.LabelKeyProjectName, agent.Spec.Owner.ProjectName, labels.LabelKeyAgentName, agent.Name))
+		return nil, false, nil
+	case 1:
+		return &workloads.Items[0], true, nil
+	default:
+		names := make([]string, 0, len(workloads.Items))
+		for _, w := range workloads.Items {
+			names = append(names, w.Name)
+		}
+		sort.Strings(names)
+		controller.MarkFalseCondition(agent, ConditionReady, ReasonInvalidConfiguration, fmt.Sprintf(
+			"The Agent owns %d Workloads (%s), and it takes its workload from exactly one", len(names), strings.Join(names, ", ")))
+		return nil, false, nil
+	}
+}
+
+// validateWorkload checks that the Agent has a workload, inline or written by its
+// build, and that every endpoint of it has a protocol.
+func validateWorkload(agent *openchoreov1alpha1.Agent, built *openchoreov1alpha1.Workload) bool {
+	workload := agentrelease.WorkloadOf(agent, built)
+	if workload == nil {
 		controller.MarkFalseCondition(agent, ConditionReady, ReasonWorkloadNotFound,
-			"The Agent has no inline workload. This version takes the workload from spec.workload only; "+
-				"a Workload object owned by an Agent, and builds through spec.workflow, are not supported yet")
+			"The Agent has no workload. Set spec.workload, or set spec.workflow to build one")
 		return false
 	}
-	names := make([]string, 0, len(agent.Spec.Workload.Endpoints))
-	for name := range agent.Spec.Workload.Endpoints {
+	names := make([]string, 0, len(workload.Endpoints))
+	for name := range workload.Endpoints {
 		names = append(names, name)
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		if agent.Spec.Workload.Endpoints[name].EffectiveProtocol() == "" {
+		if workload.Endpoints[name].EffectiveProtocol() == "" {
 			controller.MarkFalseCondition(agent, ConditionReady, ReasonInvalidConfiguration,
 				fmt.Sprintf("Workload endpoint %q needs a protocol", name))
 			return false
@@ -270,8 +313,8 @@ func validateWorkload(agent *openchoreov1alpha1.Agent) bool {
 // validateSystemPrompt checks that the system prompt of the Agent can be read. A
 // workload file that it names has to exist, have an inline value and hold a prompt
 // after its frontmatter.
-func validateSystemPrompt(agent *openchoreov1alpha1.Agent) bool {
-	if _, err := agentrelease.ResolveSystemPrompt(agent); err != nil {
+func validateSystemPrompt(agent *openchoreov1alpha1.Agent, built *openchoreov1alpha1.Workload) bool {
+	if _, err := agentrelease.ResolveSystemPrompt(agent, built); err != nil {
 		controller.MarkFalseCondition(agent, ConditionReady, ReasonSystemPromptNotResolved,
 			fmt.Sprintf("Cannot read the system prompt: %v", err))
 		return false
@@ -498,6 +541,7 @@ func (r *Reconciler) firstEnvironment(ctx context.Context, agent *openchoreov1al
 func (r *Reconciler) handleAutoDeploy(
 	ctx context.Context,
 	agent *openchoreov1alpha1.Agent,
+	built *openchoreov1alpha1.Workload,
 	agentType *openchoreov1alpha1.AgentReleaseAgentType,
 	traits map[string]openchoreov1alpha1.TraitSpec,
 	clusterTraits map[string]openchoreov1alpha1.ClusterTraitSpec,
@@ -507,6 +551,7 @@ func (r *Reconciler) handleAutoDeploy(
 ) (*openchoreov1alpha1.LatestRelease, error) {
 	spec, err := agentrelease.BuildSpec(agentrelease.BuildInput{
 		Agent:              agent,
+		Workload:           built,
 		AgentType:          *agentType,
 		Traits:             traits,
 		ClusterTraits:      clusterTraits,
@@ -627,6 +672,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Watches(&openchoreov1alpha1.Component{}, handler.EnqueueRequestsFromMapFunc(r.agentWithSameName)).
 		Watches(&openchoreov1alpha1.AgentRelease{}, handler.EnqueueRequestsFromMapFunc(r.agentForRelease)).
 		Watches(&openchoreov1alpha1.AgentReleaseBinding{}, handler.EnqueueRequestsFromMapFunc(r.agentForBinding)).
+		Watches(&openchoreov1alpha1.Workload{}, handler.EnqueueRequestsFromMapFunc(r.agentForWorkload)).
 		Named("agent").
 		Complete(r)
 }
