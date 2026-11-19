@@ -60,6 +60,9 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=components,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=componenttypes,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=clustercomponenttypes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openchoreo.dev,resources=agents,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openchoreo.dev,resources=agenttypes,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openchoreo.dev,resources=clusteragenttypes,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=workloads,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=secretreferences,verbs=get;list;watch
 // +kubebuilder:rbac:groups=argoproj.io,resources=workflows,verbs=get;list;watch;create;update;patch;delete
@@ -129,7 +132,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// Skip validation if the workflow is already running or has been submitted
 	// (RunReference set) to avoid disrupting in-progress or pending executions.
 	if !isWorkflowRunning(workflowRun) && workflowRun.Status.RunReference == nil {
-		if validationResult := r.validateComponentWorkflowRun(ctx, workflowRun); validationResult.shouldReturn {
+		if validationResult := r.validateBuildWorkflowRun(ctx, workflowRun); validationResult.shouldReturn {
 			return validationResult.result, nil
 		}
 	}

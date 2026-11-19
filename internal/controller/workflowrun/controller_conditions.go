@@ -27,6 +27,7 @@ const (
 	ReasonWorkflowPlaneResolutionFailed controller.ConditionReason = "WorkflowPlaneResolutionFailed"
 	ReasonWorkflowResolutionFailed      controller.ConditionReason = "WorkflowResolutionFailed"
 	ReasonComponentValidationFailed     controller.ConditionReason = "ComponentValidationFailed"
+	ReasonAgentValidationFailed         controller.ConditionReason = "AgentValidationFailed"
 	ReasonWorkflowRenderingFailed       controller.ConditionReason = "WorkflowRenderingFailed"
 )
 
@@ -190,6 +191,18 @@ func isWorkflowRunning(workflowRun *openchoreov1alpha1.WorkflowRun) bool {
 // setComponentValidationFailedCondition marks the workflow run as permanently failed
 // due to a component workflow validation error.
 func setComponentValidationFailedCondition(workflowRun *openchoreov1alpha1.WorkflowRun, message string) {
+	setValidationFailedCondition(workflowRun, ReasonComponentValidationFailed, message)
+}
+
+// setAgentValidationFailedCondition marks the workflow run as permanently failed due to
+// an agent workflow validation error.
+func setAgentValidationFailedCondition(workflowRun *openchoreov1alpha1.WorkflowRun, message string) {
+	setValidationFailedCondition(workflowRun, ReasonAgentValidationFailed, message)
+}
+
+// setValidationFailedCondition marks the workflow run as permanently failed for the
+// given validation reason.
+func setValidationFailedCondition(workflowRun *openchoreov1alpha1.WorkflowRun, reason controller.ConditionReason, message string) {
 	meta.SetStatusCondition(&workflowRun.Status.Conditions, metav1.Condition{
 		Type:               string(ConditionWorkflowRunning),
 		Status:             metav1.ConditionFalse,
@@ -200,14 +213,14 @@ func setComponentValidationFailedCondition(workflowRun *openchoreov1alpha1.Workf
 	meta.SetStatusCondition(&workflowRun.Status.Conditions, metav1.Condition{
 		Type:               string(ConditionWorkflowFailed),
 		Status:             metav1.ConditionTrue,
-		Reason:             string(ReasonComponentValidationFailed),
+		Reason:             string(reason),
 		Message:            message,
 		ObservedGeneration: workflowRun.Generation,
 	})
 	meta.SetStatusCondition(&workflowRun.Status.Conditions, metav1.Condition{
 		Type:               string(ConditionWorkflowCompleted),
 		Status:             metav1.ConditionTrue,
-		Reason:             string(ReasonComponentValidationFailed),
+		Reason:             string(reason),
 		Message:            message,
 		ObservedGeneration: workflowRun.Generation,
 	})
