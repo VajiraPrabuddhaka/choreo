@@ -1474,7 +1474,6 @@ spec:
                           x-kubernetes-validations:
                           - message: value and valueFrom are mutually exclusive
                             rule: '!(has(self.value) && has(self.valueFrom))'
-                        maxItems: 100
                         type: array
                       image:
                         description: OCI image to run (digest or tag).

@@ -50,8 +50,6 @@ const (
 // AgentSpec defines the desired state of Agent.
 // +kubebuilder:validation:XValidation:rule="!(has(self.workload) && has(self.workflow))",message="spec.workload and spec.workflow cannot both be set; a build writes a Workload object"
 // +kubebuilder:validation:XValidation:rule="!has(self.autoBuild) || !self.autoBuild || has(self.workflow)",message="spec.autoBuild needs spec.workflow"
-// +kubebuilder:validation:XValidation:rule="!has(self.systemPrompt) || !has(self.systemPrompt.valueFrom) || (has(self.workload) && has(self.workload.container.files) && self.workload.container.files.exists(f, f.key == self.systemPrompt.valueFrom.workloadFile))",message="spec.systemPrompt.valueFrom.workloadFile needs a file with that key in spec.workload.container.files"
-// +kubebuilder:validation:XValidation:rule="!has(self.systemPrompt) || !has(self.systemPrompt.valueFrom) || !has(self.workload) || !has(self.workload.container.files) || self.workload.container.files.all(f, f.key != self.systemPrompt.valueFrom.workloadFile || has(f.value))",message="spec.systemPrompt.valueFrom.workloadFile needs a file with an inline value; the controller cannot read a file from secretKeyRef"
 type AgentSpec struct {
 	// Owner is the project of the agent.
 	// +kubebuilder:validation:Required
