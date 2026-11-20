@@ -29,13 +29,20 @@ type ReleaseSpec struct {
 // existed while they are unset, so upgrading doesn't cut a new release for an
 // unchanged Endpoint.
 func computeReleaseHash(spec ReleaseSpec) string {
-	return hash.ComputeHashOfString(hashCompatible.Replace(dump.ForHash(spec)), nil)
+	dumped := dump.ForHash(spec)
+	for _, rewrite := range hashCompatible {
+		dumped = rewrite.Replace(dumped)
+	}
+	return hash.ComputeHashOfString(dumped, nil)
 }
 
 // hashCompatible rewrites dump.ForHash output to what it was before these
 // fields existed. Each pattern is anchored on the field after it, so it can't
-// match anywhere else.
-var hashCompatible = strings.NewReplacer(
+// match anywhere else. The rewrites run in order, the newest field first, so
+// each one sees the output as it was when its own field was added.
+var hashCompatible = []*strings.Replacer{
+	// A backend that is not an Agent.
+	strings.NewReplacer(" Agent:(*v1alpha1.EndpointAgentBackend)<nil> Weight:", " Weight:"),
 	// A Component backend without a release line.
-	" ReleaseLine:(string)} Weight:", "} Weight:",
-)
+	strings.NewReplacer(" ReleaseLine:(string)} Weight:", "} Weight:"),
+}

@@ -92,6 +92,7 @@ func (r *Reconciler) ownedReleases(ctx context.Context, binding *openchoreov1alp
 // objects from the data plane.
 func (r *Reconciler) handleUndeploy(ctx context.Context, binding *openchoreov1alpha1.AgentReleaseBinding) (ctrl.Result, error) {
 	binding.Status.Endpoints = nil
+	binding.Status.EndpointsObservedGeneration = 0
 	owned, err := r.ownedReleases(ctx, binding)
 	if err != nil {
 		return ctrl.Result{}, err

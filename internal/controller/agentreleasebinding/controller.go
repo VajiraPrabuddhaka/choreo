@@ -241,6 +241,10 @@ func (r *Reconciler) reconcileRelease(ctx context.Context, binding *openchoreov1
 		in.environment, dataPlane)
 	binding.Status.Endpoints = releasebinding.ResolveServiceURLs(ctx, manifests, in.release.Spec.Workload.Endpoints,
 		binding.Status.Endpoints)
+	// Record which generation the endpoints describe before the guards below can
+	// return, so an Endpoint routing to this agent can tell a missing Service from one
+	// not reported yet without waiting on the agent's own dependencies.
+	binding.Status.EndpointsObservedGeneration = binding.Generation
 
 	if !setConnectionsCondition(binding) {
 		logger.Info("Connections not yet resolved, waiting for the providers' endpoints",

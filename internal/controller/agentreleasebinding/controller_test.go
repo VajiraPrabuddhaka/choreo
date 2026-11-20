@@ -272,6 +272,8 @@ var _ = Describe("AgentReleaseBinding Controller", Ordered, func() {
 		b := getBinding("billing-agent-" + env)
 		Expect(b.Status.Endpoints[0].Type).To(Equal(openchoreov1alpha1.EndpointProtocolA2A),
 			"the A2A endpoint keeps its protocol, and gets an http address as A2A runs over HTTP")
+		Expect(b.Status.EndpointsObservedGeneration).To(Equal(b.Generation),
+			"an Endpoint routing to the agent reads from this that the endpoints describe the current spec")
 	})
 
 	It("renders an agent that calls a component, an MCP server, another agent and a model Resource", func() {
@@ -424,6 +426,8 @@ var _ = Describe("AgentReleaseBinding Controller", Ordered, func() {
 		b := getBinding("lonely-" + env)
 		Expect(b.Status.PendingConnections).To(HaveLen(1))
 		Expect(b.Status.PendingConnections[0].Reason).To(ContainSubstring("ReleaseBinding not found for component data-platform/warehouse-mcp"))
+		Expect(b.Status.EndpointsObservedGeneration).To(Equal(b.Generation),
+			"the endpoints are computed before the binding waits on its own dependencies")
 
 		Eventually(func() *openchoreov1alpha1.RenderedRelease { return getRenderedRelease("lonely-" + env) }, timeout, interval).
 			ShouldNot(BeNil())
@@ -485,6 +489,9 @@ var _ = Describe("AgentReleaseBinding Controller", Ordered, func() {
 		}, timeout, interval).Should(Succeed())
 		Eventually(func() *openchoreov1alpha1.RenderedRelease { return getRenderedRelease(name) }, timeout, interval).Should(BeNil())
 		Eventually(conditionOf(name, string(ConditionReleaseSynced)), timeout, interval).Should(Equal("False/ResourcesUndeployed"))
+		undeployed := getBinding(name)
+		Expect(undeployed.Status.Endpoints).To(BeEmpty())
+		Expect(undeployed.Status.EndpointsObservedGeneration).To(BeZero(), "an undeployed agent renders nothing")
 
 		Expect(k8sClient.Delete(ctx, getBinding("billing-agent-"+env))).To(Succeed())
 		Eventually(func() bool {

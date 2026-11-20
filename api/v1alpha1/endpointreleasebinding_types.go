@@ -115,8 +115,9 @@ type ResolvedEndpointBackend struct {
 	Resolved bool `json:"resolved"`
 
 	// ServiceURL is the in-cluster address of the Service the backend's
-	// ComponentType renders in this environment. Set only when resolved is true
-	// and the ComponentType renders a Service for the endpoint.
+	// ComponentType, or AgentType for an Agent backend, renders in this
+	// environment. Set only when resolved is true and that type renders a
+	// Service for the endpoint.
 	// +optional
 	ServiceURL *EndpointURL `json:"serviceURL,omitempty"`
 

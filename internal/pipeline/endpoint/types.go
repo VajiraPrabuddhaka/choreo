@@ -93,26 +93,28 @@ type Backend struct {
 	// single out one backend.
 	Name string `json:"name"`
 
-	// Kind is the backendRef's kind (Component).
+	// Kind is the backendRef's kind (Component or Agent).
 	Kind string `json:"kind"`
 
 	// ComponentName is the backend Component. Set for kind Component.
 	ComponentName string `json:"componentName,omitempty"`
 
-	// Endpoint is the workload endpoint name on the Component. Set for kind
-	// Component.
+	// AgentName is the backend Agent. Set for kind Agent.
+	AgentName string `json:"agentName,omitempty"`
+
+	// Endpoint is the workload endpoint name on the Component or the Agent.
 	Endpoint string `json:"endpoint,omitempty"`
 
-	// Protocol is the backend's protocol (HTTP, gRPC, ...), so a type can
+	// Protocol is the backend's protocol (HTTP, gRPC, A2A, ...), so a type can
 	// restrict what it routes through its validations.
 	Protocol string `json:"protocol"`
 
-	// ServiceName locates the Kubernetes Service the backend's ComponentType
-	// renders. Gateway API backendRefs use {name: serviceName, port: port}. It
-	// is empty when the ComponentType renders no Service for the endpoint; a
-	// type then renders its own Service from podSelectors and targetPort and
-	// routes to that. A type that routes to this Service says so with a
-	// validation: ${backends.all(b, b.serviceName != "")}.
+	// ServiceName locates the Kubernetes Service the backend's ComponentType, or
+	// AgentType for an Agent, renders. Gateway API backendRefs use
+	// {name: serviceName, port: port}. It is empty when that type renders no
+	// Service for the endpoint; a type then renders its own Service from
+	// podSelectors and targetPort and routes to that. A type that routes to this
+	// Service says so with a validation: ${backends.all(b, b.serviceName != "")}.
 	ServiceName string `json:"serviceName"`
 
 	// Namespace is the data-plane namespace the backend's pods and Service run
@@ -127,14 +129,16 @@ type Backend struct {
 	// workload endpoint's targetPort, or its port when that is unset.
 	TargetPort int32 `json:"targetPort"`
 
-	// PodSelectors are the labels on the pods of the backend's component line
-	// in this environment, for the selector of a Service the type renders.
+	// PodSelectors are the labels on the pods of the backend's component line,
+	// or of its agent, in this environment, for the selector of a Service the
+	// type renders.
 	PodSelectors map[string]string `json:"podSelectors"`
 
 	// Weight is the relative traffic weight from the backendRef.
 	Weight int32 `json:"weight"`
 
-	// ServiceURL is the in-cluster URL of the ComponentType's Service, e.g.
+	// ServiceURL is the in-cluster URL of the ComponentType's or AgentType's
+	// Service, e.g.
 	// http://greeter-dev-1a2b3c.dp-default-shop-dev-4d5e6f.svc.cluster.local:8080/api.
 	// Empty when serviceName is.
 	ServiceURL string `json:"serviceURL"`

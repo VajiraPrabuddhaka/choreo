@@ -33,6 +33,7 @@ var _ = Describe("Watch mappers", func() {
 			WithObjects(objs...).
 			WithIndex(&openchoreov1alpha1.Endpoint{}, endpointTypeRefIndex, indexEndpointTypeRef).
 			WithIndex(&openchoreov1alpha1.Endpoint{}, backendComponentIndex, indexBackendComponents).
+			WithIndex(&openchoreov1alpha1.Endpoint{}, backendAgentIndex, indexBackendAgents).
 			Build()
 		return &Reconciler{Client: cli, Scheme: scheme.Scheme}
 	}
@@ -108,6 +109,73 @@ var _ = Describe("Watch mappers", func() {
 		rl := newReleaseLine("p", "greeter", testLineNext)
 		rl.Namespace = ns
 		Expect(r.listEndpointsForReleaseLine(watchCtx, rl)).To(ConsistOf(request(ns, "owned")))
+	})
+
+	It("indexes each distinct backend agent once, apart from the components", func() {
+		ep := newEndpoint("ep", "p", clusterTypeRef("t"),
+			agentBackend("a2a", "billing-agent", "a2a", 9),
+			agentBackend("admin", "billing-agent", "admin", 1),
+			agentBackend("other", "support-triage", "a2a", 1),
+			componentBackend("legacy", "greeter", "http", 1))
+		Expect(indexBackendAgents(ep)).To(Equal([]string{"p/billing-agent", "p/support-triage"}))
+		Expect(indexBackendComponents(ep)).To(Equal([]string{"p/greeter"}))
+	})
+
+	It("maps an agent's Workload to the Endpoints routing to the agent, not to a component of its name", func() {
+		const ns = "agents"
+		r := buildReconciler(
+			inNamespace(newEndpoint("routes", "p", clusterTypeRef("t"), agentBackend("s", "billing-agent", "a2a", 1)), ns),
+			inNamespace(newEndpoint("other-project", "q", clusterTypeRef("t"), agentBackend("s", "billing-agent", "a2a", 1)), ns),
+			inNamespace(newEndpoint("other-agent", "p", clusterTypeRef("t"), agentBackend("s", "support-triage", "a2a", 1)), ns),
+			inNamespace(newEndpoint("component", "p", clusterTypeRef("t"), componentBackend("s", "billing-agent", "http", 1)), ns),
+		)
+		w := newAgentWorkload("p", "billing-agent", "a2a")
+		w.Namespace = ns
+		Expect(r.listEndpointsForWorkload(watchCtx, w)).To(ConsistOf(request(ns, "routes")))
+
+		// And the other way: the component's Workload does not wake the agent's Endpoint.
+		cw := newWorkload("p", "billing-agent", "http")
+		cw.Namespace = ns
+		Expect(r.listEndpointsForWorkload(watchCtx, cw)).To(ConsistOf(request(ns, "component")))
+	})
+
+	It("maps an Agent to the Endpoints routing to it, which include the ones it owns", func() {
+		const ns = "agents"
+		r := buildReconciler(
+			inNamespace(ownedByAgent(newEndpoint("owned", "p", clusterTypeRef("t"),
+				agentBackend("s", "billing-agent", "a2a", 1)), "billing-agent"), ns),
+			inNamespace(newEndpoint("other-project", "q", clusterTypeRef("t"), agentBackend("s", "billing-agent", "a2a", 1)), ns),
+			inNamespace(newEndpoint("other-namespace", "p", clusterTypeRef("t"), agentBackend("s", "billing-agent", "a2a", 1)), "ns2"),
+		)
+		agent := newAgent("p", "billing-agent")
+		agent.Namespace = ns
+		Expect(r.listEndpointsForAgent(watchCtx, agent)).To(ConsistOf(request(ns, "owned")))
+	})
+
+	It("passes an Agent's creation and a change to the endpoints of its inline workload", func() {
+		p := createdOrInlineEndpointsChanged()
+		withEndpoints := func(names ...string) *openchoreov1alpha1.Agent {
+			agent := newAgent("p", "billing-agent")
+			agent.Spec.Workload = &newAgentWorkload("p", "billing-agent", names...).Spec.WorkloadTemplateSpec
+			return agent
+		}
+		built := newAgent("p", "billing-agent")
+
+		Expect(p.Create(event.CreateEvent{Object: built})).To(BeTrue())
+		Expect(p.Delete(event.DeleteEvent{Object: built})).To(BeFalse())
+		Expect(p.Generic(event.GenericEvent{Object: built})).To(BeFalse())
+
+		Expect(p.Update(event.UpdateEvent{ObjectOld: withEndpoints("a2a"), ObjectNew: withEndpoints("a2a", "admin")})).
+			To(BeTrue(), "an endpoint was added")
+		Expect(p.Update(event.UpdateEvent{ObjectOld: withEndpoints("a2a"), ObjectNew: built})).
+			To(BeTrue(), "the inline workload was dropped")
+
+		samePorts := withEndpoints("a2a")
+		samePorts.Spec.AutoDeploy = true
+		Expect(p.Update(event.UpdateEvent{ObjectOld: withEndpoints("a2a"), ObjectNew: samePorts})).
+			To(BeFalse(), "a change that keeps the endpoints does not re-validate an Endpoint")
+		Expect(p.Update(event.UpdateEvent{ObjectOld: built, ObjectNew: built})).
+			To(BeFalse(), "a built agent's endpoints change with its Workload")
 	})
 
 	It("passes only creation to the Component and ReleaseLine watches", func() {

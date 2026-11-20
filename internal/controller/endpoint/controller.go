@@ -6,6 +6,7 @@ package endpoint
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -41,6 +42,7 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=endpointreleasebindings,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=workloads,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=components,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openchoreo.dev,resources=agents,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=releaselines,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=projects,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=deploymentpipelines,verbs=get;list;watch
@@ -200,13 +202,14 @@ func (r *Reconciler) resolveType(ctx context.Context, ep *openchoreov1alpha1.End
 // environment, and so can block the release rather than surface per binding.
 // Returns one human-readable problem per offending backend.
 //
-// Only Component backends have such a check: the component must have a
-// Workload declaring the named endpoint with internal or external visibility,
-// and that Workload is the same in every environment. Backend kinds added later need a deliberate decision here rather
-// than falling through: a Hostname or IP has nothing to look up, and a Service
-// lives on the data plane, so its existence varies by environment and belongs
-// with the binding's per-environment resolution, alongside an undeployed
-// component.
+// Component and Agent backends have such a check: the component or the agent
+// must have a workload declaring the named endpoint, and that workload is the
+// same in every environment. A component's is its Workload. An agent's is the
+// one its Agent carries inline, or else the Workload its build writes. Backend
+// kinds added later need a deliberate decision here rather than falling
+// through: a Hostname or IP has nothing to look up, and a Service lives on the
+// data plane, so its existence varies by environment and belongs with the
+// binding's per-environment resolution, alongside an undeployed component.
 func (r *Reconciler) validateBackends(ctx context.Context, ep *openchoreov1alpha1.Endpoint) ([]backendProblem, error) {
 	// TODO: this lists every Workload in the namespace on each reconcile and
 	// filters by owner in memory. It reads from the informer cache, so it is
@@ -223,14 +226,30 @@ func (r *Reconciler) validateBackends(ctx context.Context, ep *openchoreov1alpha
 
 	var problems []backendProblem
 	for _, ref := range ep.Spec.BackendRefs {
-		if ref.Kind != openchoreov1alpha1.EndpointBackendKindComponent || ref.Component == nil {
+		// subject names what serves the backend in messages, workload is its
+		// workload, and endpoint the workload endpoint the backend routes to.
+		var subject, endpoint string
+		var workload *openchoreov1alpha1.WorkloadTemplateSpec
+		switch {
+		case ref.Kind == openchoreov1alpha1.EndpointBackendKindComponent && ref.Component != nil:
+			subject = fmt.Sprintf("component %q", ref.Component.Name)
+			if ref.Component.ReleaseLine != "" {
+				subject = fmt.Sprintf("release line %q of component %q", ref.Component.ReleaseLine, ref.Component.Name)
+			}
+			endpoint = ref.Component.Endpoint
+			if w := findWorkload(workloads.Items, ep.Spec.Owner.ProjectName, ref.Component.Name, ref.Component.ReleaseLine); w != nil {
+				workload = &w.Spec.WorkloadTemplateSpec
+			}
+		case ref.Kind == openchoreov1alpha1.EndpointBackendKindAgent && ref.Agent != nil:
+			subject = fmt.Sprintf("agent %q", ref.Agent.Name)
+			endpoint = ref.Agent.Endpoint
+			var err error
+			if workload, err = r.agentWorkload(ctx, ep, ref.Agent.Name, workloads.Items); err != nil {
+				return nil, err
+			}
+		default:
 			continue
 		}
-		subject := fmt.Sprintf("component %q", ref.Component.Name)
-		if ref.Component.ReleaseLine != "" {
-			subject = fmt.Sprintf("release line %q of component %q", ref.Component.ReleaseLine, ref.Component.Name)
-		}
-		workload := findWorkload(workloads.Items, ep.Spec.Owner.ProjectName, ref.Component.Name, ref.Component.ReleaseLine)
 		if workload == nil {
 			problems = append(problems, backendProblem{ReasonBackendNotFound, fmt.Sprintf(
 				"backend %q: %s in project %q has no Workload",
@@ -240,13 +259,36 @@ func (r *Reconciler) validateBackends(ctx context.Context, ep *openchoreov1alpha
 		// The workload endpoint only has to exist: what it is exposed to comes
 		// from this Endpoint's visibility, which the network policy rendered
 		// with its routes admits, not from the workload.
-		if _, ok := workload.Spec.Endpoints[ref.Component.Endpoint]; !ok {
+		if _, ok := workload.Endpoints[endpoint]; !ok {
 			problems = append(problems, backendProblem{ReasonBackendNotFound, fmt.Sprintf(
 				"backend %q: %s has no workload endpoint %q (available: %s)",
-				ref.Name, subject, ref.Component.Endpoint, endpointNames(workload))})
+				ref.Name, subject, endpoint, endpointNames(workload.Endpoints))})
 		}
 	}
 	return problems, nil
+}
+
+// agentWorkload returns the workload of the agent in the Endpoint's project,
+// or nil when it has none yet. An agent that is not built by OpenChoreo carries
+// its workload inline, and a built one takes it from the Workload its build
+// writes, so both are looked up.
+func (r *Reconciler) agentWorkload(
+	ctx context.Context, ep *openchoreov1alpha1.Endpoint, agentName string, workloads []openchoreov1alpha1.Workload,
+) (*openchoreov1alpha1.WorkloadTemplateSpec, error) {
+	agent := &openchoreov1alpha1.Agent{}
+	err := r.Get(ctx, types.NamespacedName{Namespace: ep.Namespace, Name: agentName}, agent)
+	switch {
+	case apierrors.IsNotFound(err):
+		// The build's Workload can land before its Agent does.
+	case err != nil:
+		return nil, fmt.Errorf("get Agent %q: %w", agentName, err)
+	case agent.Spec.Owner.ProjectName == ep.Spec.Owner.ProjectName && agent.Spec.Workload != nil:
+		return agent.Spec.Workload, nil
+	}
+	if w := findAgentWorkload(workloads, ep.Spec.Owner.ProjectName, agentName); w != nil {
+		return &w.Spec.WorkloadTemplateSpec, nil
+	}
+	return nil, nil
 }
 
 // backendProblem is one reason a backend cannot be released.
@@ -267,17 +309,24 @@ func findWorkload(items []openchoreov1alpha1.Workload, projectName, componentNam
 	return nil
 }
 
-// endpointNames lists a Workload's endpoint names in sorted order for messages.
-func endpointNames(w *openchoreov1alpha1.Workload) string {
-	if len(w.Spec.Endpoints) == 0 {
+// findAgentWorkload returns the Workload of the given agent, or nil. An agent
+// has only its main line, so its Workload names no line.
+func findAgentWorkload(items []openchoreov1alpha1.Workload, projectName, agentName string) *openchoreov1alpha1.Workload {
+	for i := range items {
+		owner := items[i].Spec.Owner
+		if owner.ProjectName == projectName && owner.AgentName == agentName {
+			return &items[i]
+		}
+	}
+	return nil
+}
+
+// endpointNames lists a workload's endpoint names in sorted order for messages.
+func endpointNames(endpoints map[string]openchoreov1alpha1.WorkloadEndpoint) string {
+	if len(endpoints) == 0 {
 		return "none"
 	}
-	names := make([]string, 0, len(w.Spec.Endpoints))
-	for name := range w.Spec.Endpoints {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	return strings.Join(names, ", ")
+	return strings.Join(slices.Sorted(maps.Keys(endpoints)), ", ")
 }
 
 // ensureEndpointRelease creates an EndpointRelease with the given name if it
@@ -345,6 +394,9 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	if err := r.setupBackendComponentIndex(ctx, mgr); err != nil {
 		return fmt.Errorf("setup backend component index: %w", err)
 	}
+	if err := r.setupBackendAgentIndex(ctx, mgr); err != nil {
+		return fmt.Errorf("setup backend agent index: %w", err)
+	}
 
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&openchoreov1alpha1.Endpoint{}).
@@ -357,6 +409,9 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Watches(&openchoreov1alpha1.Component{},
 			handler.EnqueueRequestsFromMapFunc(r.listEndpointsForComponent),
 			builder.WithPredicates(createOnly())).
+		Watches(&openchoreov1alpha1.Agent{},
+			handler.EnqueueRequestsFromMapFunc(r.listEndpointsForAgent),
+			builder.WithPredicates(createdOrInlineEndpointsChanged())).
 		Watches(&openchoreov1alpha1.ReleaseLine{},
 			handler.EnqueueRequestsFromMapFunc(r.listEndpointsForReleaseLine),
 			builder.WithPredicates(createOnly())).

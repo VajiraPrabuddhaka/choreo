@@ -139,7 +139,8 @@ const (
 // not the binding.
 const (
 	// BackendReasonNotDeployed indicates the backend component has no active
-	// ReleaseBinding in the binding's environment.
+	// ReleaseBinding in the binding's environment, or the backend agent no
+	// active AgentReleaseBinding.
 	BackendReasonNotDeployed = "NotDeployed"
 
 	// BackendReasonReleaseLineNotFound indicates the backend names a release
@@ -147,11 +148,13 @@ const (
 	BackendReasonReleaseLineNotFound = "ReleaseLineNotFound"
 
 	// BackendReasonAmbiguous indicates more than one ReleaseBinding matches the
-	// backend component in the environment.
+	// backend component in the environment, or more than one AgentReleaseBinding
+	// the backend agent.
 	BackendReasonAmbiguous = "AmbiguousBackend"
 
-	// BackendReasonEndpointNotAvailable indicates the component is deployed but
-	// does not (yet) report an in-cluster address for the workload endpoint.
+	// BackendReasonEndpointNotAvailable indicates the component or agent is
+	// deployed but does not (yet) report an in-cluster address for the workload
+	// endpoint.
 	BackendReasonEndpointNotAvailable = "EndpointNotAvailable"
 
 	// BackendReasonObservedComponent indicates the backend component's

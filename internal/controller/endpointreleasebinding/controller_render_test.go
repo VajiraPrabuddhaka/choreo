@@ -42,13 +42,18 @@ var _ = Describe("Backend resolution and rendering", func() {
 		base := []client.Object{newEnvironment(), newDataPlane(), newProject(), newEndpointCR()}
 		seen := map[string]bool{}
 		for _, obj := range objs {
-			if rb, ok := obj.(*openchoreov1alpha1.ReleaseBinding); ok {
-				for _, in := range releaseBindingInputs(rb) {
-					key := fmt.Sprintf("%T/%s", in, in.GetName())
-					if !seen[key] {
-						seen[key] = true
-						base = append(base, in)
-					}
+			var inputs []client.Object
+			switch b := obj.(type) {
+			case *openchoreov1alpha1.ReleaseBinding:
+				inputs = releaseBindingInputs(b)
+			case *openchoreov1alpha1.AgentReleaseBinding:
+				inputs = agentReleaseBindingInputs(b)
+			}
+			for _, in := range inputs {
+				key := fmt.Sprintf("%T/%s", in, in.GetName())
+				if !seen[key] {
+					seen[key] = true
+					base = append(base, in)
 				}
 			}
 		}
@@ -58,6 +63,8 @@ var _ = Describe("Backend resolution and rendering", func() {
 			WithStatusSubresource(&openchoreov1alpha1.EndpointReleaseBinding{}, &openchoreov1alpha1.RenderedRelease{}).
 			WithIndex(&openchoreov1alpha1.ReleaseBinding{},
 				controller.IndexKeyReleaseBindingOwnerEnv, controller.IndexReleaseBindingOwnerEnv).
+			WithIndex(&openchoreov1alpha1.AgentReleaseBinding{},
+				controller.IndexKeyAgentReleaseBindingOwnerEnv, controller.IndexAgentReleaseBindingOwnerEnv).
 			WithIndex(&openchoreov1alpha1.EndpointReleaseBinding{},
 				controller.IndexKeyEndpointReleaseBindingOwnerEndpointName, controller.IndexEndpointReleaseBindingOwner).
 			Build()
@@ -884,6 +891,201 @@ var _ = Describe("Backend resolution and rendering", func() {
 				reconcile.Request{NamespacedName: client.ObjectKeyFromObject(routes)},
 				reconcile.Request{NamespacedName: client.ObjectKeyFromObject(routesProd)},
 			))
+		})
+	})
+
+	Context("agent backends", func() {
+		const agent = testAgent
+		policyName := endpointpipeline.NetworkPolicyID
+
+		policySelectors := func(rr *openchoreov1alpha1.RenderedRelease, backend string) map[string]any {
+			return manifest(rr, policyName(backend))["spec"].(map[string]any)["podSelector"].(map[string]any)["matchLabels"].(map[string]any)
+		}
+
+		It("routes to an agent through the Service its AgentType renders", func() {
+			release := newRelease(testRelease, agentBackend("agent", agent, 1))
+			b := newBinding("agent-service", testRelease)
+			r, cli := build(release, b, deployedAgent(agent, dpNS))
+
+			updated := reconcileBinding(r, cli, b)
+
+			Expect(condition(updated, ConditionBackendsResolved).Status).To(Equal(metav1.ConditionTrue))
+			Expect(condition(updated, ConditionSynced).Status).To(Equal(metav1.ConditionTrue))
+			Expect(updated.Status.Backends).To(ConsistOf(And(
+				HaveField("Name", "agent"),
+				HaveField("Kind", openchoreov1alpha1.EndpointBackendKindAgent),
+				HaveField("Resolved", true),
+				HaveField("ServiceURL", Equal(&openchoreov1alpha1.EndpointURL{
+					Scheme: "http", Host: fmt.Sprintf("%s.%s.svc.cluster.local", agent, dpNS), Port: 8002,
+				})),
+			)))
+
+			rr, err := renderedRelease(cli, updated)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(routeBackendRefs(rr)).To(Equal([]any{
+				map[string]any{"name": agent, "port": float64(8002), "weight": float64(1)},
+			}), "the route targets the agent's own Service")
+
+			selectors := policySelectors(rr, "agent")
+			Expect(selectors).To(HaveKeyWithValue(labels.LabelKeyAgentName, agent))
+			Expect(selectors).To(HaveKeyWithValue(labels.LabelKeyAgentUID, agent+"-uid"))
+			Expect(selectors).To(HaveKeyWithValue(labels.LabelKeyEnvironmentName, testEnvName))
+			Expect(selectors).NotTo(HaveKey(labels.LabelKeyComponentName), "an agent's pods carry no component labels")
+			Expect(selectors).NotTo(HaveKey(labels.LabelKeyComponentUID))
+			rule := manifest(rr, policyName("agent"))["spec"].(map[string]any)["ingress"].([]any)[0].(map[string]any)
+			Expect(rule["ports"]).To(Equal([]any{map[string]any{"protocol": "TCP", "port": float64(8002)}}))
+		})
+
+		It("renders its own Service for an agent whose AgentType renders none", func() {
+			release := withProjectService(newRelease(testRelease, agentBackend("agent", agent, 1)))
+			release.Spec.EndpointType.Spec.Resources[0].IncludeWhen = `${"external" in visibility}`
+			release.Spec.Visibility = []openchoreov1alpha1.EndpointVisibility{openchoreov1alpha1.EndpointVisibilityProject}
+			b := newBinding("agent-project", testRelease)
+			r, cli := build(release, b, agentRenderedWithoutService())
+
+			updated := reconcileBinding(r, cli, b)
+
+			Expect(condition(updated, ConditionBackendsResolved).Status).To(Equal(metav1.ConditionTrue))
+			Expect(condition(updated, ConditionSynced).Status).To(Equal(metav1.ConditionTrue))
+			Expect(updated.Status.Backends).To(ConsistOf(And(
+				HaveField("Name", "agent"), HaveField("Resolved", true), HaveField("ServiceURL", BeNil()),
+			)), "the backend resolves without the agent's Service, so there is no address to report")
+
+			rr, err := renderedRelease(cli, updated)
+			Expect(err).NotTo(HaveOccurred())
+			svc := manifest(rr, "service")
+			Expect(svc["metadata"].(map[string]any)["namespace"]).To(Equal(dpNS))
+			spec := svc["spec"].(map[string]any)
+			selector := spec["selector"].(map[string]any)
+			Expect(selector).To(HaveKeyWithValue(labels.LabelKeyAgentName, agent))
+			Expect(selector).To(HaveKeyWithValue(labels.LabelKeyAgentUID, agent+"-uid"))
+			Expect(selector).To(HaveKeyWithValue(labels.LabelKeyProjectName, testProject))
+			Expect(spec["ports"]).To(Equal([]any{map[string]any{
+				"name": "http", "port": float64(8002), "targetPort": float64(8002),
+			}}))
+			Expect(policySelectors(rr, "agent")).To(Equal(selector),
+				"the policy opens the pods the Service selects")
+
+			Expect(updated.Status.URLs).NotTo(BeNil())
+			Expect(updated.Status.URLs.Project).To(Equal(&openchoreov1alpha1.ResolvedEndpointURL{
+				EndpointURL: openchoreov1alpha1.EndpointURL{
+					Scheme: "http",
+					Host:   fmt.Sprintf("%s.%s.svc.cluster.local", makeRenderedReleaseName(updated), dpNS),
+					Port:   8002,
+				},
+			}))
+		})
+
+		It("gives a type the agent's name and protocol, so it can refuse other backends", func() {
+			onlyA2AAgents := []openchoreov1alpha1.ValidationRule{{
+				Rule:    `${backends.all(b, b.kind == "Agent" && b.protocol == "A2A" && b.agentName != "")}`,
+				Message: "this type only routes the A2A endpoints of agents",
+			}}
+
+			toAgent := newRelease(testRelease, agentBackend("agent", agent, 1))
+			toAgent.Spec.EndpointType.Spec.Validations = onlyA2AAgents
+			b := newBinding("a2a-agent", testRelease)
+			r, cli := build(toAgent, b, deployedAgent(agent, dpNS))
+			Expect(condition(reconcileBinding(r, cli, b), ConditionSynced).Status).To(Equal(metav1.ConditionTrue))
+
+			toComponent := newRelease(testRelease, componentBackend("stable", "greeter", 1))
+			toComponent.Spec.EndpointType.Spec.Validations = onlyA2AAgents
+			b = newBinding("a2a-component", testRelease)
+			r, cli = build(toComponent, b, deployedComponent("greeter", dpNS))
+			synced := condition(reconcileBinding(r, cli, b), ConditionSynced)
+			Expect(synced.Status).To(Equal(metav1.ConditionFalse))
+			Expect(synced.Reason).To(Equal(string(ReasonRenderingFailed)))
+			Expect(synced.Message).To(ContainSubstring("this type only routes the A2A endpoints of agents"))
+		})
+
+		It("splits traffic between two agents and a component", func() {
+			const next = "billing-agent-v2"
+			release := newRelease(testRelease,
+				agentBackend("primary", agent, 70), agentBackend("next", next, 10), componentBackend("legacy", "greeter", 20))
+			b := newBinding("agents-and-component", testRelease)
+			r, cli := build(release, b, deployedAgent(agent, dpNS), deployedAgent(next, dpNS), deployedComponent("greeter", dpNS))
+
+			updated := reconcileBinding(r, cli, b)
+
+			Expect(condition(updated, ConditionBackendsResolved).Status).To(Equal(metav1.ConditionTrue))
+			rr, err := renderedRelease(cli, updated)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(routeBackendRefs(rr)).To(Equal([]any{
+				map[string]any{"name": agent, "port": float64(8002), "weight": float64(70)},
+				map[string]any{"name": next, "port": float64(8002), "weight": float64(10)},
+				map[string]any{"name": "greeter-svc", "port": float64(8080), "weight": float64(20)},
+			}))
+			Expect(policySelectors(rr, "next")).To(HaveKeyWithValue(labels.LabelKeyAgentUID, next+"-uid"),
+				"each agent's policy selects its own pods")
+		})
+
+		DescribeTable("reports why an agent backend does not resolve",
+			func(arb func() *openchoreov1alpha1.AgentReleaseBinding, reason, message string) {
+				release := newRelease(testRelease, agentBackend("agent", agent, 1))
+				b := newBinding("agent-unresolved", testRelease)
+				objs := []client.Object{release, b}
+				if arb != nil {
+					objs = append(objs, arb())
+				}
+				r, cli := build(objs...)
+
+				updated := reconcileBinding(r, cli, b)
+
+				Expect(condition(updated, ConditionBackendsResolved).Status).To(Equal(metav1.ConditionFalse))
+				Expect(updated.Status.Backends).To(HaveLen(1))
+				st := updated.Status.Backends[0]
+				Expect(st.Kind).To(Equal(openchoreov1alpha1.EndpointBackendKindAgent))
+				Expect(st.Resolved).To(BeFalse())
+				Expect(st.Reason).To(Equal(reason))
+				Expect(st.Message).To(ContainSubstring(message))
+				_, err := renderedRelease(cli, updated)
+				Expect(apierrors.IsNotFound(err)).To(BeTrue(), "nothing is rendered while the agent does not resolve")
+			},
+			Entry("the agent is not deployed", nil,
+				BackendReasonNotDeployed, `agent "billing-agent" is not deployed in environment "dev"`),
+			Entry("the agent is undeployed", func() *openchoreov1alpha1.AgentReleaseBinding {
+				arb := deployedAgent(agent, "any")
+				arb.Spec.State = openchoreov1alpha1.ReleaseStateUndeploy
+				return arb
+			}, BackendReasonNotDeployed, `agent "billing-agent" is undeployed in environment "dev"`),
+			Entry("the agent has not rendered its release yet", func() *openchoreov1alpha1.AgentReleaseBinding {
+				arb := agentRenderedWithoutService()
+				arb.Status.EndpointsObservedGeneration = 0
+				return arb
+			}, BackendReasonEndpointNotAvailable, `endpoint "a2a" of agent "billing-agent" has no in-cluster address`),
+			Entry("the agent's endpoints describe an older spec", func() *openchoreov1alpha1.AgentReleaseBinding {
+				arb := agentRenderedWithoutService()
+				arb.Generation = 2
+				return arb
+			}, BackendReasonEndpointNotAvailable, `endpoint "a2a" of agent "billing-agent" has no in-cluster address`),
+			Entry("the agent's Service is in another namespace", func() *openchoreov1alpha1.AgentReleaseBinding {
+				return deployedAgent(agent, "elsewhere")
+			}, BackendReasonNamespaceMismatch, `is served from namespace "elsewhere"`),
+			Entry("the release has no such endpoint", func() *openchoreov1alpha1.AgentReleaseBinding {
+				arb := agentRenderedWithoutService()
+				arb.Spec.ReleaseName = ""
+				return arb
+			}, BackendReasonEndpointNotAvailable, `endpoint "a2a" of agent "billing-agent" is not in the release`),
+		)
+
+		It("maps an agent's AgentReleaseBinding only to bindings routing to it in that environment", func() {
+			release := newRelease(testRelease, agentBackend("agent", agent, 1))
+			other := newRelease("other-release", agentBackend("agent", "support-triage", 1))
+			// A component of the agent's name is another backend.
+			sameName := newRelease("component-release", componentBackend("stable", agent, 1))
+			routes := newBinding("routes", testRelease)
+			wrongEnv := newBinding("wrong-env", testRelease)
+			wrongEnv.Spec.Environment = testEnvName + "-2"
+			otherAgent := newBinding("other-agent", other.Name)
+			component := newBinding("component", sameName.Name)
+			r, _ := build(release, other, sameName, routes, wrongEnv, otherAgent, component)
+
+			requests := r.listBindingsForAgentReleaseBinding(fctx, deployedAgent(agent, dpNS))
+			Expect(requests).To(ConsistOf(reconcile.Request{NamespacedName: client.ObjectKeyFromObject(routes)}))
+
+			Expect(r.listBindingsForReleaseBinding(fctx, deployedComponent(agent, dpNS))).To(
+				ConsistOf(reconcile.Request{NamespacedName: client.ObjectKeyFromObject(component)}),
+				"a ReleaseBinding of the same name wakes only the binding routing to the component")
 		})
 	})
 })

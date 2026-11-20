@@ -46,3 +46,31 @@ func ComponentPodSelectors(in PodSelectorInput) map[string]string {
 	}
 	return selectors
 }
+
+// AgentPodSelectorInput identifies an agent in one environment.
+type AgentPodSelectorInput struct {
+	NamespaceName   string
+	ProjectName     string
+	AgentName       string
+	EnvironmentName string
+	AgentUID        string
+	EnvironmentUID  string
+	ProjectUID      string
+}
+
+// AgentPodSelectors returns the labels that select the pods of an agent in an
+// environment. They carry the agent's name and UID in place of a component's.
+// The AgentReleaseBinding controller renders them onto the pods; anything
+// selecting those pods from elsewhere, such as an Endpoint's network policy,
+// must compute them here so the two cannot drift.
+func AgentPodSelectors(in AgentPodSelectorInput) map[string]string {
+	return map[string]string{
+		labels.LabelKeyNamespaceName:   in.NamespaceName,
+		labels.LabelKeyProjectName:     in.ProjectName,
+		labels.LabelKeyAgentName:       in.AgentName,
+		labels.LabelKeyEnvironmentName: in.EnvironmentName,
+		labels.LabelKeyAgentUID:        in.AgentUID,
+		labels.LabelKeyEnvironmentUID:  in.EnvironmentUID,
+		labels.LabelKeyProjectUID:      in.ProjectUID,
+	}
+}

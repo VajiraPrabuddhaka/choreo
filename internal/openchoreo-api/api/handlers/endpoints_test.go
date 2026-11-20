@@ -193,6 +193,7 @@ func TestCreateEndpointHandler(t *testing.T) {
 			Metadata: gen.ObjectMeta{Name: "new-r"},
 			Spec: &gen.EndpointSpec{
 				Owner: struct {
+					AgentName       *string `json:"agentName,omitempty"`
 					ComponentName   *string `json:"componentName,omitempty"`
 					ProjectName     string  `json:"projectName"`
 					ReleaseLineName *string `json:"releaseLineName,omitempty"`
@@ -230,6 +231,7 @@ func TestCreateEndpointHandler(t *testing.T) {
 			Metadata: gen.ObjectMeta{Name: "new-r"},
 			Spec: &gen.EndpointSpec{
 				Owner: struct {
+					AgentName       *string `json:"agentName,omitempty"`
 					ComponentName   *string `json:"componentName,omitempty"`
 					ProjectName     string  `json:"projectName"`
 					ReleaseLineName *string `json:"releaseLineName,omitempty"`
@@ -254,6 +256,7 @@ func TestCreateEndpointHandler(t *testing.T) {
 			Metadata: gen.ObjectMeta{Name: "new-r"},
 			Spec: &gen.EndpointSpec{
 				Owner: struct {
+					AgentName       *string `json:"agentName,omitempty"`
 					ComponentName   *string `json:"componentName,omitempty"`
 					ProjectName     string  `json:"projectName"`
 					ReleaseLineName *string `json:"releaseLineName,omitempty"`
@@ -277,6 +280,7 @@ func TestCreateEndpointHandler(t *testing.T) {
 			Metadata: gen.ObjectMeta{Name: "new-r"},
 			Spec: &gen.EndpointSpec{
 				Owner: struct {
+					AgentName       *string `json:"agentName,omitempty"`
 					ComponentName   *string `json:"componentName,omitempty"`
 					ProjectName     string  `json:"projectName"`
 					ReleaseLineName *string `json:"releaseLineName,omitempty"`
@@ -306,6 +310,7 @@ func TestUpdateEndpointHandler(t *testing.T) {
 			Metadata: gen.ObjectMeta{Name: "r-1"},
 			Spec: &gen.EndpointSpec{
 				Owner: struct {
+					AgentName       *string `json:"agentName,omitempty"`
 					ComponentName   *string `json:"componentName,omitempty"`
 					ProjectName     string  `json:"projectName"`
 					ReleaseLineName *string `json:"releaseLineName,omitempty"`
@@ -345,6 +350,7 @@ func TestUpdateEndpointHandler(t *testing.T) {
 			Metadata: gen.ObjectMeta{Name: "nonexistent"},
 			Spec: &gen.EndpointSpec{
 				Owner: struct {
+					AgentName       *string `json:"agentName,omitempty"`
 					ComponentName   *string `json:"componentName,omitempty"`
 					ProjectName     string  `json:"projectName"`
 					ReleaseLineName *string `json:"releaseLineName,omitempty"`
@@ -369,6 +375,7 @@ func TestUpdateEndpointHandler(t *testing.T) {
 			Metadata: gen.ObjectMeta{Name: "different-name"},
 			Spec: &gen.EndpointSpec{
 				Owner: struct {
+					AgentName       *string `json:"agentName,omitempty"`
 					ComponentName   *string `json:"componentName,omitempty"`
 					ProjectName     string  `json:"projectName"`
 					ReleaseLineName *string `json:"releaseLineName,omitempty"`

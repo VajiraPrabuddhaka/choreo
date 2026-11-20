@@ -62,6 +62,9 @@ type reconcileInputs struct {
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=releaselines,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=components,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=componentreleases,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openchoreo.dev,resources=agentreleasebindings,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openchoreo.dev,resources=agents,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openchoreo.dev,resources=agentreleases,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=projects,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=environments,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=dataplanes,verbs=get;list;watch
@@ -264,6 +267,7 @@ func (r *Reconciler) getOrMark(
 //   - Owns: RenderedRelease, so data-plane status flows back into readiness.
 //   - Watches: ReleaseBinding, so a backend component being deployed, moved,
 //     or undeployed in an environment re-resolves the bindings routing to it.
+//   - Watches: AgentReleaseBinding, which does the same for a backend agent.
 //   - Watches: ReleaseLine, so a backend naming a line that is created or
 //     deleted re-resolves.
 //   - Watches: EndpointRelease, Endpoint, Environment, DataPlane,
@@ -285,6 +289,8 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Owns(&openchoreov1alpha1.RenderedRelease{}).
 		Watches(&openchoreov1alpha1.ReleaseBinding{},
 			handler.EnqueueRequestsFromMapFunc(r.listBindingsForReleaseBinding)).
+		Watches(&openchoreov1alpha1.AgentReleaseBinding{},
+			handler.EnqueueRequestsFromMapFunc(r.listBindingsForAgentReleaseBinding)).
 		Watches(&openchoreov1alpha1.ReleaseLine{},
 			handler.EnqueueRequestsFromMapFunc(r.listBindingsForReleaseLine)).
 		Watches(&openchoreov1alpha1.EndpointRelease{},

@@ -67,7 +67,7 @@ func endpointCRUDSpecs() []toolTestSpec {
 			requiredParams: []string{
 				"namespace_name", "project_name", "name", "type_name", "visibility", "backend_refs",
 			},
-			optionalParams: []string{"type_kind", "parameters", "display_name", "description"},
+			optionalParams: []string{"type_kind", "parameters", "display_name", "description", "agent_name"},
 			testArgs: map[string]any{
 				"namespace_name": testNamespaceName,
 				"project_name":   testProjectName,
@@ -92,7 +92,9 @@ func endpointCRUDSpecs() []toolTestSpec {
 			descriptionKeywords: []string{"update", "endpoint"},
 			descriptionMinLen:   10,
 			requiredParams:      []string{"namespace_name", "name"},
-			optionalParams:      []string{"visibility", "backend_refs", "parameters", "display_name", "description"},
+			optionalParams: []string{
+				"visibility", "backend_refs", "parameters", "display_name", "description", "agent_name",
+			},
 			testArgs: map[string]any{
 				"namespace_name": testNamespaceName,
 				"name":           testEndpointName,

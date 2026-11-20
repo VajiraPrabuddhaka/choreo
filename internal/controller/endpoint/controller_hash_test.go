@@ -34,3 +34,71 @@ func TestReleaseHash_BackendWithoutReleaseLineKeepsItsHash(t *testing.T) {
 		t.Fatalf("expected naming a release line to change the release hash")
 	}
 }
+
+// hashSpec returns a ReleaseSpec routing to the given backends.
+func hashSpec(backends ...openchoreov1alpha1.EndpointBackendRef) ReleaseSpec {
+	return ReleaseSpec{
+		Visibility:  []openchoreov1alpha1.EndpointVisibility{openchoreov1alpha1.EndpointVisibilityExternal},
+		BackendRefs: backends,
+	}
+}
+
+// hashComponentBackend returns a backend routing to a line of the "greeter"
+// component, or to its main line when line is empty.
+func hashComponentBackend(name, line string) openchoreov1alpha1.EndpointBackendRef {
+	return openchoreov1alpha1.EndpointBackendRef{
+		Name: name,
+		Kind: openchoreov1alpha1.EndpointBackendKindComponent,
+		Component: &openchoreov1alpha1.EndpointComponentBackend{
+			Name: "greeter", Endpoint: "http", ReleaseLine: line,
+		},
+		Weight: ptr.To(int32(90)),
+	}
+}
+
+func TestReleaseHash_ComponentBackendsKeepTheirHashNowThatBackendsCanBeAgents(t *testing.T) {
+	// The hashes the same specs had before a backend could be an Agent.
+	tests := []struct {
+		name string
+		spec ReleaseSpec
+		want string
+	}{
+		{"a backend on the main line", hashSpec(hashComponentBackend("stable", "")), "7fc656dc79"},
+		{"a backend on a release line", hashSpec(hashComponentBackend("stable", "next")), "58c74655b5"},
+		{
+			"a backend on the main line beside one on a release line",
+			hashSpec(hashComponentBackend("stable", ""), hashComponentBackend("canary", "next")),
+			"688b9dcbdc",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := computeReleaseHash(tt.spec); got != tt.want {
+				t.Fatalf("release hash = %s, want %s", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestReleaseHash_AgentBackendChangesTheHash(t *testing.T) {
+	agentBackend := func(agent, endpoint string) openchoreov1alpha1.EndpointBackendRef {
+		return openchoreov1alpha1.EndpointBackendRef{
+			Name:   "stable",
+			Kind:   openchoreov1alpha1.EndpointBackendKindAgent,
+			Agent:  &openchoreov1alpha1.EndpointAgentBackend{Name: agent, Endpoint: endpoint},
+			Weight: ptr.To(int32(90)),
+		}
+	}
+	base := computeReleaseHash(hashSpec(agentBackend("greeter", "http")))
+
+	// A component of the same name and endpoint is another backend.
+	if base == computeReleaseHash(hashSpec(hashComponentBackend("stable", ""))) {
+		t.Fatalf("expected an Agent backend and a Component backend of the same name to hash differently")
+	}
+	if base == computeReleaseHash(hashSpec(agentBackend("billing-agent", "http"))) {
+		t.Fatalf("expected routing to another agent to change the release hash")
+	}
+	if base == computeReleaseHash(hashSpec(agentBackend("greeter", "a2a"))) {
+		t.Fatalf("expected routing to another endpoint of the agent to change the release hash")
+	}
+}

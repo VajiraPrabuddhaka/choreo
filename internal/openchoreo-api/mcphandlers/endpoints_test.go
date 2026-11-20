@@ -103,6 +103,36 @@ func TestListEndpoints(t *testing.T) {
 		assert.Equal(t, int32(100), backends[0]["weight"])
 	})
 
+	t.Run("names the agent of an agent backend and of an agent owner", func(t *testing.T) {
+		ep := sampleEndpoint()
+		ep.Spec.Owner.AgentName = "billing-agent"
+		ep.Spec.BackendRefs = []openchoreov1alpha1.EndpointBackendRef{{
+			Name:  "agent",
+			Kind:  openchoreov1alpha1.EndpointBackendKindAgent,
+			Agent: &openchoreov1alpha1.EndpointAgentBackend{Name: "billing-agent", Endpoint: "a2a"},
+		}}
+		svc := endpointmocks.NewMockService(t)
+		svc.EXPECT().
+			ListEndpoints(mock.Anything, testNS, testProject, mock.Anything).
+			Return(&services.ListResult[openchoreov1alpha1.Endpoint]{Items: []openchoreov1alpha1.Endpoint{*ep}}, nil)
+
+		h := newTestHandler(withEndpointService(svc))
+		result, err := h.ListEndpoints(ctx, testNS, testProject, tools.ListOpts{})
+		require.NoError(t, err)
+		items, ok := result.(map[string]any)["endpoints"].([]map[string]any)
+		require.True(t, ok)
+		require.Len(t, items, 1)
+		assert.Equal(t, "billing-agent", items[0]["agentName"])
+		assert.NotContains(t, items[0], "componentName")
+		backends, ok := items[0]["backends"].([]map[string]any)
+		require.True(t, ok)
+		require.Len(t, backends, 1)
+		assert.Equal(t, "Agent", backends[0]["kind"])
+		assert.Equal(t, "billing-agent", backends[0]["agent"])
+		assert.Equal(t, "a2a", backends[0]["endpoint"])
+		assert.NotContains(t, backends[0], "component")
+	})
+
 	t.Run("service error propagates", func(t *testing.T) {
 		expected := errors.New("list failed")
 		svc := endpointmocks.NewMockService(t)
@@ -250,6 +280,42 @@ func TestUpdateEndpoint(t *testing.T) {
 		assert.Equal(t, testProject, sent.Spec.Owner.ProjectName, "the project is kept")
 		assert.Equal(t, "orders", sent.Spec.Owner.ComponentName)
 		assert.Equal(t, "next", sent.Spec.Owner.ReleaseLineName)
+	})
+
+	t.Run("routes to an agent and sets the owning agent when sent", func(t *testing.T) {
+		existing := sampleEndpoint()
+		svc := endpointmocks.NewMockService(t)
+		svc.EXPECT().GetEndpoint(mock.Anything, testNS, testEndpointName).Return(existing, nil)
+		var sent *openchoreov1alpha1.Endpoint
+		svc.EXPECT().
+			UpdateEndpoint(mock.Anything, testNS, mock.Anything).
+			Run(func(_ context.Context, _ string, ep *openchoreov1alpha1.Endpoint) { sent = ep }).
+			Return(existing, nil)
+
+		kind := gen.EndpointBackendRefKindAgent
+		req := &gen.UpdateEndpointJSONRequestBody{
+			Metadata: gen.ObjectMeta{Name: testEndpointName},
+			Spec: &gen.EndpointSpec{
+				BackendRefs: []gen.EndpointBackendRef{{
+					Name:  "agent",
+					Kind:  &kind,
+					Agent: &gen.EndpointAgentBackend{Name: "billing-agent", Endpoint: "a2a"},
+				}},
+			},
+		}
+		req.Spec.Owner.AgentName = ptr.To("billing-agent")
+
+		h := newTestHandler(withEndpointService(svc))
+		_, err := h.UpdateEndpoint(ctx, testNS, req)
+		require.NoError(t, err)
+
+		require.NotNil(t, sent)
+		assert.Equal(t, "billing-agent", sent.Spec.Owner.AgentName)
+		require.Len(t, sent.Spec.BackendRefs, 1)
+		assert.Equal(t, openchoreov1alpha1.EndpointBackendKindAgent, sent.Spec.BackendRefs[0].Kind)
+		assert.Equal(t, &openchoreov1alpha1.EndpointAgentBackend{Name: "billing-agent", Endpoint: "a2a"},
+			sent.Spec.BackendRefs[0].Agent)
+		assert.Nil(t, sent.Spec.BackendRefs[0].Component)
 	})
 
 	t.Run("rejects nil body", func(t *testing.T) {

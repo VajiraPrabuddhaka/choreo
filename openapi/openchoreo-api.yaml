@@ -12430,8 +12430,9 @@ components:
           type: object
           description: >-
             Identifies what owns this Endpoint, and so what deleting removes it: the release
-            line when releaseLineName is set, the component when componentName is set,
-            otherwise the project.
+            line when releaseLineName is set, the component when componentName is set, the
+            agent when agentName is set, otherwise the project. componentName and agentName
+            cannot both be set.
           required:
             - projectName
           properties:
@@ -12462,6 +12463,16 @@ components:
               not:
                 pattern: '^(main|default)$'
               example: next
+            agentName:
+              type: string
+              description: >-
+                Agent that owns this Endpoint. Every backend must route to it. When an update
+                makes a backend route to another agent or to a component, the API drops this
+                field so the project owns the Endpoint.
+              minLength: 1
+              maxLength: 63
+              pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+              example: billing-agent
         type:
           $ref: '#/components/schemas/EndpointTypeRef'
         visibility:
@@ -12514,10 +12525,12 @@ components:
         kind:
           type: string
           description: Kind of backend. Defaults to Component.
-          enum: [Component]
+          enum: [Component, Agent]
           default: Component
         component:
           $ref: '#/components/schemas/EndpointComponentBackend'
+        agent:
+          $ref: '#/components/schemas/EndpointAgentBackend'
         weight:
           type: integer
           format: int32
@@ -12554,6 +12567,30 @@ components:
           not:
             pattern: '^(main|default)$'
           example: next
+
+    EndpointAgentBackend:
+      type: object
+      description: >-
+        References a named workload endpoint of an Agent in the Endpoint's project. An Agent
+        has only its main line, so there is no release line to name.
+      required:
+        - name
+        - endpoint
+      properties:
+        name:
+          type: string
+          description: Agent name.
+          minLength: 1
+          maxLength: 63
+          pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+          example: billing-agent
+        endpoint:
+          type: string
+          description: >-
+            Name of the endpoint of the agent's workload: the one the Agent carries inline, or
+            else the Workload its build writes.
+          minLength: 1
+          example: a2a
 
     EndpointStatus:
       type: object
@@ -12947,7 +12984,7 @@ components:
         kind:
           type: string
           description: Kind of the resolved backend.
-          enum: [Component]
+          enum: [Component, Agent]
         weight:
           type: integer
           format: int32

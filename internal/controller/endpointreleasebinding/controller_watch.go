@@ -51,6 +51,52 @@ func (r *Reconciler) listBindingsForReleaseBinding(ctx context.Context, obj clie
 	return requests
 }
 
+// listBindingsForAgentReleaseBinding re-enqueues the EndpointReleaseBindings
+// that route to the AgentReleaseBinding's agent in its environment, so an
+// Agent backend being deployed, gaining an address, or being undeployed is
+// picked up. Bindings are narrowed the way listBindingsForReleaseBinding
+// narrows them.
+func (r *Reconciler) listBindingsForAgentReleaseBinding(ctx context.Context, obj client.Object) []reconcile.Request {
+	arb := obj.(*openchoreov1alpha1.AgentReleaseBinding)
+	logger := log.FromContext(ctx)
+
+	bindings := &openchoreov1alpha1.EndpointReleaseBindingList{}
+	if err := r.List(ctx, bindings, client.InNamespace(arb.Namespace)); err != nil {
+		logger.Error(err, "Failed to list EndpointReleaseBindings for AgentReleaseBinding watch")
+		return nil
+	}
+
+	var requests []reconcile.Request
+	for i := range bindings.Items {
+		b := &bindings.Items[i]
+		if b.Spec.Owner.ProjectName != arb.Spec.Owner.ProjectName ||
+			b.Spec.Environment != arb.Spec.Environment ||
+			b.Spec.EndpointRelease == "" {
+			continue
+		}
+		release := &openchoreov1alpha1.EndpointRelease{}
+		if err := r.Get(ctx, types.NamespacedName{Name: b.Spec.EndpointRelease, Namespace: b.Namespace}, release); err != nil {
+			// A missing release is reported by the binding's own reconcile.
+			continue
+		}
+		if routesToAgent(release, arb.Spec.Owner.AgentName) {
+			requests = append(requests, requestFor(b))
+		}
+	}
+	return requests
+}
+
+// routesToAgent reports whether any Agent backend of the release names the
+// agent.
+func routesToAgent(release *openchoreov1alpha1.EndpointRelease, agentName string) bool {
+	for _, ref := range release.Spec.BackendRefs {
+		if ref.Agent != nil && ref.Agent.Name == agentName {
+			return true
+		}
+	}
+	return false
+}
+
 // listBindingsForReleaseLine re-enqueues the EndpointReleaseBindings, in every
 // environment, whose pinned release routes to the line, so a backend reported
 // as ReleaseLineNotFound recovers when the line is created, and the reverse

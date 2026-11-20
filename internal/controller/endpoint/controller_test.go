@@ -73,6 +73,37 @@ func componentBackend(name, component, endpoint string, weight int32) openchoreo
 	}
 }
 
+// newAgentWorkload returns the Workload of an agent with the given A2A
+// endpoints, as the agent's build writes it.
+func newAgentWorkload(project, agent string, endpoints ...string) *openchoreov1alpha1.Workload {
+	eps := map[string]openchoreov1alpha1.WorkloadEndpoint{}
+	for _, name := range endpoints {
+		eps[name] = openchoreov1alpha1.WorkloadEndpoint{
+			Protocol: openchoreov1alpha1.EndpointProtocolA2A,
+			Port:     8002,
+		}
+	}
+	return &openchoreov1alpha1.Workload{
+		ObjectMeta: metav1.ObjectMeta{Name: project + "-" + agent + "-workload", Namespace: "default"},
+		Spec: openchoreov1alpha1.WorkloadSpec{
+			Owner: openchoreov1alpha1.WorkloadOwner{ProjectName: project, AgentName: agent},
+			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
+				Container: openchoreov1alpha1.Container{Image: "agent"},
+				Endpoints: eps,
+			},
+		},
+	}
+}
+
+func agentBackend(name, agent, endpoint string, weight int32) openchoreov1alpha1.EndpointBackendRef {
+	return openchoreov1alpha1.EndpointBackendRef{
+		Name:   name,
+		Kind:   openchoreov1alpha1.EndpointBackendKindAgent,
+		Agent:  &openchoreov1alpha1.EndpointAgentBackend{Name: agent, Endpoint: endpoint},
+		Weight: ptr.To(weight),
+	}
+}
+
 func newEndpoint(
 	name, project string, typeRef openchoreov1alpha1.EndpointTypeRef, backends ...openchoreov1alpha1.EndpointBackendRef,
 ) *openchoreov1alpha1.Endpoint {
@@ -393,5 +424,143 @@ var _ = Describe("Endpoint Controller", func() {
 			`backend "next": release line "next" of component "greeter" has no workload endpoint "http" (available: grpc)`))
 		Expect(cond.Message).To(ContainSubstring(
 			`backend "other": release line "other" of component "greeter" in project "p-line" has no Workload`))
+	})
+
+	Describe("agent backends", func() {
+		It("releases an Endpoint routing to an agent's workload endpoint", func() {
+			cet := newClusterEndpointType("cet-agent", "")
+			ep := newEndpoint("ep-agent", "p-agent", clusterTypeRef(cet.Name),
+				agentBackend("agent", "billing-agent", "a2a", 1))
+			create(cet, newAgentWorkload("p-agent", "billing-agent", "a2a"), ep)
+
+			updated := reconcileAndGet(ep)
+			expectReady(updated, metav1.ConditionTrue, string(ReasonReconciled))
+
+			release := &openchoreov1alpha1.EndpointRelease{}
+			Expect(k8sClient.Get(ctx, client.ObjectKey{Namespace: "default", Name: updated.Status.LatestRelease.Name}, release)).To(Succeed())
+			DeferCleanup(func() { _ = k8sClient.Delete(ctx, release) })
+			Expect(release.Spec.BackendRefs).To(HaveLen(1))
+			Expect(release.Spec.BackendRefs[0].Kind).To(Equal(openchoreov1alpha1.EndpointBackendKindAgent))
+			Expect(release.Spec.BackendRefs[0].Agent).To(Equal(
+				&openchoreov1alpha1.EndpointAgentBackend{Name: "billing-agent", Endpoint: "a2a"}))
+			Expect(release.Spec.BackendRefs[0].Component).To(BeNil())
+		})
+
+		It("sets Ready=False, Reason=BackendNotFound when a backend agent has no Workload", func() {
+			cet := newClusterEndpointType("cet-agent-no-workload", "")
+			ep := newEndpoint("ep-agent-no-workload", "p-agent-no-workload", clusterTypeRef(cet.Name),
+				agentBackend("agent", "billing-agent", "a2a", 1))
+			// A component of the agent's name is not the agent, and neither is the
+			// agent of another project.
+			create(cet, ep,
+				newWorkload("p-agent-no-workload", "billing-agent", "a2a"),
+				newAgentWorkload("p-other", "billing-agent", "a2a"))
+
+			updated := reconcileAndGet(ep)
+			cond := expectReady(updated, metav1.ConditionFalse, string(ReasonBackendNotFound))
+			Expect(cond.Message).To(Equal(
+				`backend "agent": agent "billing-agent" in project "p-agent-no-workload" has no Workload`))
+			Expect(updated.Status.LatestRelease).To(BeNil())
+		})
+
+		It("does not take an agent's Workload for a component backend of the same name", func() {
+			cet := newClusterEndpointType("cet-agent-as-component", "")
+			ep := newEndpoint("ep-agent-as-component", "p-agent-as-component", clusterTypeRef(cet.Name),
+				componentBackend("stable", "billing-agent", "a2a", 1))
+			create(cet, ep, newAgentWorkload("p-agent-as-component", "billing-agent", "a2a"))
+
+			updated := reconcileAndGet(ep)
+			cond := expectReady(updated, metav1.ConditionFalse, string(ReasonBackendNotFound))
+			Expect(cond.Message).To(Equal(
+				`backend "stable": component "billing-agent" in project "p-agent-as-component" has no Workload`))
+		})
+
+		It("names the available endpoints when the agent's workload endpoint is missing", func() {
+			cet := newClusterEndpointType("cet-agent-no-endpoint", "")
+			ep := newEndpoint("ep-agent-no-endpoint", "p-agent-no-endpoint", clusterTypeRef(cet.Name),
+				agentBackend("agent", "support-triage", "mcp", 1))
+			create(cet, newAgentWorkload("p-agent-no-endpoint", "support-triage", "a2a"), ep)
+
+			updated := reconcileAndGet(ep)
+			cond := expectReady(updated, metav1.ConditionFalse, string(ReasonBackendNotFound))
+			Expect(cond.Message).To(Equal(
+				`backend "agent": agent "support-triage" has no workload endpoint "mcp" (available: a2a)`))
+		})
+
+		// inlineAgent returns an Agent that carries its workload inline, as one
+		// that is not built by OpenChoreo does.
+		inlineAgent := func(project, name string, endpoints ...string) *openchoreov1alpha1.Agent {
+			agent := newAgent(project, name)
+			agent.Spec.Workload = &newAgentWorkload(project, name, endpoints...).Spec.WorkloadTemplateSpec
+			return agent
+		}
+
+		It("accepts an endpoint of the workload an Agent carries inline", func() {
+			cet := newClusterEndpointType("cet-agent-inline", "")
+			ep := newEndpoint("ep-agent-inline", "p-agent-inline", clusterTypeRef(cet.Name),
+				agentBackend("agent", "inline-agent", "a2a", 1))
+			create(cet, inlineAgent("p-agent-inline", "inline-agent", "a2a"), ep)
+
+			updated := reconcileAndGet(ep)
+			expectReady(updated, metav1.ConditionTrue, string(ReasonReconciled))
+			DeferCleanup(func() {
+				_ = k8sClient.Delete(ctx, &openchoreov1alpha1.EndpointRelease{
+					ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: updated.Status.LatestRelease.Name},
+				})
+			})
+		})
+
+		It("names the endpoints of the inline workload when the one a backend routes to is missing", func() {
+			cet := newClusterEndpointType("cet-agent-inline-missing", "")
+			ep := newEndpoint("ep-agent-inline-missing", "p-agent-inline-missing", clusterTypeRef(cet.Name),
+				agentBackend("agent", "inline-agent-missing", "mcp", 1))
+			// The Agent's own workload counts, not a Workload left behind by an earlier build.
+			create(cet, ep,
+				inlineAgent("p-agent-inline-missing", "inline-agent-missing", "a2a", "admin"),
+				newAgentWorkload("p-agent-inline-missing", "inline-agent-missing", "mcp"))
+
+			updated := reconcileAndGet(ep)
+			cond := expectReady(updated, metav1.ConditionFalse, string(ReasonBackendNotFound))
+			Expect(cond.Message).To(Equal(
+				`backend "agent": agent "inline-agent-missing" has no workload endpoint "mcp" (available: a2a, admin)`))
+		})
+
+		It("does not take the inline workload of an agent of another project", func() {
+			cet := newClusterEndpointType("cet-agent-inline-foreign", "")
+			ep := newEndpoint("ep-agent-inline-foreign", "p-agent-inline-mine", clusterTypeRef(cet.Name),
+				agentBackend("agent", "inline-agent-foreign", "a2a", 1))
+			create(cet, ep, inlineAgent("p-agent-inline-theirs", "inline-agent-foreign", "a2a"))
+
+			updated := reconcileAndGet(ep)
+			cond := expectReady(updated, metav1.ConditionFalse, string(ReasonBackendNotFound))
+			Expect(cond.Message).To(Equal(
+				`backend "agent": agent "inline-agent-foreign" in project "p-agent-inline-mine" has no Workload`))
+		})
+
+		DescribeTable("admits only the payload that matches the backend's kind",
+			func(edit func(*openchoreov1alpha1.EndpointBackendRef), message string) {
+				ref := agentBackend("agent", "billing-agent", "a2a", 1)
+				edit(&ref)
+				ep := newEndpoint("ep-agent-union", "p-agent-union", clusterTypeRef("cet-agent-union"), ref)
+				err := k8sClient.Create(ctx, ep)
+				Expect(err).To(HaveOccurred())
+				Expect(err.Error()).To(ContainSubstring(message))
+			},
+			Entry("kind Agent without an agent", func(ref *openchoreov1alpha1.EndpointBackendRef) {
+				ref.Agent = nil
+			}, "agent must be set when kind is Agent"),
+			Entry("an agent under the default kind", func(ref *openchoreov1alpha1.EndpointBackendRef) {
+				ref.Kind = ""
+			}, "agent may be set only when kind is Agent"),
+			Entry("kind Agent with a component beside the agent", func(ref *openchoreov1alpha1.EndpointBackendRef) {
+				ref.Component = &openchoreov1alpha1.EndpointComponentBackend{Name: "greeter", Endpoint: "http"}
+			}, "component may be set only when kind is Component"),
+			Entry("kind Component with only an agent", func(ref *openchoreov1alpha1.EndpointBackendRef) {
+				ref.Kind = openchoreov1alpha1.EndpointBackendKindComponent
+			}, "component must be set when kind is Component"),
+			Entry("an unknown kind", func(ref *openchoreov1alpha1.EndpointBackendRef) {
+				ref.Kind = "Service"
+			}, `Unsupported value: "Service"`),
+		)
 	})
 })

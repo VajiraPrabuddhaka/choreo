@@ -5,6 +5,8 @@ package endpoint
 
 import (
 	"context"
+	"maps"
+	"slices"
 
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -14,6 +16,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	"github.com/openchoreo/openchoreo/internal/controller"
 )
 
 const (
@@ -27,6 +30,11 @@ const (
 	// same key a Workload's owner produces, so a Workload change maps straight
 	// to the Endpoints routing to it.
 	backendComponentIndex = "spec.backendRefs.component"
+
+	// backendAgentIndex indexes Endpoint by the agents its Agent backends
+	// reference. Index key format: "{projectName}/{agentName}", the same key an
+	// agent's Workload owner produces.
+	backendAgentIndex = "spec.backendRefs.agent"
 )
 
 // indexEndpointTypeRef extracts the (Cluster)EndpointType reference key from an
@@ -62,6 +70,26 @@ func backendComponentKey(projectName, componentName string) string {
 	return projectName + "/" + componentName
 }
 
+// indexBackendAgents extracts one "{projectName}/{agentName}" key per distinct
+// agent an Endpoint routes to. Backends resolve in the Endpoint's own project.
+func indexBackendAgents(obj client.Object) []string {
+	ep := obj.(*openchoreov1alpha1.Endpoint)
+	seen := map[string]struct{}{}
+	var keys []string
+	for _, ref := range ep.Spec.BackendRefs {
+		if ref.Agent == nil {
+			continue
+		}
+		key := controller.MakeAgentOwnerKey(ep.Spec.Owner.ProjectName, ref.Agent.Name)
+		if _, dup := seen[key]; dup {
+			continue
+		}
+		seen[key] = struct{}{}
+		keys = append(keys, key)
+	}
+	return keys
+}
+
 // setupEndpointTypeRefIndex registers the field index used by the type watch mappers.
 func (r *Reconciler) setupEndpointTypeRefIndex(ctx context.Context, mgr ctrl.Manager) error {
 	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Endpoint{},
@@ -72,6 +100,13 @@ func (r *Reconciler) setupEndpointTypeRefIndex(ctx context.Context, mgr ctrl.Man
 func (r *Reconciler) setupBackendComponentIndex(ctx context.Context, mgr ctrl.Manager) error {
 	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Endpoint{},
 		backendComponentIndex, indexBackendComponents)
+}
+
+// setupBackendAgentIndex registers the field index used by the Workload and
+// Agent watch mappers.
+func (r *Reconciler) setupBackendAgentIndex(ctx context.Context, mgr ctrl.Manager) error {
+	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.Endpoint{},
+		backendAgentIndex, indexBackendAgents)
 }
 
 // listEndpointsForEndpointType returns reconcile requests for Endpoints in the
@@ -91,12 +126,14 @@ func (r *Reconciler) listEndpointsForClusterEndpointType(ctx context.Context, ob
 }
 
 // listEndpointsForWorkload returns reconcile requests for Endpoints in the
-// Workload's namespace that route to the Workload's component, so adding or
-// removing a workload endpoint re-validates the Endpoints that name it.
+// Workload's namespace that route to the Workload's component or agent, so
+// adding or removing a workload endpoint re-validates the Endpoints that name
+// it.
 func (r *Reconciler) listEndpointsForWorkload(ctx context.Context, obj client.Object) []reconcile.Request {
 	w := obj.(*openchoreov1alpha1.Workload)
-	if w.Spec.Owner.ComponentName == "" {
-		return nil // an Agent owns it, and Endpoints route to components only
+	if w.Spec.Owner.AgentName != "" {
+		indexKey := controller.MakeAgentOwnerKey(w.Spec.Owner.ProjectName, w.Spec.Owner.AgentName)
+		return r.requestsForIndex(ctx, backendAgentIndex, indexKey, client.InNamespace(w.Namespace))
 	}
 	indexKey := backendComponentKey(w.Spec.Owner.ProjectName, w.Spec.Owner.ComponentName)
 	return r.requestsForIndex(ctx, backendComponentIndex, indexKey, client.InNamespace(w.Namespace))
@@ -122,6 +159,50 @@ func (r *Reconciler) listEndpointsForReleaseLine(ctx context.Context, obj client
 	rl := obj.(*openchoreov1alpha1.ReleaseLine)
 	indexKey := backendComponentKey(rl.Spec.Owner.ProjectName, rl.Spec.Owner.ComponentName)
 	return r.requestsForIndex(ctx, backendComponentIndex, indexKey, client.InNamespace(rl.Namespace))
+}
+
+// listEndpointsForAgent returns reconcile requests for Endpoints in the Agent's
+// namespace that route to it. An Endpoint owned by an agent routes only to
+// that agent, so this also finds the Endpoints naming it as owner: one applied
+// before its agent moves from the project to the agent once the agent lands.
+func (r *Reconciler) listEndpointsForAgent(ctx context.Context, obj client.Object) []reconcile.Request {
+	agent := obj.(*openchoreov1alpha1.Agent)
+	indexKey := controller.MakeAgentOwnerKey(agent.Spec.Owner.ProjectName, agent.Name)
+	return r.requestsForIndex(ctx, backendAgentIndex, indexKey, client.InNamespace(agent.Namespace))
+}
+
+// createdOrInlineEndpointsChanged passes the Agent events that an Endpoint
+// routing to it has to see: its creation, which changes which owner the
+// Endpoint gets, and an update that adds or removes an endpoint of the
+// workload the Agent carries inline, which the Endpoint's backends are
+// validated against. A built agent's endpoints change with its Workload, which
+// has its own watch. Deletion is left to garbage collection.
+func createdOrInlineEndpointsChanged() predicate.Funcs {
+	return predicate.Funcs{
+		CreateFunc: func(event.CreateEvent) bool { return true },
+		UpdateFunc: func(e event.UpdateEvent) bool {
+			before, ok := e.ObjectOld.(*openchoreov1alpha1.Agent)
+			if !ok {
+				return false
+			}
+			after, ok := e.ObjectNew.(*openchoreov1alpha1.Agent)
+			if !ok {
+				return false
+			}
+			return !slices.Equal(inlineEndpointNames(before), inlineEndpointNames(after))
+		},
+		DeleteFunc:  func(event.DeleteEvent) bool { return false },
+		GenericFunc: func(event.GenericEvent) bool { return false },
+	}
+}
+
+// inlineEndpointNames returns the sorted names of the endpoints of the
+// workload an Agent carries inline, or nil when it carries none.
+func inlineEndpointNames(agent *openchoreov1alpha1.Agent) []string {
+	if agent.Spec.Workload == nil {
+		return nil
+	}
+	return slices.Sorted(maps.Keys(agent.Spec.Workload.Endpoints))
 }
 
 // createOnly passes only creation, the one Component or ReleaseLine event that

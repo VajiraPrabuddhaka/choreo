@@ -137,6 +137,7 @@ spec:
                       description: Kind is the kind of the resolved backend.
                       enum:
                       - Component
+                      - Agent
                       type: string
                     message:
                       description: Message is a human-readable explanation accompanying
@@ -160,8 +161,9 @@ spec:
                     serviceURL:
                       description: |-
                         ServiceURL is the in-cluster address of the Service the backend's
-                        ComponentType renders in this environment. Set only when resolved is true
-                        and the ComponentType renders a Service for the endpoint.
+                        ComponentType, or AgentType for an Agent backend, renders in this
+                        environment. Set only when resolved is true and that type renders a
+                        Service for the endpoint.
                       properties:
                         host:
                           description: Host is the hostname or IP address.

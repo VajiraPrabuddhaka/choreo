@@ -14,11 +14,12 @@ import (
 )
 
 // endpointBackendArg is one backend_refs entry as an MCP client sends it. It is
-// flattened relative to the API shape: the only backend kind today is
-// Component, so the component fields sit at the top level.
+// flattened relative to the API shape: a backend names a component or an
+// agent, and the fields of both sit at the top level.
 type endpointBackendArg struct {
 	Name        string `json:"name"`
-	Component   string `json:"component"`
+	Component   string `json:"component,omitempty"`
+	Agent       string `json:"agent,omitempty"`
 	Endpoint    string `json:"endpoint"`
 	ReleaseLine string `json:"release_line,omitempty"`
 	Weight      *int32 `json:"weight,omitempty"`
@@ -44,11 +45,16 @@ func endpointBackendRefsProperty(description string) map[string]any {
 			"properties": map[string]any{
 				"name": stringProperty("Unique backend name within the Endpoint (DNS label), e.g. \"stable\" or \"canary\""),
 				"component": stringProperty(
-					"Name of the Component that serves this backend, in the Endpoint's project"),
+					"Name of the Component that serves this backend, in the Endpoint's project. " +
+						"Set exactly one of component and agent."),
+				"agent": stringProperty(
+					"Name of the Agent that serves this backend, in the Endpoint's project. " +
+						"Set exactly one of component and agent."),
 				"endpoint": stringProperty(
-					"Name of the workload endpoint on that component. UDP endpoints cannot be Endpoint backends."),
+					"Name of the workload endpoint on that component or agent. UDP endpoints cannot be Endpoint backends."),
 				"release_line": stringProperty(
-					"Optional: the component's release line to route to. Omit for its main line."),
+					"Optional: the component's release line to route to. Omit for its main line. " +
+						"An agent has no release lines."),
 				"weight": map[string]any{
 					"type": "integer",
 					"description": "Optional: relative share of traffic (default 1). The EndpointType applies it: " +
@@ -56,7 +62,7 @@ func endpointBackendRefsProperty(description string) map[string]any {
 						"backend's pods regardless of weight.",
 				},
 			},
-			"required": []string{"name", "component", "endpoint"},
+			"required": []string{"name", "endpoint"},
 		},
 	}
 }
@@ -77,23 +83,36 @@ func toEndpointSpecVisibility(raw []string) ([]gen.EndpointSpecVisibility, error
 	return out, nil
 }
 
-// toEndpointBackendRefs converts the backend_refs argument to the API shape.
-func toEndpointBackendRefs(raw []endpointBackendArg) []gen.EndpointBackendRef {
-	kind := gen.EndpointBackendRefKind("Component")
+// toEndpointBackendRefs converts the backend_refs argument to the API shape,
+// rejecting a backend that does not name exactly one of a component and an
+// agent.
+func toEndpointBackendRefs(raw []endpointBackendArg) ([]gen.EndpointBackendRef, error) {
 	out := make([]gen.EndpointBackendRef, 0, len(raw))
 	for _, b := range raw {
-		component := &gen.EndpointComponentBackend{Name: b.Component, Endpoint: b.Endpoint}
-		if b.ReleaseLine != "" {
-			component.ReleaseLine = &b.ReleaseLine
+		ref := gen.EndpointBackendRef{Name: b.Name, Weight: b.Weight}
+		switch {
+		case b.Component != "" && b.Agent != "":
+			return nil, fmt.Errorf("backend %q: set exactly one of component and agent", b.Name)
+		case b.Agent != "":
+			if b.ReleaseLine != "" {
+				return nil, fmt.Errorf("backend %q: release_line goes with component; an agent has no release lines", b.Name)
+			}
+			kind := gen.EndpointBackendRefKindAgent
+			ref.Kind = &kind
+			ref.Agent = &gen.EndpointAgentBackend{Name: b.Agent, Endpoint: b.Endpoint}
+		case b.Component != "":
+			kind := gen.EndpointBackendRefKindComponent
+			ref.Kind = &kind
+			ref.Component = &gen.EndpointComponentBackend{Name: b.Component, Endpoint: b.Endpoint}
+			if b.ReleaseLine != "" {
+				ref.Component.ReleaseLine = &b.ReleaseLine
+			}
+		default:
+			return nil, fmt.Errorf("backend %q: set exactly one of component and agent", b.Name)
 		}
-		out = append(out, gen.EndpointBackendRef{
-			Name:      b.Name,
-			Kind:      &kind,
-			Component: component,
-			Weight:    b.Weight,
-		})
+		out = append(out, ref)
 	}
-	return out
+	return out, nil
 }
 
 //nolint:dupl // paginated list handlers share similar structure
@@ -103,8 +122,8 @@ func (t *Toolsets) RegisterListEndpoints(s *mcp.Server, perms map[string]ToolPer
 	mcp.AddTool(s, &mcp.Tool{
 		Name: name,
 		Description: "List endpoints in a project. An Endpoint routes traffic to one or more component " +
-			"workload endpoints, with relative weights, through an EndpointType or ClusterEndpointType " +
-			"template. Supports pagination via limit and cursor.",
+			"or agent workload endpoints, with relative weights, through an EndpointType or " +
+			"ClusterEndpointType template. Supports pagination via limit and cursor.",
 		InputSchema: createSchema(addPaginationProperties(map[string]any{
 			"namespace_name": defaultStringProperty(),
 			"project_name":   defaultStringProperty(),
@@ -147,9 +166,9 @@ func (t *Toolsets) RegisterCreateEndpoint(s *mcp.Server, perms map[string]ToolPe
 	perms[name] = ToolPermission{ToolName: name, Action: authzcore.ActionCreateEndpoint}
 	mcp.AddTool(s, &mcp.Tool{
 		Name: name,
-		Description: "Create an endpoint in a project that routes traffic to component workload endpoints " +
+		Description: "Create an endpoint in a project that routes traffic to component or agent workload endpoints " +
 			"through an EndpointType (namespace-scoped) or ClusterEndpointType (cluster-scoped) template. " +
-			"Each backend names a component and one of its workload endpoints, with a relative weight " +
+			"Each backend names a component or an agent and one of its workload endpoints, with a relative weight " +
 			"that the EndpointType applies; a type that renders a plain Service for project visibility " +
 			"cannot split by weight. Parameters must conform to the " +
 			"template's parameters schema; use get_endpoint_type_schema with the matching scope to inspect it. " +
@@ -172,6 +191,9 @@ func (t *Toolsets) RegisterCreateEndpoint(s *mcp.Server, perms map[string]ToolPe
 			"release_line_name": stringProperty(
 				"Optional: the release line of component_name that owns the endpoint, so deleting the line deletes " +
 					"it. Requires component_name, and every backend must route to this line."),
+			"agent_name": stringProperty(
+				"Optional: the agent that owns the endpoint, so deleting the agent deletes it. Every backend " +
+					"must route to this agent. It does not go with component_name."),
 			"display_name": stringProperty("Human-readable display name"),
 			"description":  stringProperty("Human-readable description"),
 			"parameters": map[string]any{
@@ -184,6 +206,7 @@ func (t *Toolsets) RegisterCreateEndpoint(s *mcp.Server, perms map[string]ToolPe
 		ProjectName     string                 `json:"project_name"`
 		ComponentName   string                 `json:"component_name"`
 		ReleaseLineName string                 `json:"release_line_name"`
+		AgentName       string                 `json:"agent_name"`
 		Name            string                 `json:"name"`
 		TypeName        string                 `json:"type_name"`
 		TypeKind        string                 `json:"type_kind"`
@@ -203,24 +226,27 @@ func (t *Toolsets) RegisterCreateEndpoint(s *mcp.Server, perms map[string]ToolPe
 			kind := gen.EndpointTypeRefKind(args.TypeKind)
 			typeRef.Kind = &kind
 		}
+		backendRefs, err := toEndpointBackendRefs(args.BackendRefs)
+		if err != nil {
+			return nil, nil, err
+		}
 		body := &gen.CreateEndpointJSONRequestBody{
 			Metadata: gen.ObjectMeta{Name: args.Name, Annotations: &annotations},
 			Spec: &gen.EndpointSpec{
-				Owner: struct {
-					ComponentName   *string `json:"componentName,omitempty"`
-					ProjectName     string  `json:"projectName"`
-					ReleaseLineName *string `json:"releaseLineName,omitempty"`
-				}{ProjectName: args.ProjectName},
 				Type:        typeRef,
 				Visibility:  visibility,
-				BackendRefs: toEndpointBackendRefs(args.BackendRefs),
+				BackendRefs: backendRefs,
 			},
 		}
+		body.Spec.Owner.ProjectName = args.ProjectName
 		if args.ComponentName != "" {
 			body.Spec.Owner.ComponentName = &args.ComponentName
 		}
 		if args.ReleaseLineName != "" {
 			body.Spec.Owner.ReleaseLineName = &args.ReleaseLineName
+		}
+		if args.AgentName != "" {
+			body.Spec.Owner.AgentName = &args.AgentName
 		}
 		if args.Parameters != nil {
 			body.Spec.Parameters = &args.Parameters
@@ -238,10 +264,10 @@ func (t *Toolsets) RegisterUpdateEndpoint(s *mcp.Server, perms map[string]ToolPe
 		Description: "Update an existing endpoint (partial update). Only provided fields are applied; omitted " +
 			"fields remain unchanged. backend_refs, when provided, replaces the whole backend list, so use it " +
 			"to shift traffic weights. The project and spec.type are immutable. A line-owned endpoint whose new " +
-			"backend_refs route to another line moves to its component, and a component-owned endpoint whose new " +
-			"backend_refs route to another component moves to its project. component_name and release_line_name " +
-			"narrow it again once every backend routes to them. Any change cuts a new EndpointRelease, which " +
-			"bindings pick up once their pin is advanced.",
+			"backend_refs route to another line moves to its component, and a component-owned or agent-owned " +
+			"endpoint whose new backend_refs route elsewhere moves to its project. component_name, " +
+			"release_line_name and agent_name narrow it again once every backend routes to them. Any change " +
+			"cuts a new EndpointRelease, which bindings pick up once their pin is advanced.",
 		InputSchema: createSchema(map[string]any{
 			"namespace_name": defaultStringProperty(),
 			"name":           stringProperty("Endpoint name to update. Use list_endpoints to discover valid names"),
@@ -253,6 +279,9 @@ func (t *Toolsets) RegisterUpdateEndpoint(s *mcp.Server, perms map[string]ToolPe
 			"release_line_name": stringProperty(
 				"Optional: make this release line of the owning component the owner, so deleting the line " +
 					"deletes the endpoint. Every backend must route to it."),
+			"agent_name": stringProperty(
+				"Optional: make this agent the owner, so deleting it deletes the endpoint. " +
+					"Every backend must route to it."),
 			"display_name": stringProperty("Optional: update the human-readable display name"),
 			"description":  stringProperty("Optional: update the human-readable description"),
 			"parameters": map[string]any{
@@ -267,6 +296,7 @@ func (t *Toolsets) RegisterUpdateEndpoint(s *mcp.Server, perms map[string]ToolPe
 		BackendRefs     []endpointBackendArg   `json:"backend_refs"`
 		ComponentName   string                 `json:"component_name"`
 		ReleaseLineName string                 `json:"release_line_name"`
+		AgentName       string                 `json:"agent_name"`
 		DisplayName     string                 `json:"display_name"`
 		Description     string                 `json:"description"`
 		Parameters      map[string]interface{} `json:"parameters"`
@@ -279,7 +309,7 @@ func (t *Toolsets) RegisterUpdateEndpoint(s *mcp.Server, perms map[string]ToolPe
 			body.Metadata.Annotations = &annotations
 		}
 		if args.Visibility != nil || args.BackendRefs != nil || args.Parameters != nil ||
-			args.ComponentName != "" || args.ReleaseLineName != "" {
+			args.ComponentName != "" || args.ReleaseLineName != "" || args.AgentName != "" {
 			body.Spec = &gen.EndpointSpec{}
 			if args.Visibility != nil {
 				visibility, err := toEndpointSpecVisibility(args.Visibility)
@@ -289,7 +319,11 @@ func (t *Toolsets) RegisterUpdateEndpoint(s *mcp.Server, perms map[string]ToolPe
 				body.Spec.Visibility = visibility
 			}
 			if args.BackendRefs != nil {
-				body.Spec.BackendRefs = toEndpointBackendRefs(args.BackendRefs)
+				backendRefs, err := toEndpointBackendRefs(args.BackendRefs)
+				if err != nil {
+					return nil, nil, err
+				}
+				body.Spec.BackendRefs = backendRefs
 			}
 			if args.Parameters != nil {
 				body.Spec.Parameters = &args.Parameters
@@ -299,6 +333,9 @@ func (t *Toolsets) RegisterUpdateEndpoint(s *mcp.Server, perms map[string]ToolPe
 			}
 			if args.ReleaseLineName != "" {
 				body.Spec.Owner.ReleaseLineName = &args.ReleaseLineName
+			}
+			if args.AgentName != "" {
+				body.Spec.Owner.AgentName = &args.AgentName
 			}
 		}
 		result, err := t.EndpointToolset.UpdateEndpoint(ctx, args.NamespaceName, body)

@@ -11,11 +11,12 @@ import (
 // EndpointSpec defines the desired state of Endpoint.
 // +kubebuilder:validation:XValidation:rule="!has(self.owner.componentName) || self.backendRefs.all(b, has(b.component) && b.component.name == self.owner.componentName)",message="spec.owner.componentName must be the component every backend routes to; an Endpoint routing to several components is owned by its project"
 // +kubebuilder:validation:XValidation:rule="!has(self.owner.releaseLineName) || self.backendRefs.all(b, has(b.component) && has(b.component.releaseLine) && b.component.releaseLine == self.owner.releaseLineName)",message="spec.owner.releaseLineName must be the release line every backend routes to; an Endpoint routing to several lines is owned by its component"
+// +kubebuilder:validation:XValidation:rule="!has(self.owner.agentName) || self.backendRefs.all(b, has(b.agent) && b.agent.name == self.owner.agentName)",message="spec.owner.agentName must be the agent every backend routes to; an Endpoint routing to several agents, or to a component, is owned by its project"
 type EndpointSpec struct {
 	// Owner identifies what this Endpoint belongs to, and so what deleting
-	// removes it. Its project is fixed; its component and release line are set
-	// only while every backend routes to them, so deleting one component or line
-	// never deletes a route that still serves another.
+	// removes it. Its project is fixed; its component and release line, or its
+	// agent, are set only while every backend routes to them, so deleting one
+	// component, line or agent never deletes a route that still serves another.
 	// +kubebuilder:validation:Required
 	Owner EndpointOwner `json:"owner"`
 
@@ -44,7 +45,7 @@ type EndpointSpec struct {
 
 	// BackendRefs lists the backends this Endpoint routes traffic to, with
 	// relative weights. Like a Service selecting Pods, the Endpoint does not own
-	// the referenced components.
+	// the referenced components and agents.
 	// +kubebuilder:validation:MinItems=1
 	// +kubebuilder:validation:MaxItems=16
 	// +listType=map
@@ -79,9 +80,10 @@ type EndpointSpec struct {
 // EndpointOwner identifies what owns an Endpoint. The Endpoint controller
 // makes the narrowest owner named here the Endpoint's Kubernetes owner, so
 // garbage collection deletes the Endpoint with it: the ReleaseLine when
-// releaseLineName is set, the Component when componentName is set, otherwise
-// the Project.
+// releaseLineName is set, the Component when componentName is set, the Agent
+// when agentName is set, otherwise the Project.
 // +kubebuilder:validation:XValidation:rule="!has(self.releaseLineName) || has(self.componentName)",message="spec.owner.componentName is required when releaseLineName is set"
+// +kubebuilder:validation:XValidation:rule="!has(self.componentName) || !has(self.agentName)",message="spec.owner names a component or an agent, not both"
 type EndpointOwner struct {
 	// ProjectName is the name of the Project this Endpoint belongs to.
 	// +kubebuilder:validation:MinLength=1
@@ -111,20 +113,38 @@ type EndpointOwner struct {
 	// +kubebuilder:validation:XValidation:rule="self != 'main'",message="main is the implicit line; omit releaseLineName for it"
 	// +kubebuilder:validation:XValidation:rule="self != 'default'",message="default is a reserved name; omit releaseLineName for the main line"
 	ReleaseLineName string `json:"releaseLineName,omitempty"`
+
+	// AgentName is the Agent in the project that owns this Endpoint, for an
+	// Endpoint that exposes one agent's workload endpoint. Every backend must
+	// route to it. Like componentName it can change: an Endpoint that starts
+	// routing to another agent, or to a component, moves to its project by
+	// dropping this field in the same update. An Agent has no release lines, so
+	// releaseLineName does not go with it.
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=63
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
+	AgentName string `json:"agentName,omitempty"`
 }
 
 // EndpointBackendKind identifies what an EndpointBackendRef points at.
-// +kubebuilder:validation:Enum=Component
+// +kubebuilder:validation:Enum=Component;Agent
 type EndpointBackendKind string
 
 const (
 	// EndpointBackendKindComponent references a workload endpoint of a Component.
 	EndpointBackendKindComponent EndpointBackendKind = "Component"
+
+	// EndpointBackendKindAgent references a workload endpoint of an Agent.
+	EndpointBackendKindAgent EndpointBackendKind = "Agent"
 )
 
 // EndpointBackendRef is one traffic backend of an Endpoint. It is a
 // discriminated union on kind; exactly the payload matching kind must be set.
 // +kubebuilder:validation:XValidation:rule="self.kind != 'Component' || has(self.component)",message="component must be set when kind is Component"
+// +kubebuilder:validation:XValidation:rule="self.kind != 'Agent' || has(self.agent)",message="agent must be set when kind is Agent"
+// +kubebuilder:validation:XValidation:rule="self.kind == 'Component' || !has(self.component)",message="component may be set only when kind is Component"
+// +kubebuilder:validation:XValidation:rule="self.kind == 'Agent' || !has(self.agent)",message="agent may be set only when kind is Agent"
 type EndpointBackendRef struct {
 	// Name identifies this backend within the Endpoint. It is the list's map key,
 	// the handle status reports resolution against, and what a template uses to
@@ -144,6 +164,11 @@ type EndpointBackendRef struct {
 	// project. Required when kind is Component.
 	// +optional
 	Component *EndpointComponentBackend `json:"component,omitempty"`
+
+	// Agent references a workload endpoint of an Agent in the Endpoint's
+	// project. Required when kind is Agent.
+	// +optional
+	Agent *EndpointAgentBackend `json:"agent,omitempty"`
 
 	// Weight is the proportion of traffic sent to this backend relative to the
 	// sum of all backend weights. Follows Gateway API backendRef weight semantics:
@@ -179,6 +204,25 @@ type EndpointComponentBackend struct {
 	// +kubebuilder:validation:XValidation:rule="self != 'main'",message="main is the implicit line; omit releaseLine for it"
 	// +kubebuilder:validation:XValidation:rule="self != 'default'",message="default is a reserved name; omit releaseLine for the main line"
 	ReleaseLine string `json:"releaseLine,omitempty"`
+}
+
+// EndpointAgentBackend references a named workload endpoint of an Agent. An
+// Agent has only its main line, so there is no release line to name.
+type EndpointAgentBackend struct {
+	// Name is the name of the Agent that serves this backend, in the Endpoint's
+	// project.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=63
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
+	Name string `json:"name"`
+
+	// Endpoint is the name of the endpoint of the agent's workload to route to.
+	// The workload is the one the Agent carries inline, or else the Workload its
+	// build writes. Determines the backend port and protocol.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	Endpoint string `json:"endpoint"`
 }
 
 // EndpointStatus defines the observed state of Endpoint.

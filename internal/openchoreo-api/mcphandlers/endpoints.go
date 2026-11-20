@@ -93,7 +93,7 @@ func (h *MCPHandler) CreateEndpoint(
 
 // UpdateEndpoint applies the provided fields onto the stored Endpoint, so the
 // project, the immutable spec.type, and anything the caller did not send are
-// preserved. An owning component or release line in the request narrows
+// preserved. An owning component, release line or agent in the request narrows
 // ownership; the endpoint service widens it again to the narrowest owner every
 // backend routes to.
 func (h *MCPHandler) UpdateEndpoint(
@@ -142,6 +142,9 @@ func (h *MCPHandler) UpdateEndpoint(
 		}
 		if req.Spec.Owner.ReleaseLineName != nil {
 			existing.Spec.Owner.ReleaseLineName = *req.Spec.Owner.ReleaseLineName
+		}
+		if req.Spec.Owner.AgentName != nil {
+			existing.Spec.Owner.AgentName = *req.Spec.Owner.AgentName
 		}
 	}
 

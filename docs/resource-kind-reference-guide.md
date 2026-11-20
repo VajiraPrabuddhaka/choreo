@@ -515,6 +515,17 @@ example `includeWhen: '${"internal" in visibility && ...}'`) and rejects any it 
 through its `validations`. A PE opting a type in should drop the type's own route resources for
 the matched endpoints, otherwise both the type's route and the Endpoint's route render.
 
+An `Endpoint` exposes a workload endpoint of an Agent the same way. The backend has `kind: Agent`
+and names the agent and its workload endpoint (`agent.name`, `agent.endpoint`), and
+`spec.owner.agentName` makes the Agent the Endpoint's owner, so deleting the agent deletes its
+Endpoints. `agentName` is accepted only while every backend routes to that agent, and it cannot be
+set together with `componentName`. There is no release line to name, as an Agent has only its main
+line. A type tells an agent's backend apart by `backends[].kind` and reads the agent's name from
+`backends[].agentName` (e.g., `${backends.all(b, b.kind == "Agent" && b.protocol == "A2A")}`). When
+the AgentType renders no Service for the endpoint, `backends[].serviceName` is empty and the type
+renders its own Service from `backends[].podSelectors` and `backends[].targetPort`, as it does for a
+component.
+
 **ResourceTemplate Fields:**
 
 | Field | Type | Required | Description |

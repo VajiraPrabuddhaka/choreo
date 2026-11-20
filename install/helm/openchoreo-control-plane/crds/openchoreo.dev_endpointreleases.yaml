@@ -68,6 +68,30 @@ spec:
                     EndpointBackendRef is one traffic backend of an Endpoint. It is a
                     discriminated union on kind; exactly the payload matching kind must be set.
                   properties:
+                    agent:
+                      description: |-
+                        Agent references a workload endpoint of an Agent in the Endpoint's
+                        project. Required when kind is Agent.
+                      properties:
+                        endpoint:
+                          description: |-
+                            Endpoint is the name of the endpoint of the agent's workload to route to.
+                            The workload is the one the Agent carries inline, or else the Workload its
+                            build writes. Determines the backend port and protocol.
+                          minLength: 1
+                          type: string
+                        name:
+                          description: |-
+                            Name is the name of the Agent that serves this backend, in the Endpoint's
+                            project.
+                          maxLength: 63
+                          minLength: 1
+                          pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                          type: string
+                      required:
+                      - endpoint
+                      - name
+                      type: object
                     component:
                       description: |-
                         Component references a workload endpoint of a Component in the Endpoint's
@@ -110,6 +134,7 @@ spec:
                       description: Kind is the kind of backend this entry references.
                       enum:
                       - Component
+                      - Agent
                       type: string
                     name:
                       description: |-
@@ -136,6 +161,12 @@ spec:
                   x-kubernetes-validations:
                   - message: component must be set when kind is Component
                     rule: self.kind != 'Component' || has(self.component)
+                  - message: agent must be set when kind is Agent
+                    rule: self.kind != 'Agent' || has(self.agent)
+                  - message: component may be set only when kind is Component
+                    rule: self.kind == 'Component' || !has(self.component)
+                  - message: agent may be set only when kind is Agent
+                    rule: self.kind == 'Agent' || !has(self.agent)
                 maxItems: 16
                 minItems: 1
                 type: array

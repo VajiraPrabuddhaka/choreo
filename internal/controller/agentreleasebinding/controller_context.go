@@ -7,8 +7,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
+	"github.com/openchoreo/openchoreo/internal/controller"
 	dpkubernetes "github.com/openchoreo/openchoreo/internal/dataplane/kubernetes"
-	"github.com/openchoreo/openchoreo/internal/labels"
 	pipelinecontext "github.com/openchoreo/openchoreo/internal/pipeline/component/context"
 )
 
@@ -32,15 +32,15 @@ func buildMetadataContext(in metadataInput) pipelinecontext.MetadataContext {
 	agentName := in.release.Spec.Owner.AgentName
 	environmentName := in.environment.Name
 
-	selectors := map[string]string{
-		labels.LabelKeyNamespaceName:   namespaceName,
-		labels.LabelKeyProjectName:     projectName,
-		labels.LabelKeyAgentName:       agentName,
-		labels.LabelKeyEnvironmentName: environmentName,
-		labels.LabelKeyAgentUID:        string(in.agent.UID),
-		labels.LabelKeyEnvironmentUID:  string(in.environment.UID),
-		labels.LabelKeyProjectUID:      string(in.project.UID),
-	}
+	selectors := controller.AgentPodSelectors(controller.AgentPodSelectorInput{
+		NamespaceName:   namespaceName,
+		ProjectName:     projectName,
+		AgentName:       agentName,
+		EnvironmentName: environmentName,
+		AgentUID:        string(in.agent.UID),
+		EnvironmentUID:  string(in.environment.UID),
+		ProjectUID:      string(in.project.UID),
+	})
 	standardLabels := make(map[string]string, len(selectors))
 	for k, v := range selectors {
 		standardLabels[k] = v

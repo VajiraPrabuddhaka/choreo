@@ -128,9 +128,12 @@ func (r *Reconciler) resolveBackend(
 	switch {
 	case ref.Kind == openchoreov1alpha1.EndpointBackendKindComponent && ref.Component != nil:
 		return r.resolveComponentBackend(ctx, binding, ref, md)
+	case ref.Kind == openchoreov1alpha1.EndpointBackendKindAgent && ref.Agent != nil:
+		return r.resolveAgentBackend(ctx, binding, ref, md)
 	default:
-		// The CRD admits only Component today; reported rather than returned as
-		// an error so a kind this controller predates cannot wedge the binding.
+		// The CRD admits only Component and Agent today; reported rather than
+		// returned as an error so a kind this controller predates cannot wedge
+		// the binding.
 		return backendResolution{
 			reason:  BackendReasonUnsupportedKind,
 			message: fmt.Sprintf("backend kind %q is not supported", ref.Kind),

@@ -67,6 +67,7 @@ func endpointSummary(ep openchoreov1alpha1.Endpoint) map[string]any {
 	m["projectName"] = ep.Spec.Owner.ProjectName
 	setIfNotEmpty(m, "componentName", ep.Spec.Owner.ComponentName)
 	setIfNotEmpty(m, "releaseLineName", ep.Spec.Owner.ReleaseLineName)
+	setIfNotEmpty(m, "agentName", ep.Spec.Owner.AgentName)
 	m["type"] = endpointTypeRef(ep.Spec.Type)
 	m["visibility"] = endpointVisibilities(ep.Spec.Visibility)
 	m["backends"] = endpointBackends(ep.Spec.BackendRefs)
@@ -82,6 +83,7 @@ func endpointDetail(ep *openchoreov1alpha1.Endpoint) map[string]any {
 	m["projectName"] = ep.Spec.Owner.ProjectName
 	setIfNotEmpty(m, "componentName", ep.Spec.Owner.ComponentName)
 	setIfNotEmpty(m, "releaseLineName", ep.Spec.Owner.ReleaseLineName)
+	setIfNotEmpty(m, "agentName", ep.Spec.Owner.AgentName)
 	m["type"] = endpointTypeRef(ep.Spec.Type)
 	m["visibility"] = endpointVisibilities(ep.Spec.Visibility)
 	m["backends"] = endpointBackends(ep.Spec.BackendRefs)
@@ -120,7 +122,7 @@ func endpointVisibilities(vs []openchoreov1alpha1.EndpointVisibility) []string {
 }
 
 // endpointBackends flattens backendRefs to the fields an agent reasons about:
-// which component endpoint, and what share of traffic.
+// which component or agent endpoint, and what share of traffic.
 func endpointBackends(refs []openchoreov1alpha1.EndpointBackendRef) []map[string]any {
 	out := make([]map[string]any, 0, len(refs))
 	for _, ref := range refs {
@@ -129,6 +131,10 @@ func endpointBackends(refs []openchoreov1alpha1.EndpointBackendRef) []map[string
 			b["component"] = ref.Component.Name
 			b["endpoint"] = ref.Component.Endpoint
 			setIfNotEmpty(b, "releaseLine", ref.Component.ReleaseLine)
+		}
+		if ref.Agent != nil {
+			b["agent"] = ref.Agent.Name
+			b["endpoint"] = ref.Agent.Endpoint
 		}
 		if ref.Weight != nil {
 			b["weight"] = *ref.Weight

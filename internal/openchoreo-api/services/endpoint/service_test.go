@@ -134,6 +134,129 @@ func TestEndpointReleaseLineOwner(t *testing.T) {
 	})
 }
 
+const testAgent = "billing-agent"
+
+// newAgent returns testAgent in the given project.
+func newAgent(project string) *openchoreov1alpha1.Agent {
+	return &openchoreov1alpha1.Agent{
+		ObjectMeta: metav1.ObjectMeta{Name: testAgent, Namespace: testNamespace},
+		Spec:       openchoreov1alpha1.AgentSpec{Owner: openchoreov1alpha1.AgentOwner{ProjectName: project}},
+	}
+}
+
+func agentBackend(name, agent string) openchoreov1alpha1.EndpointBackendRef {
+	return openchoreov1alpha1.EndpointBackendRef{
+		Name: name, Kind: openchoreov1alpha1.EndpointBackendKindAgent,
+		Agent: &openchoreov1alpha1.EndpointAgentBackend{Name: agent, Endpoint: "a2a"},
+	}
+}
+
+// newAgentEndpoint returns the Endpoint "test-a", whose backend routes to the
+// "a2a" endpoint of testAgent and whose spec.owner names that agent.
+func newAgentEndpoint() *openchoreov1alpha1.Endpoint {
+	ep := testutil.NewEndpoint(testNamespace, testProject, "test-a")
+	ep.Spec.BackendRefs = []openchoreov1alpha1.EndpointBackendRef{agentBackend("agent", testAgent)}
+	ep.Spec.Owner.AgentName = testAgent
+	return ep
+}
+
+func TestEndpointAgentOwner(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("created with the agent its backends route to", func(t *testing.T) {
+		svc := newService(t, newAgent(testProject))
+
+		result, err := svc.CreateEndpoint(ctx, testNamespace, newAgentEndpoint())
+		require.NoError(t, err)
+		assert.Equal(t, testAgent, result.Spec.Owner.AgentName)
+		assert.Empty(t, result.Spec.Owner.ComponentName)
+	})
+
+	t.Run("a backend on another agent moves ownership to the project", func(t *testing.T) {
+		existing := newAgentEndpoint()
+		svc := newService(t, newAgent(testProject), existing)
+
+		update := existing.DeepCopy()
+		update.Spec.BackendRefs = append(update.Spec.BackendRefs, agentBackend("other", "support-triage"))
+
+		result, err := svc.UpdateEndpoint(ctx, testNamespace, update)
+		require.NoError(t, err)
+		assert.Empty(t, result.Spec.Owner.AgentName)
+	})
+
+	t.Run("a backend on a component of the agent's name moves ownership to the project", func(t *testing.T) {
+		existing := newAgentEndpoint()
+		svc := newService(t, newAgent(testProject), existing)
+
+		update := existing.DeepCopy()
+		update.Spec.BackendRefs = append(update.Spec.BackendRefs, openchoreov1alpha1.EndpointBackendRef{
+			Name: "legacy", Kind: openchoreov1alpha1.EndpointBackendKindComponent,
+			Component: &openchoreov1alpha1.EndpointComponentBackend{Name: testAgent, Endpoint: "http"},
+		})
+
+		result, err := svc.UpdateEndpoint(ctx, testNamespace, update)
+		require.NoError(t, err)
+		assert.Empty(t, result.Spec.Owner.AgentName)
+		assert.Empty(t, result.Spec.Owner.ComponentName)
+	})
+
+	t.Run("keeps the owning agent while every backend routes to it", func(t *testing.T) {
+		existing := newAgentEndpoint()
+		svc := newService(t, newAgent(testProject), existing)
+
+		update := existing.DeepCopy()
+		update.Spec.BackendRefs[0].Agent.Endpoint = "admin"
+
+		result, err := svc.UpdateEndpoint(ctx, testNamespace, update)
+		require.NoError(t, err)
+		assert.Equal(t, testAgent, result.Spec.Owner.AgentName)
+	})
+
+	t.Run("an agent named beside a component is dropped for the owner the backends fit", func(t *testing.T) {
+		svc := newService(t, testutil.NewComponent(testNamespace, testProject, testComponent))
+		ep := testutil.NewEndpoint(testNamespace, testProject, "test-both")
+		ep.Spec.Owner.ComponentName = testComponent
+		ep.Spec.Owner.AgentName = testAgent
+
+		result, err := svc.CreateEndpoint(ctx, testNamespace, ep)
+		require.NoError(t, err)
+		assert.Equal(t, testComponent, result.Spec.Owner.ComponentName)
+		assert.Empty(t, result.Spec.Owner.AgentName)
+	})
+
+	t.Run("owning agent not found", func(t *testing.T) {
+		svc := newService(t)
+
+		_, err := svc.CreateEndpoint(ctx, testNamespace, newAgentEndpoint())
+		var validationErr *services.ValidationError
+		require.ErrorAs(t, err, &validationErr)
+		assert.Contains(t, validationErr.Msg, `spec.owner.agentName: agent "billing-agent" not found`)
+	})
+
+	t.Run("owning agent in another project", func(t *testing.T) {
+		svc := newService(t, newAgent("other-project"))
+
+		_, err := svc.CreateEndpoint(ctx, testNamespace, newAgentEndpoint())
+		var validationErr *services.ValidationError
+		require.ErrorAs(t, err, &validationErr)
+		assert.Contains(t, validationErr.Msg, `belongs to project "other-project"`)
+	})
+
+	t.Run("naming an owning agent on update checks that it exists", func(t *testing.T) {
+		existing := newAgentEndpoint()
+		existing.Spec.Owner.AgentName = ""
+		svc := newService(t, existing)
+
+		update := existing.DeepCopy()
+		update.Spec.Owner.AgentName = testAgent
+
+		_, err := svc.UpdateEndpoint(ctx, testNamespace, update)
+		var validationErr *services.ValidationError
+		require.ErrorAs(t, err, &validationErr)
+		assert.Contains(t, validationErr.Msg, `agent "billing-agent" not found`)
+	})
+}
+
 func TestCreateEndpoint(t *testing.T) {
 	ctx := context.Background()
 

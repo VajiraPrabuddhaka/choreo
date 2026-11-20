@@ -22,6 +22,7 @@ const (
 	testEndpoint  = "greeter-api"
 	testRelease   = "greeter-api-abc123"
 	testLine      = "next"
+	testAgent     = "billing-agent"
 )
 
 // weightedRouteTemplate renders one HTTPRoute whose backendRefs carry every
@@ -183,6 +184,83 @@ func renderedWithoutService() *openchoreov1alpha1.ReleaseBinding {
 	rb.Status.Endpoints = nil
 	rb.Status.EndpointsObservedGeneration = 1
 	return rb
+}
+
+// agentBackend returns an Agent backend routing to the agent's "a2a" endpoint.
+func agentBackend(name, agent string, weight int32) openchoreov1alpha1.EndpointBackendRef {
+	return openchoreov1alpha1.EndpointBackendRef{
+		Name:   name,
+		Kind:   openchoreov1alpha1.EndpointBackendKindAgent,
+		Agent:  &openchoreov1alpha1.EndpointAgentBackend{Name: agent, Endpoint: "a2a"},
+		Weight: ptr.To(weight),
+	}
+}
+
+// deployedAgent returns an AgentReleaseBinding reporting an in-cluster address
+// for the agent's "a2a" endpoint in serviceNamespace, as for an AgentType that
+// renders a Service named after the agent.
+func deployedAgent(agent, serviceNamespace string) *openchoreov1alpha1.AgentReleaseBinding {
+	return &openchoreov1alpha1.AgentReleaseBinding{
+		ObjectMeta: metav1.ObjectMeta{Name: agent + "-" + testEnvName, Namespace: testNamespace, Generation: 1},
+		Spec: openchoreov1alpha1.AgentReleaseBindingSpec{
+			Owner:       openchoreov1alpha1.AgentReleaseBindingOwner{ProjectName: testProject, AgentName: agent},
+			Environment: testEnvName,
+			ReleaseName: agent + "-release",
+		},
+		Status: openchoreov1alpha1.AgentReleaseBindingStatus{
+			EndpointsObservedGeneration: 1,
+			Endpoints: []openchoreov1alpha1.EndpointURLStatus{{
+				Name: "a2a",
+				Type: openchoreov1alpha1.EndpointProtocolA2A,
+				ServiceURL: &openchoreov1alpha1.EndpointURL{
+					Scheme: "http",
+					Host:   fmt.Sprintf("%s.%s.svc.cluster.local", agent, serviceNamespace),
+					Port:   8002,
+				},
+			}},
+		},
+	}
+}
+
+// agentRenderedWithoutService returns an AgentReleaseBinding of testAgent that
+// has computed its endpoints for its current spec without reporting a Service
+// for its "a2a" endpoint, as for an AgentType that leaves Services to Endpoints.
+func agentRenderedWithoutService() *openchoreov1alpha1.AgentReleaseBinding {
+	arb := deployedAgent(testAgent, "")
+	arb.Status.Endpoints = nil
+	return arb
+}
+
+// agentReleaseBindingInputs returns the Agent and AgentRelease an
+// AgentReleaseBinding fixture deploys: the agent, with a fixed UID, and, when
+// the binding names one, a release whose "a2a" workload endpoint has the
+// protocol A2A and listens on 8002.
+func agentReleaseBindingInputs(arb *openchoreov1alpha1.AgentReleaseBinding) []client.Object {
+	agent := arb.Spec.Owner.AgentName
+	objs := []client.Object{
+		&openchoreov1alpha1.Agent{
+			ObjectMeta: metav1.ObjectMeta{Name: agent, Namespace: testNamespace, UID: types.UID(agent + "-uid")},
+			Spec: openchoreov1alpha1.AgentSpec{
+				Owner: openchoreov1alpha1.AgentOwner{ProjectName: testProject},
+			},
+		},
+	}
+	if arb.Spec.ReleaseName == "" {
+		return objs
+	}
+	return append(objs,
+		&openchoreov1alpha1.AgentRelease{
+			ObjectMeta: metav1.ObjectMeta{Name: arb.Spec.ReleaseName, Namespace: testNamespace},
+			Spec: openchoreov1alpha1.AgentReleaseSpec{
+				Owner: openchoreov1alpha1.AgentReleaseOwner{ProjectName: testProject, AgentName: agent},
+				Workload: openchoreov1alpha1.WorkloadTemplateSpec{
+					Container: openchoreov1alpha1.Container{Image: "agent"},
+					Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
+						"a2a": {Protocol: openchoreov1alpha1.EndpointProtocolA2A, Port: 8002},
+					},
+				},
+			},
+		})
 }
 
 // lineBackend returns a Component backend, named after testLine, routing to
