@@ -349,7 +349,32 @@ metadata:
 		}, framework.DefaultTimeout, framework.DefaultPolling).Should(Succeed())
 	})
 
-	// ── Test 10: Delete project via API → verify cleanup ─────────────────
+	// ── Test 10: Agent + Workload from its build ─────────────────────────
+	It("should create the Workload of an Agent via API", func() {
+		agentName := "e2e-api-agent"
+		agentWorkloadName := agentName + "-workload"
+
+		By("applying an Agent via kubectl")
+		output, err := framework.KubectlApplyLiteral(kubeContext, agentYAML(nsName, agentName, projectName))
+		Expect(err).NotTo(HaveOccurred(), "apply Agent: %s", output)
+
+		By("creating the Workload that the Agent's build writes")
+		wlResp, err := client.CreateWorkloadWithResponse(ctx, nsName,
+			newAgentWorkload(agentWorkloadName, agentName, projectName))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(wlResp.StatusCode()).To(Equal(http.StatusCreated),
+			"expected 201 for agent workload creation, got %d: %s", wlResp.StatusCode(), string(wlResp.Body))
+
+		By("verifying the Workload CR is owned by the Agent")
+		Eventually(func(g Gomega) {
+			owner, err := framework.KubectlGetJsonpath(kubeContext, nsName, "workload", agentWorkloadName,
+				"{.spec.owner.agentName}")
+			g.Expect(err).NotTo(HaveOccurred(), "get workload: %s", owner)
+			g.Expect(owner).To(Equal(agentName))
+		}, 30*time.Second, 2*time.Second).Should(Succeed())
+	})
+
+	// ── Test 11: Delete project via API → verify cleanup ─────────────────
 	It("should delete project via API and verify cleanup", func() {
 		delResp, err := client.DeleteProjectWithResponse(ctx, nsName, projectName)
 		Expect(err).NotTo(HaveOccurred())
