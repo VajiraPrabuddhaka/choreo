@@ -14,11 +14,16 @@ rules:
   - clusterauthzroles
   - authzrolebindings
   - authzroles
+  - agentreleasebindings
+  - agentreleases
+  - agents
+  - agenttypes
   - apibindings
   - apiclasses
   - apis
   - workflowplanes
   - clusterworkflowplanes
+  - clusteragenttypes
   - clustercomponenttypes
   - clusterdataplanes
   - clusterendpointtypes
@@ -91,11 +96,16 @@ rules:
 - apiGroups:
   - openchoreo.dev
   resources:
+  - agentreleasebindings/status
+  - agentreleases/status
+  - agents/status
+  - agenttypes/status
   - apibindings/status
   - apiclasses/status
   - apis/status
   - workflowplanes/status
   - clusterworkflowplanes/status
+  - clusteragenttypes/status
   - clustercomponenttypes/status
   - clusterdataplanes/status
   - clusterendpointtypes/status

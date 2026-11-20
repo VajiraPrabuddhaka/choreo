@@ -72,6 +72,27 @@ spec:
 `, namespace, name)
 }
 
+// agentYAML returns a minimal Agent that builds with the dockerfile-builder workflow.
+// The API checks only that the owner of a Workload exists, so the ClusterAgentType
+// that the Agent names does not have to exist.
+func agentYAML(namespace, name, projectName string) string {
+	return fmt.Sprintf(`apiVersion: openchoreo.dev/v1alpha1
+kind: Agent
+metadata:
+  name: %[2]s
+  namespace: %[1]s
+spec:
+  owner:
+    projectName: %[3]s
+  agentType:
+    kind: ClusterAgentType
+    name: e2e-api-agent-type
+  workflow:
+    kind: ClusterWorkflow
+    name: dockerfile-builder
+`, namespace, name, projectName)
+}
+
 // newNamespace returns a gen.Namespace for creation.
 func newNamespace(name string) gen.Namespace {
 	return gen.Namespace{
@@ -168,4 +189,13 @@ func newWorkload(name, componentName, projectName string) gen.Workload {
 			},
 		},
 	}
+}
+
+// newAgentWorkload returns the Workload that the build of an Agent writes through the
+// API: the container and endpoint of newWorkload, owned by the Agent.
+func newAgentWorkload(name, agentName, projectName string) gen.Workload {
+	wl := newWorkload(name, "", projectName)
+	wl.Spec.Owner.ComponentName = nil
+	wl.Spec.Owner.AgentName = &agentName
+	return wl
 }
