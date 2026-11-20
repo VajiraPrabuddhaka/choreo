@@ -589,7 +589,7 @@ func splitDependencies(wl *v1alpha1.Workload, namespace string, byIdentity map[w
 // renders an `address` binding identically to what a remote resolve would have produced.
 func schemeForEndpointType(t v1alpha1.EndpointProtocol) string {
 	switch t {
-	case v1alpha1.EndpointProtocolHTTP, v1alpha1.EndpointProtocolGraphQL:
+	case v1alpha1.EndpointProtocolHTTP, v1alpha1.EndpointProtocolGraphQL, v1alpha1.EndpointProtocolA2A:
 		return "http"
 	case v1alpha1.EndpointProtocolWebsocket:
 		return "ws"

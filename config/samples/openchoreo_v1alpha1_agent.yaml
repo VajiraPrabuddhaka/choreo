@@ -16,9 +16,11 @@ spec:
   workload:
     container:
       image: ghcr.io/openchoreo/samples/agent@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    # The endpoint that other agents call. A2A runs over HTTP, so callers get an
+    # http address for it.
     endpoints:
       a2a:
-        protocol: HTTP
+        protocol: A2A
         port: 8080
   # The system prompt inline. The next Agent reads it from a file of its workload.
   systemPrompt:
@@ -83,7 +85,7 @@ spec:
             the orders tool, and never change an order.
     endpoints:
       a2a:
-        protocol: HTTP
+        protocol: A2A
         port: 8080
   systemPrompt:
     valueFrom:

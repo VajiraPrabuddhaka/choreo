@@ -434,7 +434,7 @@ Helper method that converts the `workload.endpoints` map into a list of Service 
 | `protocol` | string | Kubernetes protocol (TCP or UDP) |
 
 **Protocol mapping:**
-- HTTP, REST, gRPC, GraphQL, Websocket → TCP
+- HTTP, REST, gRPC, GraphQL, Websocket, A2A → TCP
 - TCP → TCP
 - UDP → UDP
 

@@ -60,6 +60,7 @@ var routeKindCompat = map[string]map[openchoreov1alpha1.EndpointProtocol]bool{
 		openchoreov1alpha1.EndpointProtocolGraphQL:   true,
 		openchoreov1alpha1.EndpointProtocolWebsocket: true,
 		openchoreov1alpha1.EndpointProtocolGRPC:      true,
+		openchoreov1alpha1.EndpointProtocolA2A:       true,
 	},
 	grpcRouteKind: {
 		openchoreov1alpha1.EndpointProtocolGRPC: true,
@@ -70,6 +71,7 @@ var routeKindCompat = map[string]map[openchoreov1alpha1.EndpointProtocol]bool{
 		openchoreov1alpha1.EndpointProtocolWebsocket: true,
 		openchoreov1alpha1.EndpointProtocolGRPC:      true,
 		openchoreov1alpha1.EndpointProtocolTCP:       true,
+		openchoreov1alpha1.EndpointProtocolA2A:       true,
 	},
 }
 
@@ -1600,7 +1602,8 @@ func buildRouteURLs(
 // (e.g. TCP without TLS).
 func schemeFor(t openchoreov1alpha1.EndpointProtocol, tls bool) string {
 	switch t {
-	case openchoreov1alpha1.EndpointProtocolHTTP, openchoreov1alpha1.EndpointProtocolGraphQL:
+	case openchoreov1alpha1.EndpointProtocolHTTP, openchoreov1alpha1.EndpointProtocolGraphQL,
+		openchoreov1alpha1.EndpointProtocolA2A:
 		if tls {
 			return schemeHTTPS
 		}

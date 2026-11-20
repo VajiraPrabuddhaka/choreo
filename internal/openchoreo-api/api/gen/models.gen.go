@@ -242,6 +242,7 @@ const (
 
 // Defines values for EndpointURLStatusType.
 const (
+	A2A       EndpointURLStatusType = "A2A"
 	GRPC      EndpointURLStatusType = "gRPC"
 	GraphQL   EndpointURLStatusType = "GraphQL"
 	HTTP      EndpointURLStatusType = "HTTP"
@@ -501,6 +502,7 @@ const (
 
 // Defines values for WorkloadEndpointProtocol.
 const (
+	WorkloadEndpointProtocolA2A       WorkloadEndpointProtocol = "A2A"
 	WorkloadEndpointProtocolGRPC      WorkloadEndpointProtocol = "gRPC"
 	WorkloadEndpointProtocolGraphQL   WorkloadEndpointProtocol = "GraphQL"
 	WorkloadEndpointProtocolHTTP      WorkloadEndpointProtocol = "HTTP"
@@ -511,6 +513,7 @@ const (
 
 // Defines values for WorkloadEndpointType.
 const (
+	WorkloadEndpointTypeA2A       WorkloadEndpointType = "A2A"
 	WorkloadEndpointTypeGRPC      WorkloadEndpointType = "gRPC"
 	WorkloadEndpointTypeGraphQL   WorkloadEndpointType = "GraphQL"
 	WorkloadEndpointTypeHTTP      WorkloadEndpointType = "HTTP"
@@ -580,7 +583,7 @@ type AllowedEndpointType struct {
 	// Name Optional alias a workload endpoint can name to pick this entry when several match its protocol.
 	Name *string `json:"name,omitempty"`
 
-	// Protocols Workload endpoint protocols this entry applies to (HTTP, gRPC, GraphQL, Websocket, TCP, UDP).
+	// Protocols Workload endpoint protocols this entry applies to (HTTP, gRPC, GraphQL, Websocket, TCP, UDP, A2A).
 	Protocols []string `json:"protocols"`
 
 	// Ref Reference to an EndpointType or ClusterEndpointType template.
@@ -2558,11 +2561,11 @@ type EndpointURLStatus struct {
 	// ServiceURL Structured URL with its components
 	ServiceURL *EndpointURL `json:"serviceURL,omitempty"`
 
-	// Type Endpoint type (HTTP, gRPC, GraphQL, Websocket, TCP, UDP)
+	// Type Endpoint type (HTTP, gRPC, GraphQL, Websocket, TCP, UDP, A2A)
 	Type *EndpointURLStatusType `json:"type,omitempty"`
 }
 
-// EndpointURLStatusType Endpoint type (HTTP, gRPC, GraphQL, Websocket, TCP, UDP)
+// EndpointURLStatusType Endpoint type (HTTP, gRPC, GraphQL, Websocket, TCP, UDP, A2A)
 type EndpointURLStatusType string
 
 // EndpointURLTemplate Template for one URL and the security clients must satisfy to call it. Resolved only when the

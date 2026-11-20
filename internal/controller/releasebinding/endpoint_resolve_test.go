@@ -776,6 +776,44 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 		})
 	})
 
+	// A2A runs over HTTP, so an HTTPRoute fronting an A2A endpoint emits the same
+	// schemes as one fronting an HTTP endpoint.
+	Context("with HTTPRoute for an A2A endpoint", func() {
+		It("should emit http and https schemes on the http and https listeners", func() {
+			raw := makeHTTPRouteJSON(httpRouteOpts{
+				name:      "route",
+				labels:    extLabels("a2a"),
+				hostnames: []interface{}{"agent.example.com"},
+			})
+			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
+				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
+					External: &openchoreov1alpha1.GatewayEndpointSpec{
+						HTTP:  &openchoreov1alpha1.GatewayListenerSpec{Port: 30080},
+						HTTPS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30443},
+					},
+				},
+			})
+			endpoints := makeEndpoints(endpointEntry{
+				name:   "a2a",
+				port:   8080,
+				epType: openchoreov1alpha1.EndpointProtocolA2A,
+			})
+
+			result := resolveEndpointURLStatuses(
+				ctx,
+				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				endpoints,
+				nil,
+				dp,
+			)
+			Expect(result).To(HaveLen(1))
+			Expect(result[0].Type).To(Equal(openchoreov1alpha1.EndpointProtocolA2A))
+			Expect(urlToString(result[0].ExternalURLs.HTTP)).To(Equal("http://agent.example.com:30080"))
+			Expect(urlToString(result[0].ExternalURLs.HTTPS)).To(Equal("https://agent.example.com:30443"))
+			Expect(result[0].ExternalURLs.TLS).To(BeNil())
+		})
+	})
+
 	Context("with GRPCRoute for a gRPC endpoint", func() {
 		It("should emit grpc on http listener with no path", func() {
 			raw := makeGRPCRouteJSON(grpcRouteOpts{
@@ -959,6 +997,69 @@ var _ = Describe("resolveEndpointURLStatuses", func() {
 			)
 			Expect(result).To(HaveLen(1))
 			Expect(urlToString(result[0].ExternalURLs.TLS)).To(Equal("https://app.example.com:30444"))
+		})
+	})
+
+	Context("with TLSRoute for an A2A endpoint", func() {
+		It("should emit https scheme on the tls listener", func() {
+			raw := makeTLSRouteJSON(tlsRouteOpts{
+				name:      "route",
+				labels:    extLabels("a2a"),
+				hostnames: []interface{}{"agent.example.com"},
+			})
+			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
+				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
+					External: &openchoreov1alpha1.GatewayEndpointSpec{
+						TLS: &openchoreov1alpha1.GatewayListenerSpec{Port: 30444},
+					},
+				},
+			})
+			endpoints := makeEndpoints(endpointEntry{
+				name:   "a2a",
+				port:   8080,
+				epType: openchoreov1alpha1.EndpointProtocolA2A,
+			})
+
+			result := resolveEndpointURLStatuses(
+				ctx,
+				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				endpoints,
+				nil,
+				dp,
+			)
+			Expect(result).To(HaveLen(1))
+			Expect(urlToString(result[0].ExternalURLs.TLS)).To(Equal("https://agent.example.com:30444"))
+		})
+	})
+
+	Context("with GRPCRoute for an A2A endpoint", func() {
+		It("should skip the GRPCRoute", func() {
+			raw := makeGRPCRouteJSON(grpcRouteOpts{
+				name:      "route",
+				labels:    extLabels("a2a"),
+				hostnames: []interface{}{"agent.example.com"},
+			})
+			dp := makeDataPlane(openchoreov1alpha1.GatewaySpec{
+				Ingress: &openchoreov1alpha1.GatewayNetworkSpec{
+					External: &openchoreov1alpha1.GatewayEndpointSpec{
+						HTTP: &openchoreov1alpha1.GatewayListenerSpec{Port: 30080},
+					},
+				},
+			})
+			endpoints := makeEndpoints(endpointEntry{
+				name:   "a2a",
+				port:   8080,
+				epType: openchoreov1alpha1.EndpointProtocolA2A,
+			})
+
+			result := resolveEndpointURLStatuses(
+				ctx,
+				[]openchoreov1alpha1.RenderedManifest{makeResource(raw)},
+				endpoints,
+				nil,
+				dp,
+			)
+			Expect(result).To(BeEmpty())
 		})
 	})
 
@@ -1448,6 +1549,31 @@ var _ = Describe("resolveServiceURLs", func() {
 		})
 	})
 
+	// The address that a caller of the agent gets comes from this URL, so it has
+	// to be an http URL for the agent card to be fetched from it.
+	Context("with A2A endpoint type", func() {
+		It("should use http scheme and keep the A2A type", func() {
+			svcJSON := makeServiceJSON(svcName, svcNS, []int32{8080})
+			endpoints := makeEndpoints(endpointEntry{
+				name:   "a2a",
+				port:   8080,
+				epType: openchoreov1alpha1.EndpointProtocolA2A,
+			})
+			result := resolveServiceURLs(
+				ctx,
+				[]openchoreov1alpha1.RenderedManifest{makeResource(svcJSON)},
+				endpoints,
+				nil,
+			)
+			Expect(result).To(HaveLen(1))
+			Expect(result[0].Name).To(Equal("a2a"))
+			Expect(result[0].Type).To(Equal(openchoreov1alpha1.EndpointProtocolA2A))
+			Expect(result[0].ServiceURL.Scheme).To(Equal("http"))
+			Expect(formatEndpointAddress(*result[0].ServiceURL)).To(Equal(
+				fmt.Sprintf("http://%s.%s.svc.cluster.local:8080", svcName, svcNS)))
+		})
+	})
+
 	Context("with multiple endpoints and matching Service ports", func() {
 		It("should set ServiceURL for each matching endpoint", func() {
 			svcJSON := makeServiceJSON(svcName, svcNS, []int32{8080, 9090})
@@ -1541,5 +1667,6 @@ var _ = Describe("schemeForEndpointType", func() {
 		Entry("gRPC", openchoreov1alpha1.EndpointProtocolGRPC, schemeGRPC),
 		Entry("TCP", openchoreov1alpha1.EndpointProtocolTCP, schemeTCP),
 		Entry("UDP", openchoreov1alpha1.EndpointProtocolUDP, schemeUDP),
+		Entry("A2A", openchoreov1alpha1.EndpointProtocolA2A, schemeHTTP),
 	)
 })

@@ -31,6 +31,8 @@ spec:
       message: "needs a prompt and one skill"
     - rule: ${agent.tools.mcp.all(t, size(t.tools) > 0)}
       message: "every MCP entry lists its tools"
+    - rule: ${workload.endpoints.exists(name, ep, ep.protocol == "A2A")}
+      message: "needs an A2A endpoint"
   postRenderValidations:
     - target: {group: "", version: v1, kind: ConfigMap}
       rule: ${skills.items.exists(s, s.ref == resource.data.skill)}
@@ -55,6 +57,7 @@ spec:
           resourceAudience: ${dependencies.resources[0].audience}
           resourceOutput: ${dependencies.resources[0].outputs.baseUrl}
           envCount: ${string(size(dependencies.envVars))}
+          a2aPorts: ${workload.endpoints.transformList(name, ep, ep.protocol == "A2A", string(int(ep.port))).join(",")}
 `
 
 // agentIDTrait checks that an Agent's metadata reaches a trait, and that the type's
@@ -117,7 +120,8 @@ func newAgentRenderInput(t *testing.T) *RenderInput {
 		Workload: &v1alpha1.Workload{Spec: v1alpha1.WorkloadSpec{WorkloadTemplateSpec: v1alpha1.WorkloadTemplateSpec{
 			Container: v1alpha1.Container{Image: "agent@sha256:0123"},
 			Endpoints: map[string]v1alpha1.WorkloadEndpoint{
-				"a2a": {Protocol: v1alpha1.EndpointProtocolHTTP, Port: 8080},
+				"a2a":     {Protocol: v1alpha1.EndpointProtocolA2A, Port: 8080},
+				"metrics": {Protocol: v1alpha1.EndpointProtocolHTTP, Port: 9090},
 			},
 		}}},
 		Environment:             &v1alpha1.Environment{},
@@ -167,6 +171,7 @@ func TestRender_AgentContext(t *testing.T) {
 	assert.Equal(t, "acme/customer-support/llama-3-70b@development", data["resourceAudience"])
 	assert.Equal(t, "http://llama:8000/v1", data["resourceOutput"])
 	assert.Equal(t, "2", data["envCount"], "dependencies.envVars stays the merged list of the component context")
+	assert.Equal(t, "8080", data["a2aPorts"], "a type finds the A2A endpoint by its protocol, whatever its name")
 
 	md := out.Context["metadata"].(map[string]any)
 	assert.Equal(t, "support-triage", md["agentName"])
@@ -180,6 +185,14 @@ func TestRender_AgentContextRules(t *testing.T) {
 		_, err := NewPipeline().Render(t.Context(), input)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "every MCP entry lists its tools")
+	})
+
+	t.Run("a pre-render rule on the protocol of an endpoint refuses", func(t *testing.T) {
+		input := newAgentRenderInput(t)
+		input.Workload.Spec.Endpoints["a2a"] = v1alpha1.WorkloadEndpoint{Protocol: v1alpha1.EndpointProtocolHTTP, Port: 8080}
+		_, err := NewPipeline().Render(t.Context(), input)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "needs an A2A endpoint")
 	})
 
 	t.Run("a post-render rule reads the agent context", func(t *testing.T) {

@@ -450,6 +450,46 @@ spec:
 `)
 }
 
+// A2A runs over HTTP, so an A2A endpoint gets the L7 HTTP rules of an HTTP endpoint.
+func TestMakeComponentPolicies_Cilium_A2AEndpoint(t *testing.T) {
+	policies := MakeComponentPolicies(ComponentPolicyParams{
+		Namespace:     "dp-ns",
+		CPNamespace:   "cp-ns",
+		Environment:   "development",
+		ComponentName: "billing-agent",
+		PodSelectors:  map[string]string{"app": "billing-agent"},
+		Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
+			"a2a": {Protocol: openchoreov1alpha1.EndpointProtocolA2A, Port: 8080},
+		},
+		Provider: ProviderCilium,
+	})
+	if len(policies) != 1 {
+		t.Fatalf("expected 1 policy, got %d", len(policies))
+	}
+
+	assertYAMLEqual(t, "cilium-a2a-endpoint", policies[0], `
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: openchoreo-billing-agent
+  namespace: dp-ns
+spec:
+  endpointSelector:
+    matchLabels:
+      app: billing-agent
+  ingress:
+  - fromEndpoints:
+    - {}
+    toPorts:
+    - ports:
+      - port: "8080"
+        protocol: TCP
+      rules:
+        http:
+        - {}
+`)
+}
+
 func TestMakeComponentPolicies_Cilium_TCPEndpoint(t *testing.T) {
 	policies := MakeComponentPolicies(ComponentPolicyParams{
 		Namespace:     "dp-ns",

@@ -324,7 +324,7 @@ workload:
       visibility: [ "project" ]           # project visibility only - no gateway routes created
 ```
 
-**Endpoint types:** HTTP, gRPC, GraphQL, Websocket, TCP, UDP
+**Endpoint types:** HTTP, gRPC, GraphQL, Websocket, TCP, UDP, A2A
 
 **Endpoint visibility:** Endpoints always include `"project"` visibility. Additional scopes — `"external"` and
 `"internal"` — determine which gateway HTTPRoutes are created:

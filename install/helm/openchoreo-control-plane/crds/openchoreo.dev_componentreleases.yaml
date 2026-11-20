@@ -169,8 +169,9 @@ spec:
                                 - Websocket
                                 - TCP
                                 - UDP
+                                - A2A
                                 type: string
-                              maxItems: 6
+                              maxItems: 7
                               minItems: 1
                               type: array
                               x-kubernetes-list-type: set
@@ -1307,6 +1308,7 @@ spec:
                           - Websocket
                           - TCP
                           - UDP
+                          - A2A
                           type: string
                         schema:
                           description: Schema for the endpoint API definition.
@@ -1336,6 +1338,7 @@ spec:
                           - Websocket
                           - TCP
                           - UDP
+                          - A2A
                           type: string
                         visibility:
                           description: |-

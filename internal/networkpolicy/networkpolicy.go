@@ -248,7 +248,7 @@ type ciliumPortEntry struct {
 }
 
 // makeCiliumComponentPolicies returns a CiliumNetworkPolicy for a component.
-// HTTP-proxied endpoint types (HTTP, GraphQL, Websocket, gRPC) get L7 HTTP rules
+// HTTP-proxied endpoint types (HTTP, GraphQL, Websocket, gRPC, A2A) get L7 HTTP rules
 // so Cilium redirects traffic through Envoy and Hubble emits flow metrics.
 // Non-proxied types (TCP, UDP) get L4-only rules.
 func makeCiliumComponentPolicies(params ComponentPolicyParams) []map[string]any {
@@ -506,7 +506,8 @@ func isL7Proxied(t openchoreov1alpha1.EndpointProtocol) bool {
 	case openchoreov1alpha1.EndpointProtocolHTTP,
 		openchoreov1alpha1.EndpointProtocolGraphQL,
 		openchoreov1alpha1.EndpointProtocolWebsocket,
-		openchoreov1alpha1.EndpointProtocolGRPC:
+		openchoreov1alpha1.EndpointProtocolGRPC,
+		openchoreov1alpha1.EndpointProtocolA2A:
 		return true
 	}
 	return false

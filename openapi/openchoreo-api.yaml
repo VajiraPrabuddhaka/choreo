@@ -11194,8 +11194,8 @@ components:
           example: http
         type:
           type: string
-          description: Endpoint type (HTTP, gRPC, GraphQL, Websocket, TCP, UDP)
-          enum: [HTTP, gRPC, GraphQL, Websocket, TCP, UDP]
+          description: Endpoint type (HTTP, gRPC, GraphQL, Websocket, TCP, UDP, A2A)
+          enum: [HTTP, gRPC, GraphQL, Websocket, TCP, UDP, A2A]
           example: HTTP
         serviceURL:
           $ref: '#/components/schemas/EndpointURL'
@@ -12358,9 +12358,9 @@ components:
           pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
         protocols:
           type: array
-          description: Workload endpoint protocols this entry applies to (HTTP, gRPC, GraphQL, Websocket, TCP, UDP).
+          description: Workload endpoint protocols this entry applies to (HTTP, gRPC, GraphQL, Websocket, TCP, UDP, A2A).
           minItems: 1
-          maxItems: 6
+          maxItems: 7
           uniqueItems: true
           items:
             type: string
@@ -14473,7 +14473,7 @@ components:
         protocol:
           type: string
           description: Protocol the endpoint serves. Replaces type.
-          enum: [HTTP, gRPC, GraphQL, Websocket, TCP, UDP]
+          enum: [HTTP, gRPC, GraphQL, Websocket, TCP, UDP, A2A]
           x-enum-varnames:
             - WorkloadEndpointProtocolHTTP
             - WorkloadEndpointProtocolGRPC
@@ -14481,11 +14481,12 @@ components:
             - WorkloadEndpointProtocolWebsocket
             - WorkloadEndpointProtocolTCP
             - WorkloadEndpointProtocolUDP
+            - WorkloadEndpointProtocolA2A
         type:
           type: string
           deprecated: true
           description: 'Deprecated: use protocol. Protocol/technology of the endpoint.'
-          enum: [HTTP, gRPC, GraphQL, Websocket, TCP, UDP]
+          enum: [HTTP, gRPC, GraphQL, Websocket, TCP, UDP, A2A]
           x-enum-varnames:
             - WorkloadEndpointTypeHTTP
             - WorkloadEndpointTypeGRPC
@@ -14493,6 +14494,7 @@ components:
             - WorkloadEndpointTypeWebsocket
             - WorkloadEndpointTypeTCP
             - WorkloadEndpointTypeUDP
+            - WorkloadEndpointTypeA2A
         port:
           type: integer
           description: Port exposed by the endpoint

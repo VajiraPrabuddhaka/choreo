@@ -46,7 +46,7 @@ func testTypeSpec() openchoreov1alpha1.AgentTypeSpec {
 
 func a2aEndpoints() map[string]openchoreov1alpha1.WorkloadEndpoint {
 	return map[string]openchoreov1alpha1.WorkloadEndpoint{
-		"a2a": {Protocol: openchoreov1alpha1.EndpointProtocolHTTP, Port: 8080},
+		"a2a": {Protocol: openchoreov1alpha1.EndpointProtocolA2A, Port: 8080},
 	}
 }
 
@@ -265,9 +265,13 @@ var _ = Describe("AgentReleaseBinding Controller", Ordered, func() {
 			return b.Status.Endpoints[0].ServiceURL
 		}, timeout, interval).Should(And(
 			Not(BeNil()),
+			HaveField("Scheme", "http"),
 			HaveField("Host", HavePrefix("billing-agent.dp-default-billing-development-")),
 			HaveField("Port", BeEquivalentTo(8080)),
 		))
+		b := getBinding("billing-agent-" + env)
+		Expect(b.Status.Endpoints[0].Type).To(Equal(openchoreov1alpha1.EndpointProtocolA2A),
+			"the A2A endpoint keeps its protocol, and gets an http address as A2A runs over HTTP")
 	})
 
 	It("renders an agent that calls a component, an MCP server, another agent and a model Resource", func() {

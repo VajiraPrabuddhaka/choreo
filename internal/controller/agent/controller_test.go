@@ -73,7 +73,7 @@ func agentFor(name string) *openchoreov1alpha1.Agent {
 			Workload: &openchoreov1alpha1.WorkloadTemplateSpec{
 				Container: openchoreov1alpha1.Container{Image: "registry.example/agents/" + name + "@sha256:0123"},
 				Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
-					"a2a": {Protocol: openchoreov1alpha1.EndpointProtocolHTTP, Port: 8080},
+					"a2a": {Protocol: openchoreov1alpha1.EndpointProtocolA2A, Port: 8080},
 				},
 			},
 			SystemPrompt: &openchoreov1alpha1.AgentSystemPrompt{Value: "Triage incoming support tickets."},
@@ -114,7 +114,7 @@ func workloadOfBuild() *openchoreov1alpha1.Workload {
 					Files: []openchoreov1alpha1.FileVar{promptFile("---\nname: built-agent\n---\nTriage incoming support tickets.\n")},
 				},
 				Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
-					"a2a": {Protocol: openchoreov1alpha1.EndpointProtocolHTTP, Port: 8080},
+					"a2a": {Protocol: openchoreov1alpha1.EndpointProtocolA2A, Port: 8080},
 				},
 			},
 		},
@@ -213,6 +213,7 @@ var _ = Describe("Agent Controller", Ordered, func() {
 		Expect(release.Spec.Skills).To(HaveLen(1))
 		Expect(release.Spec.Skills[0].Ref).To(HavePrefix("registry.example/skills/refund-policy@sha256:"))
 		Expect(release.Spec.Workload.Endpoints["a2a"].Port).To(Equal(int32(8080)))
+		Expect(release.Spec.Workload.Endpoints["a2a"].EffectiveProtocol()).To(Equal(openchoreov1alpha1.EndpointProtocolA2A))
 
 		binding := &openchoreov1alpha1.AgentReleaseBinding{}
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "support-triage-development", Namespace: testNamespace}, binding)).To(Succeed())
@@ -389,6 +390,8 @@ var _ = Describe("Agent Controller", Ordered, func() {
 		Expect(release.Spec.Workload.Container.Image).To(Equal("registry.example/agents/built-agent:v1-abc123"))
 		Expect(release.Spec.Agent.SystemPrompt).To(Equal("Triage incoming support tickets.\n"),
 			"the prompt of the built Workload's file, without its frontmatter")
+		Expect(release.Spec.Workload.Endpoints["a2a"].EffectiveProtocol()).To(Equal(openchoreov1alpha1.EndpointProtocolA2A),
+			"the A2A endpoint of the built Workload")
 	})
 
 	It("cuts a new release when the build writes a new image", func() {

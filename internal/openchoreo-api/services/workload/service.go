@@ -338,7 +338,7 @@ func workloadSpecSchema() *extv1.JSONSchemaProps {
 			"type": {
 				Type:        stringType,
 				Description: "Protocol/technology of the endpoint.",
-				Enum:        []extv1.JSON{{Raw: []byte(`"HTTP"`)}, {Raw: []byte(`"gRPC"`)}, {Raw: []byte(`"GraphQL"`)}, {Raw: []byte(`"Websocket"`)}, {Raw: []byte(`"TCP"`)}, {Raw: []byte(`"UDP"`)}},
+				Enum:        []extv1.JSON{{Raw: []byte(`"HTTP"`)}, {Raw: []byte(`"gRPC"`)}, {Raw: []byte(`"GraphQL"`)}, {Raw: []byte(`"Websocket"`)}, {Raw: []byte(`"TCP"`)}, {Raw: []byte(`"UDP"`)}, {Raw: []byte(`"A2A"`)}},
 			},
 			"port": {
 				Type:        intType,
