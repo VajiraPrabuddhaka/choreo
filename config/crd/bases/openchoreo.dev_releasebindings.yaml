@@ -635,7 +635,7 @@ spec:
                       type: object
                     type:
                       description: Type is the endpoint type (HTTP, gRPC, GraphQL,
-                        Websocket, TCP, UDP).
+                        Websocket, TCP, UDP, A2A).
                       type: string
                   required:
                   - name

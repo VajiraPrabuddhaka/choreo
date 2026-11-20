@@ -209,7 +209,8 @@ func buildServiceURL(svc *serviceInfo, ep openchoreov1alpha1.WorkloadEndpoint) *
 func schemeForEndpointType(epType openchoreov1alpha1.EndpointProtocol) string {
 	switch epType {
 	case openchoreov1alpha1.EndpointProtocolHTTP,
-		openchoreov1alpha1.EndpointProtocolGraphQL:
+		openchoreov1alpha1.EndpointProtocolGraphQL,
+		openchoreov1alpha1.EndpointProtocolA2A:
 		return schemeHTTP
 	case openchoreov1alpha1.EndpointProtocolWebsocket:
 		return schemeWS

@@ -1392,6 +1392,7 @@ var _ = Describe("ComponentType Webhook", func() {
 			}
 
 			Expect(k8sClient.Create(ctx, withProtocol(openchoreodevv1alpha1.EndpointProtocolGRPC))).To(Succeed())
+			Expect(k8sClient.Create(ctx, withProtocol(openchoreodevv1alpha1.EndpointProtocolA2A))).To(Succeed())
 
 			err := k8sClient.Create(ctx, withProtocol("http"))
 			Expect(err).To(HaveOccurred())

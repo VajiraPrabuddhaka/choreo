@@ -795,6 +795,7 @@ spec:
                           - Websocket
                           - TCP
                           - UDP
+                          - A2A
                           type: string
                         schema:
                           description: Schema for the endpoint API definition.
@@ -824,6 +825,7 @@ spec:
                           - Websocket
                           - TCP
                           - UDP
+                          - A2A
                           type: string
                         visibility:
                           description: |-

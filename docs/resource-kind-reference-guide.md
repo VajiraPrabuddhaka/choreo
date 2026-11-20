@@ -230,7 +230,7 @@ Resources are organized under Kubernetes namespaces which serve as organizationa
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `protocol` | EndpointProtocol | Yes* | HTTP, gRPC, GraphQL, Websocket, TCP, UDP |
+| `protocol` | EndpointProtocol | Yes* | HTTP, gRPC, GraphQL, Websocket, TCP, UDP, A2A |
 | `type` | EndpointProtocol | Yes* | **Deprecated**: use `protocol`. Kept equal to `protocol` by the admission webhook |
 | `port` | int32 | Yes | Exposed port |
 | `targetPort` | int32 | No | Container listening port (defaults to port) |
@@ -240,6 +240,10 @@ Resources are organized under Kubernetes namespaces which serve as organizationa
 
 \* One of `protocol` or the deprecated `type` must be set; the Workload admission webhook copies
 each to the other, rejects them when they differ, and warns on any use of a deprecated field.
+
+`A2A` is the Agent2Agent protocol, which an agent serves for other agents to call. It runs over
+HTTP, so an A2A endpoint is routed and addressed the same way as an HTTP endpoint. A type can tell
+such an endpoint apart by its protocol (e.g., `ep.protocol == "A2A"`), whatever its name is.
 
 **Relationships:**
 - Owner: Component (via `spec.owner.componentName`)
@@ -492,7 +496,7 @@ All spec fields are **immutable** after creation (enforced via `XValidation:rule
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `name` | string | No | Alias a workload endpoint can name when several entries match its protocol |
-| `protocols[]` | string[] | Yes | Workload endpoint protocols (HTTP, gRPC, GraphQL, Websocket, TCP, UDP) |
+| `protocols[]` | string[] | Yes | Workload endpoint protocols (HTTP, gRPC, GraphQL, Websocket, TCP, UDP, A2A) |
 | `ref` | EndpointTypeRef | Yes | The EndpointType or ClusterEndpointType to use |
 | `default` | bool | No | Automatic choice for its protocols. At most one default per protocol, enforced by the webhook |
 

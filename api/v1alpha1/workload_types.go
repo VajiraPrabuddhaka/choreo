@@ -89,6 +89,11 @@ const (
 	EndpointProtocolGRPC      EndpointProtocol = "gRPC"
 	EndpointProtocolTCP       EndpointProtocol = "TCP"
 	EndpointProtocolUDP       EndpointProtocol = "UDP"
+
+	// EndpointProtocolA2A is the Agent2Agent (A2A) protocol, which an agent serves
+	// for other agents to call. It runs over HTTP, so an A2A endpoint is routed and
+	// addressed as an HTTP endpoint is.
+	EndpointProtocolA2A EndpointProtocol = "A2A"
 )
 
 func (e EndpointProtocol) String() string {
@@ -129,7 +134,7 @@ type WorkloadEndpoint struct {
 	// Protocol is the protocol the endpoint serves. Replaces type; the admission
 	// webhook keeps the two equal, and one of them must be set.
 	// +optional
-	// +kubebuilder:validation:Enum=HTTP;gRPC;GraphQL;Websocket;TCP;UDP
+	// +kubebuilder:validation:Enum=HTTP;gRPC;GraphQL;Websocket;TCP;UDP;A2A
 	Protocol EndpointProtocol `json:"protocol,omitempty"`
 
 	// Type indicates the protocol/technology of the endpoint.
@@ -137,7 +142,7 @@ type WorkloadEndpoint struct {
 	// Deprecated: use protocol. The admission webhook copies one to the other, so
 	// readers of either keep working; read it through EffectiveProtocol.
 	// +optional
-	// +kubebuilder:validation:Enum=HTTP;gRPC;GraphQL;Websocket;TCP;UDP
+	// +kubebuilder:validation:Enum=HTTP;gRPC;GraphQL;Websocket;TCP;UDP;A2A
 	Type EndpointProtocol `json:"type,omitempty"`
 
 	// Port exposed by the endpoint. If targetPort is not set, platform defaults to port for both.

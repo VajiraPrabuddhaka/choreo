@@ -910,6 +910,7 @@ func TestAddEndpointsFromDescriptorSchemaTypeDerivation(t *testing.T) {
 		{name: "GraphQL maps to graphql", endpointType: "GraphQL", wantSchema: "graphql"},
 		{name: "Websocket maps to asyncapi", endpointType: "Websocket", wantSchema: "asyncapi"},
 		{name: "TCP has no schema format", endpointType: "TCP", wantSchema: ""},
+		{name: "A2A has no schema format", endpointType: "A2A", wantSchema: ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1292,7 +1293,8 @@ configurations:
 }
 
 // TestConvertWorkloadDescriptorToWorkloadCR_Agent checks the Workload that the build of
-// an agent writes: the agent owns it, and its prompt.md is inlined from the source.
+// an agent writes: the agent owns it, its prompt.md is inlined from the source, and its
+// A2A endpoint keeps the A2A protocol.
 func TestConvertWorkloadDescriptorToWorkloadCR_Agent(t *testing.T) {
 	dir := t.TempDir()
 	prompt := "---\nname: support-triage\n---\nTriage incoming support tickets.\n"
@@ -1303,7 +1305,7 @@ metadata:
 endpoints:
   - name: a2a
     port: 8001
-    type: HTTP
+    type: A2A
 configurations:
   env:
     - name: LOG_LEVEL
@@ -1329,6 +1331,7 @@ configurations:
 	assert.Equal(t, "/etc/agent", w.Spec.Container.Files[0].MountPath)
 	assert.Equal(t, prompt, w.Spec.Container.Files[0].Value, "the file is inlined from the source")
 	assert.Equal(t, int32(8001), w.Spec.Endpoints["a2a"].Port)
+	assert.Equal(t, openchoreov1alpha1.EndpointProtocolA2A, w.Spec.Endpoints["a2a"].EffectiveProtocol())
 }
 
 func TestCreateBasicWorkload_Agent(t *testing.T) {

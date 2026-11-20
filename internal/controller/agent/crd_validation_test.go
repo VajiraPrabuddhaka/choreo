@@ -24,7 +24,7 @@ func newValidAgent(name string) *openchoreov1alpha1.Agent {
 			Workload: &openchoreov1alpha1.WorkloadTemplateSpec{
 				Container: openchoreov1alpha1.Container{Image: "registry.example/agents/support-triage@sha256:0123"},
 				Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{
-					"a2a": {Protocol: openchoreov1alpha1.EndpointProtocolHTTP, Port: 8080},
+					"a2a": {Protocol: openchoreov1alpha1.EndpointProtocolA2A, Port: 8080},
 				},
 			},
 			SystemPrompt: &openchoreov1alpha1.AgentSystemPrompt{Value: "Triage incoming support tickets."},
@@ -233,5 +233,30 @@ var _ = Describe("Workload owner CRD validation", func() {
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("spec.owner is immutable"))
 		Expect(k8sClient.Delete(ctx, newAgentWorkload("crd-agent-immutable"))).To(Succeed())
+	})
+})
+
+var _ = Describe("Workload endpoint protocol CRD validation", func() {
+	// A workload descriptor sets only type, and the Workload webhook copies protocol
+	// and type to each other, so both fields have to accept A2A.
+	It("accepts an A2A endpoint in protocol and in the deprecated type", func() {
+		w := newAgentWorkload("crd-a2a-endpoint")
+		w.Spec.Endpoints = map[string]openchoreov1alpha1.WorkloadEndpoint{
+			"a2a":        {Protocol: openchoreov1alpha1.EndpointProtocolA2A, Port: 8080},
+			"a2a-legacy": {Type: openchoreov1alpha1.EndpointProtocolA2A, Port: 8081},
+			"a2a-synced": {Protocol: openchoreov1alpha1.EndpointProtocolA2A, Type: openchoreov1alpha1.EndpointProtocolA2A, Port: 8082},
+		}
+		Expect(k8sClient.Create(ctx, w)).To(Succeed())
+		Expect(k8sClient.Delete(ctx, w)).To(Succeed())
+	})
+
+	It("refuses an endpoint protocol outside the known ones", func() {
+		w := newAgentWorkload("crd-unknown-protocol")
+		w.Spec.Endpoints = map[string]openchoreov1alpha1.WorkloadEndpoint{
+			"a2a": {Protocol: "a2a", Port: 8080},
+		}
+		err := k8sClient.Create(ctx, w)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring(`Unsupported value: "a2a"`))
 	})
 })

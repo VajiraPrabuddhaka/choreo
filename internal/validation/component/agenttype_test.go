@@ -36,6 +36,8 @@ preRenderValidations:
     message: "allowed models and tool lists"
   - rule: ${skills.items.all(s, !s.hasScripts) && agent.tools.a2a.all(a, a.onBehalfOf == "self")}
     message: "no scripts, no caller mode for agents"
+  - rule: ${workload.endpoints.exists(name, ep, ep.protocol == "A2A")}
+    message: "needs an A2A endpoint"
 postRenderValidations:
   - target: {group: apps, version: v1, kind: Deployment}
     rule: ${resource.metadata.name == metadata.name && dependencies.items.all(d, d.audience != "")}
@@ -111,6 +113,10 @@ func TestValidateAgentTypeSpec_RefusesUnknownContext(t *testing.T) {
 		"an unknown dependency field": {
 			replace: `d.audience != ""`, with: `d.token != ""`,
 			want: "postRenderValidations[0].rule",
+		},
+		"an unknown endpoint field": {
+			replace: `ep.protocol == "A2A"`, with: `ep.transport == "A2A"`,
+			want: "preRenderValidations[3].rule",
 		},
 		"a readyWhen that reads the workload": {
 			replace: `${applied.deployment.status.?readyReplicas.orValue(0) >= environmentConfigs.replicas}`,

@@ -311,7 +311,7 @@ type EndpointURLStatus struct {
 	// Name is the endpoint name as defined in the Workload spec.
 	Name string `json:"name"`
 
-	// Type is the endpoint type (HTTP, gRPC, GraphQL, Websocket, TCP, UDP).
+	// Type is the endpoint type (HTTP, gRPC, GraphQL, Websocket, TCP, UDP, A2A).
 	// +optional
 	Type EndpointProtocol `json:"type,omitempty"`
 
