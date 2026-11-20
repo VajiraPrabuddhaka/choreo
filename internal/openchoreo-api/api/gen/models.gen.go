@@ -190,6 +190,7 @@ const (
 
 // Defines values for EndpointBackendRefKind.
 const (
+	EndpointBackendRefKindAgent     EndpointBackendRefKind = "Agent"
 	EndpointBackendRefKindComponent EndpointBackendRefKind = "Component"
 )
 
@@ -382,6 +383,7 @@ const (
 
 // Defines values for ResolvedEndpointBackendKind.
 const (
+	ResolvedEndpointBackendKindAgent     ResolvedEndpointBackendKind = "Agent"
 	ResolvedEndpointBackendKindComponent ResolvedEndpointBackendKind = "Component"
 )
 
@@ -2131,6 +2133,15 @@ type Endpoint struct {
 	Status *EndpointStatus `json:"status,omitempty"`
 }
 
+// EndpointAgentBackend References a named workload endpoint of an Agent in the Endpoint's project. An Agent has only its main line, so there is no release line to name.
+type EndpointAgentBackend struct {
+	// Endpoint Name of the endpoint of the agent's workload: the one the Agent carries inline, or else the Workload its build writes.
+	Endpoint string `json:"endpoint"`
+
+	// Name Agent name.
+	Name string `json:"name"`
+}
+
 // EndpointBackendOverride Environment-specific values for one backend. A mirror only receives copies, so set weight or mirror, not both, and match or mirror, not both.
 type EndpointBackendOverride struct {
 	// Match Conditions a request must meet to go to this backend before any weighted
@@ -2151,6 +2162,9 @@ type EndpointBackendOverride struct {
 
 // EndpointBackendRef One traffic backend of an Endpoint. A discriminated union on kind; exactly the payload matching kind must be set.
 type EndpointBackendRef struct {
+	// Agent References a named workload endpoint of an Agent in the Endpoint's project. An Agent has only its main line, so there is no release line to name.
+	Agent *EndpointAgentBackend `json:"agent,omitempty"`
+
 	// Component References a named workload endpoint of a Component in the Endpoint's project.
 	Component *EndpointComponentBackend `json:"component,omitempty"`
 
@@ -2467,8 +2481,11 @@ type EndpointSpec struct {
 	// BackendRefs Backends this Endpoint routes traffic to, with relative weights. Names must be unique.
 	BackendRefs []EndpointBackendRef `json:"backendRefs"`
 
-	// Owner Identifies what owns this Endpoint, and so what deleting removes it: the release line when releaseLineName is set, the component when componentName is set, otherwise the project.
+	// Owner Identifies what owns this Endpoint, and so what deleting removes it: the release line when releaseLineName is set, the component when componentName is set, the agent when agentName is set, otherwise the project. componentName and agentName cannot both be set.
 	Owner struct {
+		// AgentName Agent that owns this Endpoint. Every backend must route to it. When an update makes a backend route to another agent or to a component, the API drops this field so the project owns the Endpoint.
+		AgentName *string `json:"agentName,omitempty"`
+
 		// ComponentName Component that owns this Endpoint. Every backend must route to it. When an update makes a backend route to another component, the API drops this field so the project owns the Endpoint.
 		ComponentName *string `json:"componentName,omitempty"`
 

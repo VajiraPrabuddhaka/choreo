@@ -125,7 +125,8 @@ func (s *endpointService) UpdateEndpoint(ctx context.Context, namespaceName stri
 
 	widenOwner(endpoint)
 	if endpoint.Spec.Owner.ComponentName != existing.Spec.Owner.ComponentName ||
-		endpoint.Spec.Owner.ReleaseLineName != existing.Spec.Owner.ReleaseLineName {
+		endpoint.Spec.Owner.ReleaseLineName != existing.Spec.Owner.ReleaseLineName ||
+		endpoint.Spec.Owner.AgentName != existing.Spec.Owner.AgentName {
 		if err := s.validateOwner(ctx, namespaceName, endpoint); err != nil {
 			return nil, err
 		}
@@ -255,12 +256,21 @@ func (s *endpointService) DeleteEndpoint(ctx context.Context, namespaceName, end
 // widenOwner moves an Endpoint up to the narrowest owner every backend still
 // fits: a line-owned Endpoint to its component when a backend routes to
 // another line or the main line, and a component-owned one to its project when
-// a backend routes to another component. The owner decides what deleting
-// removes the Endpoint, so a route that serves another line or component must
-// not die with this one. Ownership only ever widens here; a client names a
-// component or line explicitly to narrow it.
+// a backend routes to another component. An agent-owned Endpoint moves to its
+// project when a backend routes to anything but that agent. The owner decides
+// what deleting removes the Endpoint, so a route that serves another line,
+// component or agent must not die with this one. Ownership only ever widens
+// here; a client names a component, line or agent explicitly to narrow it.
 func widenOwner(ep *openchoreov1alpha1.Endpoint) {
 	owner := &ep.Spec.Owner
+	if owner.AgentName != "" {
+		for _, ref := range ep.Spec.BackendRefs {
+			if ref.Agent == nil || ref.Agent.Name != owner.AgentName {
+				owner.AgentName = ""
+				break
+			}
+		}
+	}
 	if owner.ComponentName == "" {
 		owner.ReleaseLineName = ""
 		return
@@ -276,13 +286,28 @@ func widenOwner(ep *openchoreov1alpha1.Endpoint) {
 	}
 }
 
-// validateOwner checks that the owning component and release line, if any,
-// exist in the Endpoint's project, so a typo is reported to the client instead
-// of leaving the Endpoint owned by a wider owner.
+// validateOwner checks that the owning component and release line, or the
+// owning agent, if any, exist in the Endpoint's project, so a typo is reported
+// to the client instead of leaving the Endpoint owned by a wider owner.
 func (s *endpointService) validateOwner(
 	ctx context.Context, namespaceName string, ep *openchoreov1alpha1.Endpoint,
 ) error {
 	owner := ep.Spec.Owner
+	if owner.AgentName != "" {
+		agent := &openchoreov1alpha1.Agent{}
+		if err := s.k8sClient.Get(ctx, client.ObjectKey{Name: owner.AgentName, Namespace: namespaceName}, agent); err != nil {
+			if apierrors.IsNotFound(err) {
+				return &services.ValidationError{Msg: fmt.Sprintf(
+					"spec.owner.agentName: agent %q not found", owner.AgentName)}
+			}
+			return fmt.Errorf("failed to get agent %q: %w", owner.AgentName, err)
+		}
+		if agent.Spec.Owner.ProjectName != owner.ProjectName {
+			return &services.ValidationError{Msg: fmt.Sprintf(
+				"spec.owner.agentName: agent %q belongs to project %q, not %q",
+				owner.AgentName, agent.Spec.Owner.ProjectName, owner.ProjectName)}
+		}
+	}
 	if owner.ComponentName == "" {
 		return nil
 	}

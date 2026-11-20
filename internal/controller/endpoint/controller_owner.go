@@ -21,19 +21,21 @@ import (
 const (
 	kindReleaseLine = "ReleaseLine"
 	kindComponent   = "Component"
+	kindAgent       = "Agent"
 	kindProject     = "Project"
 )
 
-// ensureOwnerReference keeps exactly one ReleaseLine, Component or Project
-// owner reference on the Endpoint, as named by spec.owner, so Kubernetes
-// garbage collection removes the Endpoint with its owner.
+// ensureOwnerReference keeps exactly one ReleaseLine, Component, Agent or
+// Project owner reference on the Endpoint, as named by spec.owner, so
+// Kubernetes garbage collection removes the Endpoint with its owner.
 //
 // spec.owner.releaseLineName makes the ReleaseLine the owner,
-// spec.owner.componentName the Component; without either the Project is. The
-// CRD only accepts a component and line every backend routes to, so deleting
-// one never deletes a route that still serves another. The owner is recomputed
-// from the spec on every reconcile, so an Endpoint whose spec moves from its
-// line to its component, or to its project, changes owner with it.
+// spec.owner.componentName the Component, spec.owner.agentName the Agent;
+// without any of them the Project is. The CRD only accepts a component, line
+// or agent every backend routes to, so deleting one never deletes a route that
+// still serves another. The owner is recomputed from the spec on every
+// reconcile, so an Endpoint whose spec moves from its line to its component,
+// or to its project, changes owner with it.
 //
 // Returns true when the Endpoint was updated; the update re-enqueues it.
 func (r *Reconciler) ensureOwnerReference(ctx context.Context, ep *openchoreov1alpha1.Endpoint) (bool, error) {
@@ -73,16 +75,16 @@ func (r *Reconciler) ensureOwnerReference(ctx context.Context, ep *openchoreov1a
 	return true, nil
 }
 
-// desiredOwner returns the ReleaseLine, Component or Project that should own
-// ep, or nil to leave its owner references untouched.
+// desiredOwner returns the ReleaseLine, Component, Agent or Project that should
+// own ep, or nil to leave its owner references untouched.
 //
 // It tries the narrowest owner spec.owner names first. One that is going away,
 // or already gone while the Endpoint still names it as owner, returns nil so
 // garbage collection can finish deleting the Endpoint instead of this
 // controller rescuing it into a wider owner. One that does not exist yet
 // (GitOps applying the Endpoint first), or that belongs elsewhere, falls back
-// to the next wider owner; the ReleaseLine and Component watches re-enqueue the
-// Endpoint once it lands.
+// to the next wider owner; the ReleaseLine, Component and Agent watches
+// re-enqueue the Endpoint once it lands.
 func (r *Reconciler) desiredOwner(ctx context.Context, ep *openchoreov1alpha1.Endpoint) (client.Object, error) {
 	owner := ep.Spec.Owner
 	if owner.ComponentName != "" && owner.ReleaseLineName != "" {
@@ -100,6 +102,16 @@ func (r *Reconciler) desiredOwner(ctx context.Context, ep *openchoreov1alpha1.En
 		comp := &openchoreov1alpha1.Component{}
 		obj, done, err := r.ownerCandidate(ctx, ep, kindComponent, owner.ComponentName, comp,
 			func() bool { return comp.Spec.Owner.ProjectName == owner.ProjectName })
+		if err != nil || done {
+			return obj, err
+		}
+	}
+
+	// The CRD accepts a component or an agent as the owner, not both.
+	if owner.AgentName != "" {
+		agent := &openchoreov1alpha1.Agent{}
+		obj, done, err := r.ownerCandidate(ctx, ep, kindAgent, owner.AgentName, agent,
+			func() bool { return agent.Spec.Owner.ProjectName == owner.ProjectName })
 		if err != nil || done {
 			return obj, err
 		}
@@ -179,7 +191,7 @@ func isManagedOwnerKind(ref metav1.OwnerReference) bool {
 	if err != nil || gv.Group != openchoreov1alpha1.GroupVersion.Group {
 		return false
 	}
-	return ref.Kind == kindReleaseLine || ref.Kind == kindComponent || ref.Kind == kindProject
+	return ref.Kind == kindReleaseLine || ref.Kind == kindComponent || ref.Kind == kindAgent || ref.Kind == kindProject
 }
 
 // withGVK stamps the GroupVersionKind on an object read through the typed

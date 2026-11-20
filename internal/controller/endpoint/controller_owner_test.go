@@ -55,6 +55,24 @@ func ownedByLine(ep *openchoreov1alpha1.Endpoint, comp, line string) *openchoreo
 	return ep
 }
 
+func newAgent(project, name string) *openchoreov1alpha1.Agent {
+	return &openchoreov1alpha1.Agent{
+		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
+		Spec: openchoreov1alpha1.AgentSpec{
+			Owner: openchoreov1alpha1.AgentOwner{ProjectName: project},
+			AgentType: openchoreov1alpha1.AgentTypeRef{
+				Kind: openchoreov1alpha1.AgentTypeRefKindClusterAgentType, Name: "agent-service",
+			},
+		},
+	}
+}
+
+// ownedByAgent names agent as the Endpoint's owner in its spec.
+func ownedByAgent(ep *openchoreov1alpha1.Endpoint, agent string) *openchoreov1alpha1.Endpoint {
+	ep.Spec.Owner.AgentName = agent
+	return ep
+}
+
 var _ = Describe("Endpoint ownership", func() {
 	var reconciler *Reconciler
 
@@ -265,7 +283,112 @@ var _ = Describe("Endpoint ownership", func() {
 		expectSoleOwner(reconcileOwners(ep), "Component", comp)
 	})
 
+	Describe("agents", func() {
+		It("makes the agent named in spec.owner the owner", func() {
+			project, agent := newProject("p-own-agent"), newAgent("p-own-agent", "billing-agent")
+			ep := ownedByAgent(newEndpoint("ep-own-agent", project.Name, clusterTypeRef("cet-own"),
+				agentBackend("agent", agent.Name, "a2a", 1)), agent.Name)
+			create(project, agent, ep)
+
+			expectSoleOwner(reconcileOwners(ep), "Agent", agent)
+		})
+
+		It("gives an Endpoint routing to an agent to its project when it names no owning agent", func() {
+			project, agent := newProject("p-own-agent-proj"), newAgent("p-own-agent-proj", "billing-agent-proj")
+			ep := newEndpoint("ep-own-agent-proj", project.Name, clusterTypeRef("cet-own"),
+				agentBackend("agent", agent.Name, "a2a", 1))
+			create(project, agent, ep)
+
+			expectSoleOwner(reconcileOwners(ep), "Project", project)
+		})
+
+		It("falls back to the project until the agent exists, then moves to the agent", func() {
+			project := newProject("p-own-agent-late")
+			ep := ownedByAgent(newEndpoint("ep-own-agent-late", project.Name, clusterTypeRef("cet-own"),
+				agentBackend("agent", "billing-agent-late", "a2a", 1)), "billing-agent-late")
+			create(project, ep)
+			expectSoleOwner(reconcileOwners(ep), "Project", project)
+
+			agent := newAgent(project.Name, "billing-agent-late")
+			create(agent)
+			expectSoleOwner(reconcileOwners(ep), "Agent", agent)
+		})
+
+		It("falls back to the project when the owning agent belongs to another project", func() {
+			project := newProject("p-own-agent-foreign")
+			agent := newAgent("some-other-project", "billing-agent-foreign")
+			ep := ownedByAgent(newEndpoint("ep-own-agent-foreign", project.Name, clusterTypeRef("cet-own"),
+				agentBackend("agent", agent.Name, "a2a", 1)), agent.Name)
+			create(project, agent, ep)
+
+			expectSoleOwner(reconcileOwners(ep), "Project", project)
+		})
+
+		It("moves ownership to the project when spec.owner drops the agent", func() {
+			project := newProject("p-own-agent-move")
+			agent := newAgent(project.Name, "billing-agent-move")
+			ep := ownedByAgent(newEndpoint("ep-own-agent-move", project.Name, clusterTypeRef("cet-own"),
+				agentBackend("agent", agent.Name, "a2a", 1)), agent.Name)
+			create(project, agent, ep)
+			expectSoleOwner(reconcileOwners(ep), "Agent", agent)
+
+			current := &openchoreov1alpha1.Endpoint{}
+			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(ep), current)).To(Succeed())
+			current.Spec.Owner.AgentName = ""
+			current.Spec.BackendRefs = append(current.Spec.BackendRefs,
+				componentBackend("legacy", "greeter", "http", 1))
+			Expect(k8sClient.Update(ctx, current)).To(Succeed())
+
+			expectSoleOwner(reconcileOwners(ep), "Project", project)
+		})
+
+		It("leaves an agent-owned Endpoint to garbage collection once the agent is gone", func() {
+			project, agent := newProject("p-own-agent-gone"), newAgent("p-own-agent-gone", "billing-agent-gone")
+			ep := ownedByAgent(newEndpoint("ep-own-agent-gone", project.Name, clusterTypeRef("cet-own"),
+				agentBackend("agent", agent.Name, "a2a", 1)), agent.Name)
+			create(project, agent, ep)
+			expectSoleOwner(reconcileOwners(ep), "Agent", agent)
+
+			Expect(k8sClient.Delete(ctx, agent)).To(Succeed())
+			Eventually(func() bool {
+				return k8sClient.Get(ctx, client.ObjectKeyFromObject(agent), &openchoreov1alpha1.Agent{}) != nil
+			}).Should(BeTrue())
+
+			expectSoleOwner(reconcileOwners(ep), "Agent", agent)
+		})
+	})
+
 	Describe("admission", func() {
+		It("rejects an owning agent that is not every backend's agent", func() {
+			ep := ownedByAgent(newEndpoint("ep-own-cel-agents", "p-own-cel", clusterTypeRef("cet-own"),
+				agentBackend("agent", "billing-agent", "a2a", 1),
+				agentBackend("other", "support-triage", "a2a", 1)), "billing-agent")
+
+			err := k8sClient.Create(ctx, ep)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("spec.owner.agentName must be the agent every backend routes to"))
+		})
+
+		It("rejects an owning agent beside a backend that routes to a component", func() {
+			// A component of the agent's name is still not the agent.
+			ep := ownedByAgent(newEndpoint("ep-own-cel-agent-comp", "p-own-cel", clusterTypeRef("cet-own"),
+				agentBackend("agent", "billing-agent", "a2a", 1),
+				componentBackend("legacy", "billing-agent", "http", 1)), "billing-agent")
+
+			err := k8sClient.Create(ctx, ep)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("spec.owner.agentName must be the agent every backend routes to"))
+		})
+
+		It("rejects an owner that names a component and an agent", func() {
+			ep := ownedByAgent(ownedByComponent(newEndpoint("ep-own-cel-both", "p-own-cel", clusterTypeRef("cet-own"),
+				agentBackend("agent", "billing-agent", "a2a", 1)), "billing-agent"), "billing-agent")
+
+			err := k8sClient.Create(ctx, ep)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("spec.owner names a component or an agent, not both"))
+		})
+
 		It("rejects an owning release line without an owning component", func() {
 			ep := newEndpoint("ep-own-cel-nocomp", "p-own-cel", clusterTypeRef("cet-own"),
 				lineBackend("greeter", "greeter", testLineNext))

@@ -186,6 +186,16 @@ type AgentReleaseBindingStatus struct {
 	// +optional
 	Endpoints []EndpointURLStatus `json:"endpoints,omitempty"`
 
+	// EndpointsObservedGeneration is the generation whose rendered release endpoints
+	// was last computed from, as on a ReleaseBinding. It is recorded as soon as the
+	// release is rendered, before the binding waits on its connections and resource
+	// dependencies. When it matches the generation, an endpoint listed without a
+	// serviceURL has no Service from the AgentType, rather than one not reported yet,
+	// so an Endpoint routing to the agent can render its own. Zero while the binding
+	// renders nothing: before its first render, and when undeployed.
+	// +optional
+	EndpointsObservedGeneration int64 `json:"endpointsObservedGeneration,omitempty"`
+
 	// ConnectionTargets are the endpoints that the agent calls, in the order of the
 	// render context: model endpoints, MCP servers, other agents, then the
 	// workload's own dependencies.
