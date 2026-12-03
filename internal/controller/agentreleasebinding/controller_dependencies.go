@@ -77,7 +77,7 @@ func collectDependencies(binding *openchoreov1alpha1.AgentReleaseBinding, releas
 		deps = append(deps, dependency{
 			target:      target(t.Project, t.Component, "", t.ReleaseLine, t.Name, t.Visibility),
 			envBindings: t.EnvBindings,
-			role:        pipelinecontext.DependencyRoleTool,
+			role:        pipelinecontext.DependencyRoleMCP,
 			onBehalfOf:  onBehalfOf(t.OnBehalfOf),
 			tools:       t.Tools,
 		})
@@ -86,7 +86,7 @@ func collectDependencies(binding *openchoreov1alpha1.AgentReleaseBinding, releas
 		deps = append(deps, dependency{
 			target:      target(a.Project, "", a.Agent, a.ReleaseLine, a.Name, a.Visibility),
 			envBindings: a.EnvBindings,
-			role:        pipelinecontext.DependencyRoleSubAgent,
+			role:        pipelinecontext.DependencyRoleA2A,
 			onBehalfOf:  onBehalfOf(a.OnBehalfOf),
 		})
 	}

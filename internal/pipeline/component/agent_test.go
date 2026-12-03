@@ -100,7 +100,7 @@ func newAgentRenderInput(t *testing.T) *RenderInput {
 	}
 	pending := context.AgentDependencyItem{
 		Namespace: "acme", Project: "billing", Agent: "billing-agent", Endpoint: "a2a",
-		Visibility: "namespace", Role: context.DependencyRoleSubAgent, OnBehalfOf: "self", Tools: []string{},
+		Visibility: "namespace", Role: context.DependencyRoleA2A, OnBehalfOf: "self", Tools: []string{},
 		Audience: "acme/billing/billing-agent@development", EnvVars: []context.EnvVarEntry{},
 	}
 	resource := context.AgentResourceDependencyItem{
@@ -163,7 +163,7 @@ func TestRender_AgentContext(t *testing.T) {
 	assert.Equal(t, "Triage incoming support tickets.", data["prompt"])
 	assert.Equal(t, "skills/triage-rubric@sha256:1111", data["skill"])
 	assert.Equal(t, "acme/ai-platform/claude-proxy@development,acme/billing/billing-agent@development", data["audiences"])
-	assert.Equal(t, "model,subAgent", data["roles"])
+	assert.Equal(t, "model,a2a", data["roles"])
 	assert.Equal(t, "8080", data["resolvedPorts"], "an unresolved dependency has no targetPort")
 	assert.Equal(t, "billing-agent", data["a2a"])
 	assert.Equal(t, "http://claude-proxy.dp:8080", data["origin"])

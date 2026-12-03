@@ -53,7 +53,7 @@ func TestAgentContextJSON(t *testing.T) {
 		Dependencies: AgentDependencies{
 			Items: []AgentDependencyItem{
 				{Namespace: "acme", Project: "billing", Agent: "billing-agent", Endpoint: "a2a", Visibility: "namespace",
-					EnvVars: []EnvVarEntry{}, Role: DependencyRoleSubAgent, Audience: "acme/billing/billing-agent@development",
+					EnvVars: []EnvVarEntry{}, Role: DependencyRoleA2A, Audience: "acme/billing/billing-agent@development",
 					OnBehalfOf: "self", Tools: []string{}},
 			},
 			Resources: []AgentResourceDependencyItem{{

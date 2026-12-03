@@ -58,7 +58,7 @@ func TestCollectDependencies(t *testing.T) {
 
 	deps := collectDependencies(binding, release)
 	require.Len(t, deps, 4)
-	assert.Equal(t, []string{"model", "tool", "subAgent", ""}, []string{deps[0].role, deps[1].role, deps[2].role, deps[3].role},
+	assert.Equal(t, []string{"model", "mcp", "a2a", ""}, []string{deps[0].role, deps[1].role, deps[2].role, deps[3].role},
 		"model endpoints, MCP servers, other agents, then the workload's own")
 	assert.Equal(t, "customer-support", deps[1].target.Project, "a dependency without a project is in the agent's own")
 	assert.Equal(t, "self", deps[1].onBehalfOf, "onBehalfOf defaults to self")

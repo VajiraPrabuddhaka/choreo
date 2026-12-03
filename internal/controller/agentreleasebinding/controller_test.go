@@ -346,10 +346,10 @@ var _ = Describe("AgentReleaseBinding Controller", Ordered, func() {
 		Expect(credentials).To(HaveLen(3), "model endpoints, then MCP servers, then agents")
 		Expect(credentials[0]).To(HaveKeyWithValue("role", "model"))
 		Expect(credentials[0]).To(HaveKeyWithValue("audience", "default/ai-platform/claude-proxy@development"))
-		Expect(credentials[1]).To(HaveKeyWithValue("role", "tool"))
+		Expect(credentials[1]).To(HaveKeyWithValue("role", "mcp"))
 		Expect(credentials[1]).To(HaveKeyWithValue("onBehalfOf", "caller"))
 		Expect(credentials[1]["tools"]).To(ConsistOf("search_tickets", "get_ticket"))
-		Expect(credentials[2]).To(HaveKeyWithValue("role", "subAgent"))
+		Expect(credentials[2]).To(HaveKeyWithValue("role", "a2a"))
 		Expect(credentials[2]).To(HaveKeyWithValue("audience", "default/billing/billing-agent@development"))
 
 		var egress map[string]any
