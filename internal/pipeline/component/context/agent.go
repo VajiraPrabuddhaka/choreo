@@ -5,16 +5,20 @@ package context
 
 // The roles of an agent's dependencies, as dependencies.items[].role and
 // dependencies.resources[].role.
+//
+// The role of an entry under tools is the name of its list (tools.mcp gives mcp).
+// A list that is added under tools later gets a role of its own, so a type can
+// tell the lists apart, and can refuse a role that it does not know.
 const (
 	// DependencyRoleModel is a model: a Resource under models.resources, or a
 	// Component endpoint under models.endpoints.
 	DependencyRoleModel = "model"
 
-	// DependencyRoleTool is an MCP server under tools.mcp.
-	DependencyRoleTool = "tool"
+	// DependencyRoleMCP is an MCP server under tools.mcp.
+	DependencyRoleMCP = "mcp"
 
-	// DependencyRoleSubAgent is another Agent under tools.a2a.
-	DependencyRoleSubAgent = "subAgent"
+	// DependencyRoleA2A is another Agent under tools.a2a.
+	DependencyRoleA2A = "a2a"
 )
 
 // AgentContext is the template context that an Agent adds to that of a Component. The
@@ -196,7 +200,7 @@ type AgentDependencyItem struct {
 	// EnvVars are the env vars with the resolved address.
 	EnvVars []EnvVarEntry `json:"envVars"`
 
-	// Role is model, tool or subAgent, and empty for a dependency of the workload.
+	// Role is model, mcp or a2a, and empty for a dependency of the workload.
 	Role string `json:"role"`
 
 	// Audience is the target's own ID, <namespace>/<project>/<name>@<environment>. A
