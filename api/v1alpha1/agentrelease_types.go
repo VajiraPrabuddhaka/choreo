@@ -44,11 +44,10 @@ type AgentReleaseSpec struct {
 	// +kubebuilder:validation:XValidation:rule="self == oldSelf",message="spec.agent is immutable"
 	Agent AgentReleaseEntries `json:"agent,omitempty"`
 
-	// Skills are the skills of the agent, each pinned as an image with a digest.
+	// Workspace is the workspace of the agent, as the Agent wrote it.
 	// +optional
-	// +kubebuilder:validation:MaxItems=50
-	// +kubebuilder:validation:XValidation:rule="self == oldSelf",message="spec.skills is immutable"
-	Skills []AgentReleaseSkill `json:"skills,omitempty"`
+	// +kubebuilder:validation:XValidation:rule="self == oldSelf",message="spec.workspace is immutable"
+	Workspace AgentWorkspace `json:"workspace,omitempty"`
 }
 
 // AgentReleaseOwner identifies the agent an AgentRelease belongs to.
@@ -121,28 +120,6 @@ type AgentReleaseModelResource struct {
 	ResourceType string `json:"resourceType,omitempty"`
 }
 
-// AgentReleaseSkill is a skill of an Agent, pinned as an image with a digest.
-type AgentReleaseSkill struct {
-	// Name is the name of the skill.
-	// +kubebuilder:validation:Required
-	// +kubebuilder:validation:MinLength=1
-	Name string `json:"name"`
-
-	// Ref is the image that holds the skill's files, pinned by digest.
-	// +kubebuilder:validation:Required
-	// +kubebuilder:validation:MinLength=1
-	Ref string `json:"ref"`
-
-	// HasScripts is true when the skill has a scripts/ directory.
-	// +optional
-	HasScripts bool `json:"hasScripts,omitempty"`
-
-	// Source is the source that the Agent named, as it was when the skill was
-	// pinned.
-	// +kubebuilder:validation:Required
-	Source AgentSkillSource `json:"source"`
-}
-
 // AgentReleaseStatus defines the observed state of AgentRelease.
 type AgentReleaseStatus struct {
 }
@@ -156,7 +133,7 @@ type AgentReleaseStatus struct {
 
 // AgentRelease is the Schema for the agentreleases API. It is an immutable snapshot
 // of an Agent: the type, the traits, the parameters, the workload, the system prompt,
-// the models, the tools and the pinned skills. A binding renders an agent from it.
+// the models, the tools and the workspace. A binding renders an agent from it.
 type AgentRelease struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`

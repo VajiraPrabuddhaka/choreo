@@ -83,8 +83,9 @@ func agentFor(name string) *openchoreov1alpha1.Agent {
 					Ref: "llama-3-70b", EnvBindings: map[string]string{"baseUrl": "OPENAI_BASE_URL"},
 				}},
 			},
-			Workspace: &openchoreov1alpha1.AgentWorkspace{Skills: []openchoreov1alpha1.AgentSkill{{
-				Name: "refund-policy", Source: openchoreov1alpha1.AgentSkillSource{OCI: "registry.example/skills/refund-policy:2.0.1"},
+			Workspace: &openchoreov1alpha1.AgentWorkspace{Volumes: []openchoreov1alpha1.AgentWorkspaceVolume{{
+				Name: "refund-policy", Type: "skill",
+				Parameters: &runtime.RawExtension{Raw: []byte(`{"image":"registry.example/skills/refund-policy:2.0.1"}`)},
 			}}},
 		},
 	}
@@ -210,8 +211,11 @@ var _ = Describe("Agent Controller", Ordered, func() {
 		Expect(release.Spec.Agent.SystemPrompt).To(Equal("Triage incoming support tickets."))
 		Expect(release.Spec.Agent.Models.Resources).To(HaveLen(1))
 		Expect(release.Spec.Agent.Models.Resources[0].ResourceType).To(Equal("self-hosted-llm"))
-		Expect(release.Spec.Skills).To(HaveLen(1))
-		Expect(release.Spec.Skills[0].Ref).To(HavePrefix("registry.example/skills/refund-policy@sha256:"))
+		Expect(release.Spec.Workspace.Volumes).To(HaveLen(1))
+		Expect(release.Spec.Workspace.Volumes[0].Type).To(Equal("skill"))
+		Expect(string(release.Spec.Workspace.Volumes[0].Parameters.Raw)).To(
+			MatchJSON(`{"image":"registry.example/skills/refund-policy:2.0.1"}`),
+			"the release holds the volume as the Agent wrote it, and the control plane does not fetch it")
 		Expect(release.Spec.Workload.Endpoints["a2a"].Port).To(Equal(int32(8080)))
 		Expect(release.Spec.Workload.Endpoints["a2a"].EffectiveProtocol()).To(Equal(openchoreov1alpha1.EndpointProtocolA2A))
 
@@ -221,12 +225,11 @@ var _ = Describe("Agent Controller", Ordered, func() {
 		Expect(binding.Spec.Environment).To(Equal("development"))
 	})
 
-	It("cuts a new release when the Agent changes, and keeps the pin of an unchanged skill", func() {
+	It("cuts a new release when the Agent changes", func() {
 		key := types.NamespacedName{Name: "support-triage", Namespace: testNamespace}
 		a := &openchoreov1alpha1.Agent{}
 		Expect(k8sClient.Get(ctx, key, a)).To(Succeed())
 		first := a.Status.LatestRelease.Name
-		pins := skills.Calls()
 
 		Eventually(func() error {
 			if err := k8sClient.Get(ctx, key, a); err != nil {
@@ -245,7 +248,6 @@ var _ = Describe("Agent Controller", Ordered, func() {
 			}
 			return b.Spec.ReleaseName
 		}, timeout, interval).ShouldNot(Or(BeEmpty(), Equal(first)))
-		Expect(skills.Calls()).To(Equal(pins), "the skill's source did not change, so its pin is reused")
 	})
 
 	It("reports a missing type", func() {
@@ -254,16 +256,6 @@ var _ = Describe("Agent Controller", Ordered, func() {
 		Expect(k8sClient.Create(ctx, a)).To(Succeed())
 		Eventually(readyCondition("no-type"), timeout, interval).Should(
 			Satisfy(conditionWith(metav1.ConditionFalse, string(ReasonAgentTypeNotFound))))
-	})
-
-	It("reports a skill that cannot be pinned", func() {
-		a := agentFor("git-skill")
-		a.Spec.Workspace.Skills[0].Source = openchoreov1alpha1.AgentSkillSource{
-			Git: &openchoreov1alpha1.AgentSkillGitSource{URL: "https://github.com/acme/support-runbooks", Path: "skills/triage-rubric"},
-		}
-		Expect(k8sClient.Create(ctx, a)).To(Succeed())
-		Eventually(readyCondition("git-skill"), timeout, interval).Should(
-			Satisfy(conditionWith(metav1.ConditionFalse, string(ReasonSkillNotPinned))))
 	})
 
 	It("reports a missing model Resource", func() {

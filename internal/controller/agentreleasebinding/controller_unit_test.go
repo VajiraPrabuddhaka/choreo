@@ -44,11 +44,21 @@ func TestCollectDependencies(t *testing.T) {
 				{Project: "ai-platform", Component: "claude-proxy", Name: "anthropic", Visibility: "namespace"},
 			}},
 			Tools: openchoreov1alpha1.AgentTools{
-				A2A: []openchoreov1alpha1.AgentA2ATool{{Agent: "billing-agent", Name: "a2a", Visibility: "project"}},
-				MCP: []openchoreov1alpha1.AgentMCPTool{{
-					WorkloadConnection: openchoreov1alpha1.WorkloadConnection{Component: "zendesk-mcp", Name: "mcp", Visibility: "project"},
-					Tools:              []string{"get_ticket"},
-				}},
+				A2A: []openchoreov1alpha1.AgentA2ATool{
+					{Agent: &openchoreov1alpha1.AgentA2AAgentTarget{Name: "billing-agent", Endpoint: "a2a"}},
+					{Endpoint: &openchoreov1alpha1.AgentToolEndpointTarget{
+						Name: "billing-a2a", Visibility: openchoreov1alpha1.EndpointVisibilityNamespace,
+					}},
+				},
+				MCP: []openchoreov1alpha1.AgentMCPTool{
+					{
+						Component: &openchoreov1alpha1.AgentMCPComponentTarget{Name: "zendesk-mcp", Endpoint: "mcp"},
+						Tools:     []string{"get_ticket"},
+					},
+					{Endpoint: &openchoreov1alpha1.AgentToolEndpointTarget{
+						Name: "support-tools", Visibility: openchoreov1alpha1.EndpointVisibilityNamespace,
+					}},
+				},
 			},
 		},
 		Workload: openchoreov1alpha1.WorkloadTemplateSpec{Dependencies: &openchoreov1alpha1.WorkloadDependencies{
@@ -57,11 +67,14 @@ func TestCollectDependencies(t *testing.T) {
 	}}
 
 	deps := collectDependencies(binding, release)
-	require.Len(t, deps, 4)
-	assert.Equal(t, []string{"model", "mcp", "a2a", ""}, []string{deps[0].role, deps[1].role, deps[2].role, deps[3].role},
+	require.Len(t, deps, 4, "an MCP server or an agent behind an Endpoint is not a dependency yet")
+	assert.Equal(t,
+		[]dependencyKind{dependencyKindModel, dependencyKindMCP, dependencyKindA2A, dependencyKindWorkload},
+		[]dependencyKind{deps[0].kind, deps[1].kind, deps[2].kind, deps[3].kind},
 		"model endpoints, MCP servers, other agents, then the workload's own")
 	assert.Equal(t, "customer-support", deps[1].target.Project, "a dependency without a project is in the agent's own")
-	assert.Equal(t, "self", deps[1].onBehalfOf, "onBehalfOf defaults to self")
+	assert.Equal(t, openchoreov1alpha1.EndpointVisibilityProject, deps[1].target.Visibility,
+		"an MCP server of the agent's own project is consumed at project visibility")
 	assert.Equal(t, "billing-agent", deps[2].target.Agent)
 	assert.Empty(t, deps[2].target.Component)
 	assert.Equal(t, "development", deps[0].target.Environment)

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package agentrelease assembles the AgentRelease of an Agent: a frozen copy of the
-// type, the traits, the parameters, the workload, the entries and the pinned skills.
+// type, the traits, the parameters, the workload, the entries and the workspace.
 // It also reads the system prompt out of a workload file.
 package agentrelease
 
@@ -19,7 +19,7 @@ import (
 )
 
 // BuildInput holds what an AgentRelease freezes. The caller fetches the type, the
-// traits, the types of the model Resources and the pinned skills.
+// traits and the types of the model Resources.
 type BuildInput struct {
 	// Agent is the Agent to release.
 	Agent *openchoreov1alpha1.Agent
@@ -39,9 +39,6 @@ type BuildInput struct {
 	// ModelResourceTypes maps the name of each model Resource to the name of its
 	// ResourceType or ClusterResourceType.
 	ModelResourceTypes map[string]string
-
-	// Skills are the Agent's skills, pinned, in the order of the Agent.
-	Skills []openchoreov1alpha1.AgentReleaseSkill
 }
 
 // BuildSpec assembles the spec of the AgentRelease of an Agent.
@@ -86,8 +83,17 @@ func BuildSpec(in BuildInput) (*openchoreov1alpha1.AgentReleaseSpec, error) {
 		AgentProfile: buildProfile(in.Agent),
 		Workload:     *workload.DeepCopy(),
 		Agent:        entries,
-		Skills:       in.Skills,
+		Workspace:    workspaceOf(in.Agent),
 	}, nil
+}
+
+// workspaceOf returns a copy of the workspace of an Agent, which is empty when the
+// Agent has none.
+func workspaceOf(agent *openchoreov1alpha1.Agent) openchoreov1alpha1.AgentWorkspace {
+	if agent.Spec.Workspace == nil {
+		return openchoreov1alpha1.AgentWorkspace{}
+	}
+	return *agent.Spec.Workspace.DeepCopy()
 }
 
 // WorkloadOf returns the workload of an Agent: its inline spec.workload, or, for an
@@ -167,9 +173,10 @@ func buildProfile(agent *openchoreov1alpha1.Agent) *openchoreov1alpha1.Component
 	}
 }
 
-// buildEntries freezes the system prompt, the models and the tools of the Agent. The
-// system prompt is read from its workload file when it names one, and each model
-// Resource carries the type of its Resource.
+// buildEntries freezes the system prompt, the model Resources and the tools of the
+// Agent. The system prompt is read from its workload file when it names one, and each
+// model Resource carries the type of its Resource. The model Endpoints are not frozen
+// yet: a release takes them once an Endpoint publishes the outputs that they bind.
 func buildEntries(agent *openchoreov1alpha1.Agent, built *openchoreov1alpha1.Workload,
 	resourceTypes map[string]string) (openchoreov1alpha1.AgentReleaseEntries, error) {
 	systemPrompt, err := ResolveSystemPrompt(agent, built)
@@ -183,9 +190,6 @@ func buildEntries(agent *openchoreov1alpha1.Agent, built *openchoreov1alpha1.Wor
 				WorkloadResourceDependency: *r.DeepCopy(),
 				ResourceType:               resourceTypes[r.Ref],
 			})
-		}
-		for _, e := range models.Endpoints {
-			entries.Models.Endpoints = append(entries.Models.Endpoints, *e.DeepCopy())
 		}
 	}
 	if agent.Spec.Tools != nil {

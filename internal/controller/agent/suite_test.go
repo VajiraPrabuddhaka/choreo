@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"runtime"
-	"strings"
-	"sync"
 	"testing"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -24,7 +22,6 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
-	"github.com/openchoreo/openchoreo/internal/agentskill"
 	"github.com/openchoreo/openchoreo/internal/controller"
 	// +kubebuilder:scaffold:imports
 )
@@ -37,35 +34,6 @@ var k8sClient client.Client
 var testEnv *envtest.Environment
 var ctx context.Context
 var cancel context.CancelFunc
-
-// skills is the skill resolver of the controller under test. It pins an OCI reference
-// to a made-up digest and refuses a Git source, without a registry.
-var skills = &fakeSkillResolver{}
-
-type fakeSkillResolver struct {
-	mu    sync.Mutex
-	calls int
-}
-
-func (f *fakeSkillResolver) Pin(_ context.Context, source openchoreov1alpha1.AgentSkillSource) (agentskill.Pin, error) {
-	if source.Git != nil {
-		return agentskill.Pin{}, fmt.Errorf("%w: pinning a skill from Git is not implemented yet", agentskill.ErrSourceNotSupported)
-	}
-	f.mu.Lock()
-	f.calls++
-	f.mu.Unlock()
-	repo, _, _ := strings.Cut(source.OCI, ":")
-	return agentskill.Pin{
-		Ref:        repo + "@sha256:" + strings.Repeat("a", 64),
-		HasScripts: strings.Contains(source.OCI, "scripts"),
-	}, nil
-}
-
-func (f *fakeSkillResolver) Calls() int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.calls
-}
 
 func TestControllers(t *testing.T) {
 	RegisterFailHandler(Fail)
@@ -115,9 +83,8 @@ var _ = BeforeSuite(func() {
 	Expect(err).NotTo(HaveOccurred())
 	Expect(controller.SetupSharedIndexes(ctx, mgr)).To(Succeed())
 	Expect((&Reconciler{
-		Client:        mgr.GetClient(),
-		Scheme:        mgr.GetScheme(),
-		SkillResolver: skills,
+		Client: mgr.GetClient(),
+		Scheme: mgr.GetScheme(),
 	}).SetupWithManager(mgr)).To(Succeed())
 	go func() {
 		defer GinkgoRecover()

@@ -27,16 +27,16 @@ spec:
       parameters:
         agentId: ${metadata.agentNamespace + "/" + metadata.projectName + "/" + metadata.agentName + "@" + metadata.environmentName}
   preRenderValidations:
-    - rule: ${agent.systemPrompt != "" && size(skills.items) == 1}
-      message: "needs a prompt and one skill"
+    - rule: ${agent.systemPrompt != "" && size(workspace.volumes) == 1}
+      message: "needs a prompt and one workspace volume"
     - rule: ${agent.tools.mcp.all(t, size(t.tools) > 0)}
       message: "every MCP entry lists its tools"
     - rule: ${workload.endpoints.exists(name, ep, ep.protocol == "A2A")}
       message: "needs an A2A endpoint"
   postRenderValidations:
     - target: {group: "", version: v1, kind: ConfigMap}
-      rule: ${skills.items.exists(s, s.ref == resource.data.skill)}
-      message: "the ConfigMap names a pinned skill"
+      rule: ${workspace.volumes.exists(v, v.type == "skill" && v.parameters.image == resource.data.skill)}
+      message: "the ConfigMap names a skill of the workspace"
   resources:
     - id: config
       template:
@@ -47,16 +47,19 @@ spec:
           namespace: ${metadata.namespace}
         data:
           prompt: ${agent.systemPrompt}
-          skill: ${skills.items[0].ref}
-          audiences: ${dependencies.items.map(d, d.audience).join(",")}
-          roles: ${dependencies.items.map(d, d.role).join(",")}
-          resolvedPorts: ${dependencies.items.filter(d, has(d.targetPort)).map(d, string(int(d.targetPort))).join(",")}
-          a2a: ${dependencies.items.filter(d, has(d.agent)).map(d, d.agent).join(",")}
-          origin: ${dependencies.items[0].url.origin}
+          skill: ${workspace.volumes[0].parameters.image}
+          audiences: ${(agent.models.endpoints.map(m, m.audience) + agent.tools.mcp.map(t, t.audience) + agent.tools.a2a.map(a, a.audience)).join(",")}
+          resolvedPorts: ${agent.models.endpoints.filter(m, has(m.targetPort)).map(m, string(int(m.targetPort))).join(",")}
+          unresolved: ${agent.tools.a2a.filter(a, !has(a.url)).map(a, a.agent + "/" + a.endpoint).join(",")}
+          origin: ${agent.models.endpoints[0].url.origin}
+          mcp: ${agent.tools.mcp.map(t, t.url.origin + t.url.path + "#" + t.tools.join("+")).join(",")}
           modelResourceType: ${agent.models.resources[0].resourceType}
-          resourceAudience: ${dependencies.resources[0].audience}
-          resourceOutput: ${dependencies.resources[0].outputs.baseUrl}
+          readyModels: ${agent.models.resources.filter(r, r.ready).map(r, r.audience + "=" + r.outputs.baseUrl).join(",")}
+          pendingModels: ${agent.models.resources.filter(r, !r.ready).map(r, r.ref + ":" + string(size(r.outputs))).join(",")}
+          ownItems: ${dependencies.items.map(d, d.component + "/" + d.endpoint + "@" + d.audience + ":" + string(int(d.targetPort))).join(",")}
+          ownResources: ${dependencies.resources.map(r, r.ref + "=" + r.outputs.dsn).join(",")}
           envCount: ${string(size(dependencies.envVars))}
+          envNames: ${dependencies.toContainerEnvs().map(e, e.name).join(",")}
           a2aPorts: ${workload.endpoints.transformList(name, ep, ep.protocol == "A2A", string(int(ep.port))).join(",")}
 `
 
@@ -90,27 +93,75 @@ func newAgentRenderInput(t *testing.T) *RenderInput {
 	md.ProjectName = "customer-support"
 	md.EnvironmentName = "development"
 
-	resolved := context.AgentDependencyItem{
-		Namespace: "acme", Project: "ai-platform", Component: "claude-proxy", Endpoint: "anthropic",
-		Visibility: "namespace", Role: context.DependencyRoleModel, OnBehalfOf: "self", Tools: []string{},
-		Audience:   "acme/ai-platform/claude-proxy@development",
-		EnvVars:    []context.EnvVarEntry{{Name: "ANTHROPIC_BASE_URL", Value: "http://claude-proxy.dp:8080"}},
-		TargetPort: 8080,
-		URL:        &context.DependencyURL{Scheme: "http", Origin: "http://claude-proxy.dp:8080"},
-	}
-	pending := context.AgentDependencyItem{
-		Namespace: "acme", Project: "billing", Agent: "billing-agent", Endpoint: "a2a",
-		Visibility: "namespace", Role: context.DependencyRoleA2A, OnBehalfOf: "self", Tools: []string{},
-		Audience: "acme/billing/billing-agent@development", EnvVars: []context.EnvVarEntry{},
-	}
-	resource := context.AgentResourceDependencyItem{
-		ResourceDependencyItem: context.ResourceDependencyItem{
-			Ref:     "llama-3-70b",
-			EnvVars: []context.EnvVarEntry{{Name: "OPENAI_BASE_URL", Value: "http://llama:8000/v1"}},
+	model := context.AgentModelEndpointData{
+		Project: "ai-platform", Component: "claude-proxy", Endpoint: "anthropic", Visibility: "namespace",
+		EnvBindings: context.ConnectionEnvBindingsData{Address: "ANTHROPIC_BASE_URL"},
+		ResolvedEndpoint: context.ResolvedEndpoint{
+			Namespace:  "acme",
+			Audience:   "acme/ai-platform/claude-proxy@development",
+			EnvVars:    []context.EnvVarEntry{{Name: "ANTHROPIC_BASE_URL", Value: "http://claude-proxy.dp:8080"}},
+			TargetPort: 8080,
+			URL:        &context.DependencyURL{Scheme: "http", Origin: "http://claude-proxy.dp:8080"},
 		},
-		Role:     context.DependencyRoleModel,
-		Audience: "acme/customer-support/llama-3-70b@development",
-		Outputs:  map[string]string{"baseUrl": "http://llama:8000/v1"},
+	}
+	mcp := context.AgentMCPToolData{
+		Project: "support-platform", Component: "zendesk-mcp", Endpoint: "mcp", Visibility: "namespace",
+		EnvBindings: context.ConnectionEnvBindingsData{Address: "ZENDESK_MCP_URL"},
+		Tools:       []string{"search_tickets"},
+		ResolvedEndpoint: context.ResolvedEndpoint{
+			Namespace:  "acme",
+			Audience:   "acme/support-platform/zendesk-mcp@development",
+			EnvVars:    []context.EnvVarEntry{{Name: "ZENDESK_MCP_URL", Value: "http://zendesk-mcp.dp:9000/mcp"}},
+			TargetPort: 9000,
+			URL:        &context.DependencyURL{Scheme: "http", Origin: "http://zendesk-mcp.dp:9000", Path: "/mcp"},
+		},
+	}
+	// An agent that does not resolve yet: the entry is there, without its address.
+	pending := context.AgentA2AToolData{
+		Project: "billing", Agent: "billing-agent", Endpoint: "a2a", Visibility: "namespace",
+		ResolvedEndpoint: context.ResolvedEndpoint{
+			Namespace: "acme", Audience: "acme/billing/billing-agent@development", EnvVars: []context.EnvVarEntry{},
+		},
+	}
+	readyModel := context.AgentModelResourceData{
+		Ref: "llama-3-70b", ResourceType: "self-hosted-llm",
+		EnvBindings:  map[string]string{"baseUrl": "OPENAI_BASE_URL"},
+		Ready:        true,
+		Audience:     "acme/customer-support/llama-3-70b@development",
+		Outputs:      map[string]string{"baseUrl": "http://llama:8000/v1"},
+		EnvVars:      []context.EnvVarEntry{{Name: "OPENAI_BASE_URL", Value: "http://llama:8000/v1"}},
+		VolumeMounts: []context.VolumeMountEntry{}, Volumes: []context.VolumeEntry{},
+	}
+	// A model Resource that is not ready: the entry is there, without its outputs.
+	pendingModel := context.AgentModelResourceData{
+		Ref: "mistral-large", ResourceType: "self-hosted-llm",
+		Audience: "acme/customer-support/mistral-large@development",
+		Outputs:  map[string]string{}, EnvVars: []context.EnvVarEntry{},
+		VolumeMounts: []context.VolumeMountEntry{}, Volumes: []context.VolumeEntry{},
+	}
+	// The workload's own dependencies, which are all that dependencies.items and
+	// dependencies.resources hold.
+	ownItem := context.AgentDependencyItem{
+		Project: "customer-support", Component: "ticket-db-proxy", Endpoint: "sql", Visibility: "project",
+		ResolvedEndpoint: context.ResolvedEndpoint{
+			Namespace:  "acme",
+			Audience:   "acme/customer-support/ticket-db-proxy@development",
+			EnvVars:    []context.EnvVarEntry{{Name: "TICKET_DB_URL", Value: "http://ticket-db-proxy.dp:5432"}},
+			TargetPort: 5432,
+			URL:        &context.DependencyURL{Scheme: "http", Origin: "http://ticket-db-proxy.dp:5432"},
+		},
+	}
+	ownResource := context.AgentResourceDependencyItem{
+		ResourceDependencyItem: context.ResourceDependencyItem{
+			Ref:     "ticket-cache",
+			EnvVars: []context.EnvVarEntry{{Name: "CACHE_DSN", Value: "redis://cache:6379"}},
+		},
+		Audience: "acme/customer-support/ticket-cache@development",
+		Outputs:  map[string]string{"dsn": "redis://cache:6379"},
+	}
+	connection := func(project, component, endpoint string, envVars []context.EnvVarEntry) context.ConnectionItem {
+		return context.ConnectionItem{Namespace: "acme", Project: project, Component: component, Endpoint: endpoint,
+			Visibility: "namespace", EnvVars: envVars}
 	}
 
 	return &RenderInput{
@@ -124,29 +175,39 @@ func newAgentRenderInput(t *testing.T) *RenderInput {
 				"metrics": {Protocol: v1alpha1.EndpointProtocolHTTP, Port: 9090},
 			},
 		}}},
-		Environment:             &v1alpha1.Environment{},
-		DataPlane:               &v1alpha1.DataPlane{},
-		Metadata:                md,
-		DependencyItems:         []context.ConnectionItem{resolved.ConnectionItem(), pending.ConnectionItem()},
-		ResourceDependencyItems: []context.ResourceDependencyItem{resource.ResourceDependencyItem},
+		Environment: &v1alpha1.Environment{},
+		DataPlane:   &v1alpha1.DataPlane{},
+		Metadata:    md,
+		// Every dependency reaches the merged lists, those of the models and tools included.
+		DependencyItems: []context.ConnectionItem{
+			connection(model.Project, model.Component, model.Endpoint, model.EnvVars),
+			connection(mcp.Project, mcp.Component, mcp.Endpoint, mcp.EnvVars),
+			connection(pending.Project, pending.Agent, pending.Endpoint, pending.EnvVars),
+			connection(ownItem.Project, ownItem.Component, ownItem.Endpoint, ownItem.EnvVars),
+		},
+		ResourceDependencyItems: []context.ResourceDependencyItem{
+			{Ref: readyModel.Ref, EnvVars: readyModel.EnvVars},
+			ownResource.ResourceDependencyItem,
+		},
 		AgentContext: &context.AgentContext{
 			Metadata: context.AgentMetadata{AgentName: "support-triage", AgentNamespace: "acme"},
 			Agent: context.AgentData{
 				SystemPrompt: "Triage incoming support tickets.",
 				Models: context.AgentModelsData{
-					Resources: []context.AgentModelResourceData{{Ref: "llama-3-70b", ResourceType: "self-hosted-llm"}},
-					Endpoints: []context.AgentModelEndpointData{},
+					Resources: []context.AgentModelResourceData{readyModel, pendingModel},
+					Endpoints: []context.AgentModelEndpointData{model},
 				},
 				Tools: context.AgentToolsData{
-					MCP: []context.AgentMCPToolData{{Project: "support-platform", Component: "zendesk-mcp", Name: "mcp",
-						Visibility: "namespace", Tools: []string{"search_tickets"}, OnBehalfOf: "caller"}},
-					A2A: []context.AgentA2AToolData{},
+					MCP: []context.AgentMCPToolData{mcp},
+					A2A: []context.AgentA2AToolData{pending},
 				},
 			},
-			Skills: context.SkillsData{Items: []context.SkillData{{Name: "triage-rubric", Ref: "skills/triage-rubric@sha256:1111"}}},
+			Workspace: context.WorkspaceData{Volumes: []context.WorkspaceVolumeData{{
+				Name: "triage-rubric", Type: "skill", Parameters: map[string]any{"image": "skills/triage-rubric@sha256:1111"},
+			}}},
 			Dependencies: context.AgentDependencies{
-				Items:     []context.AgentDependencyItem{resolved, pending},
-				Resources: []context.AgentResourceDependencyItem{resource},
+				Items:     []context.AgentDependencyItem{ownItem},
+				Resources: []context.AgentResourceDependencyItem{ownResource},
 			},
 		},
 	}
@@ -162,15 +223,23 @@ func TestRender_AgentContext(t *testing.T) {
 	data := cm.Resource["data"].(map[string]any)
 	assert.Equal(t, "Triage incoming support tickets.", data["prompt"])
 	assert.Equal(t, "skills/triage-rubric@sha256:1111", data["skill"])
-	assert.Equal(t, "acme/ai-platform/claude-proxy@development,acme/billing/billing-agent@development", data["audiences"])
-	assert.Equal(t, "model,a2a", data["roles"])
-	assert.Equal(t, "8080", data["resolvedPorts"], "an unresolved dependency has no targetPort")
-	assert.Equal(t, "billing-agent", data["a2a"])
+	assert.Equal(t, "acme/ai-platform/claude-proxy@development,acme/support-platform/zendesk-mcp@development,"+
+		"acme/billing/billing-agent@development", data["audiences"], "an entry under agent holds its audience")
+	assert.Equal(t, "8080", data["resolvedPorts"])
+	assert.Equal(t, "billing-agent/a2a", data["unresolved"], "an entry that does not resolve yet has no url")
 	assert.Equal(t, "http://claude-proxy.dp:8080", data["origin"])
+	assert.Equal(t, "http://zendesk-mcp.dp:9000/mcp#search_tickets", data["mcp"],
+		"an MCP entry holds its address next to the tools that the Agent lists")
 	assert.Equal(t, "self-hosted-llm", data["modelResourceType"])
-	assert.Equal(t, "acme/customer-support/llama-3-70b@development", data["resourceAudience"])
-	assert.Equal(t, "http://llama:8000/v1", data["resourceOutput"])
-	assert.Equal(t, "2", data["envCount"], "dependencies.envVars stays the merged list of the component context")
+	assert.Equal(t, "acme/customer-support/llama-3-70b@development=http://llama:8000/v1", data["readyModels"])
+	assert.Equal(t, "mistral-large:0", data["pendingModels"], "a model Resource that is not ready stays, without outputs")
+	assert.Equal(t, "ticket-db-proxy/sql@acme/customer-support/ticket-db-proxy@development:5432", data["ownItems"],
+		"dependencies.items holds the workload's own dependencies alone")
+	assert.Equal(t, "ticket-cache=redis://cache:6379", data["ownResources"],
+		"dependencies.resources holds the workload's own Resources alone")
+	assert.Equal(t, "5", data["envCount"], "dependencies.envVars stays the merged list of every dependency")
+	assert.Equal(t, "ANTHROPIC_BASE_URL,ZENDESK_MCP_URL,TICKET_DB_URL,OPENAI_BASE_URL,CACHE_DSN", data["envNames"],
+		"toContainerEnvs gives the env vars of the models and the tools too")
 	assert.Equal(t, "8080", data["a2aPorts"], "a type finds the A2A endpoint by its protocol, whatever its name")
 
 	md := out.Context["metadata"].(map[string]any)
@@ -197,12 +266,12 @@ func TestRender_AgentContextRules(t *testing.T) {
 
 	t.Run("a post-render rule reads the agent context", func(t *testing.T) {
 		input := newAgentRenderInput(t)
-		input.AgentContext.Skills.Items[0].Ref = "skills/other@sha256:2222"
+		input.AgentContext.Workspace.Volumes[0].Parameters["image"] = "skills/other@sha256:2222"
 		input.ComponentType.Spec.Resources[0].Template.Raw = []byte(`{"apiVersion":"v1","kind":"ConfigMap",
 			"metadata":{"name":"${metadata.name}"},"data":{"skill":"unpinned"}}`)
 		_, err := NewPipeline().Render(t.Context(), input)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "the ConfigMap names a pinned skill")
+		assert.Contains(t, err.Error(), "the ConfigMap names a skill of the workspace")
 	})
 
 	t.Run("a trait reads the Agent's metadata", func(t *testing.T) {

@@ -138,7 +138,6 @@ func conformance(t *testing.T, dir, out string, run conformanceRun, cluster clus
 		AgentType:          openchoreov1alpha1.AgentReleaseAgentType{Kind: openchoreov1alpha1.AgentTypeRefKindClusterAgentType, Name: cat.Name, Spec: cat.Spec.ToAgentTypeSpec()},
 		ClusterTraits:      clusterTraits,
 		ModelResourceTypes: modelResourceTypes(prototypeContext.AgentContext),
-		Skills:             pinnedSkills(t, agent, prototypeContext.AgentContext),
 	})
 	require.NoError(t, err)
 	release := &openchoreov1alpha1.AgentRelease{
@@ -158,16 +157,12 @@ func conformance(t *testing.T, dir, out string, run conformanceRun, cluster clus
 		Name: agent.Spec.Owner.ProjectName, Namespace: designNamespace, UID: types.UID(designUID("Project", agent.Spec.Owner.ProjectName))}}
 
 	// The dependencies, as the prototype resolved them.
-	var deps struct {
-		Items     []pipelinecontext.AgentDependencyItem         `json:"items"`
-		Resources []pipelinecontext.AgentResourceDependencyItem `json:"resources"`
-	}
-	strictJSON(t, prototypeContext.AgentContext["dependencies"], &deps)
+	deps, resources := prototypeDependencies(t, prototypeContext.AgentContext["dependencies"], binding, release)
 
 	metadata := buildMetadataContext(metadataInput{release: release, agent: agent, project: project, dataPlane: dataPlane, environment: environment})
 	input := buildRenderInput(renderSource{
 		binding: binding, release: release, environment: environment, dataPlane: dataPlane,
-		metadata: metadata, items: deps.Items, resources: deps.Resources,
+		metadata: metadata, deps: deps, resources: resources,
 	})
 
 	// The context this controller adds is the context the prototype added.
@@ -254,6 +249,57 @@ func designDataPlane(t *testing.T, dir string, objects map[string]map[string]any
 	return dp
 }
 
+// prototypeDependencies returns the dependencies of the release with what the prototype
+// resolved for them. The prototype holds every endpoint dependency in one list, in the
+// order the controller collects them, and every ready Resource in another.
+func prototypeDependencies(t *testing.T, prototype any, binding *openchoreov1alpha1.AgentReleaseBinding,
+	release *openchoreov1alpha1.AgentRelease) ([]resolvedDependency, []resolvedResource) {
+	var resolved struct {
+		Items []struct {
+			pipelinecontext.ResolvedEndpoint
+			Project    string   `json:"project"`
+			Component  string   `json:"component"`
+			Agent      string   `json:"agent"`
+			Endpoint   string   `json:"endpoint"`
+			Visibility string   `json:"visibility"`
+			Role       string   `json:"role"`
+			Tools      []string `json:"tools"`
+		} `json:"items"`
+		Resources []struct {
+			pipelinecontext.AgentResourceDependencyItem
+			Role string `json:"role"`
+		} `json:"resources"`
+	}
+	strictJSON(t, prototype, &resolved)
+
+	collected := collectDependencies(binding, release)
+	require.Len(t, resolved.Items, len(collected), "the prototype resolved the dependencies that the controller collects")
+	deps := make([]resolvedDependency, 0, len(collected))
+	for i, d := range collected {
+		require.Equal(t, d.target.Endpoint, resolved.Items[i].Endpoint)
+		deps = append(deps, resolvedDependency{dependency: d, endpoint: resolved.Items[i].ResolvedEndpoint})
+	}
+
+	ready := map[string]*pipelinecontext.AgentResourceDependencyItem{}
+	for i := range resolved.Resources {
+		ready[resolved.Resources[i].Ref] = &resolved.Resources[i].AgentResourceDependencyItem
+	}
+	var resources []resolvedResource
+	add := func(d resourceDependency) {
+		r := resolvedResource{resourceDependency: d,
+			audience: agentID(binding.Namespace, binding.Spec.Owner.ProjectName, d.dep.Ref, binding.Spec.Environment)}
+		r.item = ready[d.dep.Ref]
+		resources = append(resources, r)
+	}
+	for _, m := range release.Spec.Agent.Models.Resources {
+		add(resourceDependency{dep: m.WorkloadResourceDependency, model: true, resourceType: m.ResourceType})
+	}
+	for _, d := range release.Spec.Workload.GetDependencyResources() {
+		add(resourceDependency{dep: d})
+	}
+	return deps, resources
+}
+
 // modelResourceTypes returns the type of each model Resource, which the prototype set
 // on agent.models.resources.
 func modelResourceTypes(agentContext map[string]any) map[string]string {
@@ -263,25 +309,6 @@ func modelResourceTypes(agentContext map[string]any) map[string]string {
 	for _, r := range resources {
 		m := r.(map[string]any)
 		out[m["ref"].(string)] = m["resourceType"].(string)
-	}
-	return out
-}
-
-// pinnedSkills returns the skills of the Agent with the pins the prototype used.
-func pinnedSkills(t *testing.T, agent *openchoreov1alpha1.Agent, agentContext map[string]any) []openchoreov1alpha1.AgentReleaseSkill {
-	var skills struct {
-		Items []pipelinecontext.SkillData `json:"items"`
-	}
-	strictJSON(t, agentContext["skills"], &skills)
-	byName := map[string]pipelinecontext.SkillData{}
-	for _, s := range skills.Items {
-		byName[s.Name] = s
-	}
-	out := make([]openchoreov1alpha1.AgentReleaseSkill, 0, len(agent.Spec.Workspace.Skills))
-	for _, s := range agent.Spec.Workspace.Skills {
-		pin, ok := byName[s.Name]
-		require.True(t, ok, "no pin for skill %s", s.Name)
-		out = append(out, openchoreov1alpha1.AgentReleaseSkill{Name: s.Name, Ref: pin.Ref, HasScripts: pin.HasScripts, Source: s.Source})
 	}
 	return out
 }

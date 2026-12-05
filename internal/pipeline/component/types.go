@@ -92,7 +92,7 @@ type RenderInput struct {
 	PreviousDataPlaneResources []map[string]any
 
 	// AgentContext is the context that an Agent adds to that of a Component: agent.*,
-	// skills.*, metadata.agentName and metadata.agentNamespace, and the agent fields of
+	// workspace.*, metadata.agentName and metadata.agentNamespace, and the agent fields of
 	// dependencies.items and dependencies.resources. It is merged into the component
 	// context before any rule or template is evaluated, and its metadata into the context
 	// of each trait.

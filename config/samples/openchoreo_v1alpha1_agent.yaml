@@ -29,27 +29,34 @@ spec:
       orders tool, and never change an order.
   parameters:
     maxTurns: 15
+  # The model is served by the Endpoint gpt-4o of the ai-platform project. Each key of
+  # envBindings is an output of that Endpoint, and its value is the env var that
+  # receives it.
   models:
     endpoints:
-      - project: ai-platform
-        component: llm-proxy
-        name: openai
+      - ref: gpt-4o
+        project: ai-platform
         visibility: namespace
         envBindings:
-          address: OPENAI_BASE_URL
+          provider: MODEL_PROVIDER
+          model: MODEL_NAME
+          baseUrl: OPENAI_BASE_URL
   tools:
     mcp:
-      - component: orders-mcp
-        name: mcp
-        visibility: project
+      - component:
+          name: orders-mcp
+          endpoint: mcp
         envBindings:
           address: ORDERS_MCP_URL
         tools: [get_order, list_orders]
+  # The files and folders that the agent works with. The AgentType gives each type
+  # its meaning, and has the data plane fetch and mount the volume.
   workspace:
-    skills:
+    volumes:
       - name: order-faq
-        source:
-          oci: ghcr.io/openchoreo/samples/skills/order-faq:1.0.0
+        type: skill
+        parameters:
+          image: ghcr.io/openchoreo/samples/skills/order-faq:1.0.0
 ---
 # An Agent that reads its system prompt from a file of its workload, such as the
 # prompt.md next to the agent's code. The YAML frontmatter of the file is removed,

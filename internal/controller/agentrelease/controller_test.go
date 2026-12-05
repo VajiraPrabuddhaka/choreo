@@ -48,11 +48,10 @@ var _ = Describe("AgentRelease Controller", func() {
 							Container: openchoreov1alpha1.Container{Image: "registry.example/agent@sha256:0123"},
 						},
 						Agent: openchoreov1alpha1.AgentReleaseEntries{SystemPrompt: "Triage tickets."},
-						Skills: []openchoreov1alpha1.AgentReleaseSkill{{
-							Name:   "triage-rubric",
-							Ref:    "registry.example/skills/triage-rubric@sha256:1111",
-							Source: openchoreov1alpha1.AgentSkillSource{OCI: "registry.example/skills/triage-rubric:v1"},
-						}},
+						Workspace: openchoreov1alpha1.AgentWorkspace{Volumes: []openchoreov1alpha1.AgentWorkspaceVolume{{
+							Name: "triage-rubric", Type: "skill",
+							Parameters: &runtime.RawExtension{Raw: []byte(`{"image":"registry.example/skills/triage-rubric@sha256:1111"}`)},
+						}}},
 					},
 				}
 				Expect(k8sClient.Create(ctx, release)).To(Succeed())

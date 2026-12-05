@@ -34,13 +34,13 @@ preRenderValidations:
     message: "needs a prompt and a model"
   - rule: ${agent.models.resources.all(r, r.resourceType == "self-hosted-llm") && agent.tools.mcp.all(t, size(t.tools) > 0)}
     message: "allowed models and tool lists"
-  - rule: ${skills.items.all(s, !s.hasScripts) && agent.tools.a2a.all(a, a.onBehalfOf == "self")}
-    message: "no scripts, no caller mode for agents"
+  - rule: ${workspace.volumes.all(v, v.type == "skill" && has(v.parameters.image)) && agent.tools.a2a.all(a, a.visibility == "project")}
+    message: "skill volumes with an image only, agents of the project only"
   - rule: ${workload.endpoints.exists(name, ep, ep.protocol == "A2A")}
     message: "needs an A2A endpoint"
 postRenderValidations:
   - target: {group: apps, version: v1, kind: Deployment}
-    rule: ${resource.metadata.name == metadata.name && dependencies.items.all(d, d.audience != "")}
+    rule: ${resource.metadata.name == metadata.name && agent.tools.mcp.all(t, t.audience != "") && dependencies.items.all(d, d.audience != "")}
     message: "the agent's own Deployment"
 resources:
   - id: deployment
@@ -70,10 +70,13 @@ resources:
         name: ${metadata.name}-egress
       spec:
         egress: |
-          ${dependencies.items.filter(d, has(d.targetPort)).map(d, {
-              "to": [{"podSelector": {"matchLabels": has(d.agent) ? {"openchoreo.dev/agent": d.agent} : {"openchoreo.dev/component": d.component}}}],
-              "ports": [{"protocol": "TCP", "port": d.targetPort}]})
-            + dependencies.resources.map(r, {"to": [{"podSelector": {"matchLabels": {"openchoreo.dev/resource": r.ref}}}]})}
+          ${(agent.models.endpoints.filter(m, has(m.targetPort)).map(m, {"pods": {"openchoreo.dev/component": m.component}, "port": m.targetPort})
+              + agent.tools.mcp.filter(t, has(t.targetPort)).map(t, {"pods": {"openchoreo.dev/component": t.component}, "port": t.targetPort})
+              + agent.tools.a2a.filter(a, has(a.targetPort)).map(a, {"pods": {"openchoreo.dev/agent": a.agent}, "port": a.targetPort})
+              + dependencies.items.filter(d, has(d.targetPort)).map(d, {"pods": {"openchoreo.dev/component": d.component}, "port": d.targetPort}))
+            .map(target, {"to": [{"podSelector": {"matchLabels": target.pods}}], "ports": [{"protocol": "TCP", "port": target.port}]})
+            + (agent.models.resources.filter(r, r.ready).map(r, r.ref) + dependencies.resources.map(r, r.ref))
+              .map(ref, {"to": [{"podSelector": {"matchLabels": {"openchoreo.dev/resource": ref}}}]})}
   - id: prompt
     template:
       apiVersion: v1
@@ -82,9 +85,10 @@ resources:
         name: ${metadata.name}-prompt
       data:
         system-prompt.md: ${agent.systemPrompt}
-        origins: ${dependencies.items.filter(d, has(d.url)).map(d, d.url.origin).join(",")}
-        roles: ${dependencies.items.map(d, d.role + ":" + d.onBehalfOf).join(",")}
-        outputs: ${dependencies.resources.map(r, r.audience + "=" + r.outputs.baseUrl).join(",")}
+        origins: ${agent.tools.mcp.filter(t, has(t.url)).map(t, t.url.origin + t.url.path).join(",")}
+        endpoints: ${agent.tools.a2a.map(a, a.agent + "/" + a.endpoint + ":" + a.audience).join(",")}
+        models: ${agent.models.resources.filter(r, r.ready).map(r, r.audience + "=" + r.outputs.baseUrl).join(",")}
+        outputs: ${dependencies.resources.map(r, r.audience + "=" + r.outputs.dsn).join(",")}
         a2a: ${workload.endpoints.?a2a.?protocol.orValue("")}
 `
 
@@ -114,6 +118,18 @@ func TestValidateAgentTypeSpec_RefusesUnknownContext(t *testing.T) {
 			replace: `d.audience != ""`, with: `d.token != ""`,
 			want: "postRenderValidations[0].rule",
 		},
+		"a role on a dependency": {
+			replace: `d.audience != ""`, with: `d.role != ""`,
+			want: "postRenderValidations[0].rule",
+		},
+		"an unknown field of a resolved entry": {
+			replace: `t.audience != ""`, with: `t.token != ""`,
+			want: "postRenderValidations[0].rule",
+		},
+		"the old name of the endpoint of an entry": {
+			replace: `a.agent + "/" + a.endpoint`, with: `a.agent + "/" + a.name`,
+			want: "resources[2].template",
+		},
 		"an unknown endpoint field": {
 			replace: `ep.protocol == "A2A"`, with: `ep.transport == "A2A"`,
 			want: "preRenderValidations[3].rule",
@@ -130,7 +146,7 @@ func TestValidateAgentTypeSpec_RefusesUnknownContext(t *testing.T) {
 		},
 		"a readyWhen that reads the agent's entries": {
 			replace: `${applied.deployment.status.?readyReplicas.orValue(0) >= environmentConfigs.replicas}`,
-			with:    `${size(skills.items) > 0}`,
+			with:    `${size(workspace.volumes) > 0}`,
 			want:    "resources[0].readyWhen",
 		},
 	}
