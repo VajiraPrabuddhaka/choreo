@@ -24,6 +24,93 @@ const (
 	ActionInfoLowestScopeResource  ActionInfoLowestScope = "resource"
 )
 
+// Defines values for AgentConnectionTargetVisibility.
+const (
+	AgentConnectionTargetVisibilityExternal  AgentConnectionTargetVisibility = "external"
+	AgentConnectionTargetVisibilityInternal  AgentConnectionTargetVisibility = "internal"
+	AgentConnectionTargetVisibilityNamespace AgentConnectionTargetVisibility = "namespace"
+	AgentConnectionTargetVisibilityProject   AgentConnectionTargetVisibility = "project"
+)
+
+// Defines values for AgentModelEndpointVisibility.
+const (
+	AgentModelEndpointVisibilityExternal  AgentModelEndpointVisibility = "external"
+	AgentModelEndpointVisibilityInternal  AgentModelEndpointVisibility = "internal"
+	AgentModelEndpointVisibilityNamespace AgentModelEndpointVisibility = "namespace"
+	AgentModelEndpointVisibilityProject   AgentModelEndpointVisibility = "project"
+)
+
+// Defines values for AgentReleaseBindingSpecState.
+const (
+	AgentReleaseBindingSpecStateActive   AgentReleaseBindingSpecState = "Active"
+	AgentReleaseBindingSpecStateUndeploy AgentReleaseBindingSpecState = "Undeploy"
+)
+
+// Defines values for AgentReleaseSpecAgentTypeKind.
+const (
+	AgentReleaseSpecAgentTypeKindAgentType        AgentReleaseSpecAgentTypeKind = "AgentType"
+	AgentReleaseSpecAgentTypeKindClusterAgentType AgentReleaseSpecAgentTypeKind = "ClusterAgentType"
+)
+
+// Defines values for AgentReleaseSpecTraitsKind.
+const (
+	AgentReleaseSpecTraitsKindClusterTrait AgentReleaseSpecTraitsKind = "ClusterTrait"
+	AgentReleaseSpecTraitsKindTrait        AgentReleaseSpecTraitsKind = "Trait"
+)
+
+// Defines values for AgentResolvedConnectionVisibility.
+const (
+	AgentResolvedConnectionVisibilityExternal  AgentResolvedConnectionVisibility = "external"
+	AgentResolvedConnectionVisibilityInternal  AgentResolvedConnectionVisibility = "internal"
+	AgentResolvedConnectionVisibilityNamespace AgentResolvedConnectionVisibility = "namespace"
+	AgentResolvedConnectionVisibilityProject   AgentResolvedConnectionVisibility = "project"
+)
+
+// Defines values for AgentResourceTemplateTargetPlane.
+const (
+	AgentResourceTemplateTargetPlaneDataplane          AgentResourceTemplateTargetPlane = "dataplane"
+	AgentResourceTemplateTargetPlaneObservabilityplane AgentResourceTemplateTargetPlane = "observabilityplane"
+)
+
+// Defines values for AgentToolEndpointTargetVisibility.
+const (
+	AgentToolEndpointTargetVisibilityExternal  AgentToolEndpointTargetVisibility = "external"
+	AgentToolEndpointTargetVisibilityInternal  AgentToolEndpointTargetVisibility = "internal"
+	AgentToolEndpointTargetVisibilityNamespace AgentToolEndpointTargetVisibility = "namespace"
+	AgentToolEndpointTargetVisibilityProject   AgentToolEndpointTargetVisibility = "project"
+)
+
+// Defines values for AgentTypeRefKind.
+const (
+	AgentTypeRefKindAgentType        AgentTypeRefKind = "AgentType"
+	AgentTypeRefKindClusterAgentType AgentTypeRefKind = "ClusterAgentType"
+)
+
+// Defines values for AgentTypeSpecAllowedTraitsKind.
+const (
+	AgentTypeSpecAllowedTraitsKindClusterTrait AgentTypeSpecAllowedTraitsKind = "ClusterTrait"
+	AgentTypeSpecAllowedTraitsKindTrait        AgentTypeSpecAllowedTraitsKind = "Trait"
+)
+
+// Defines values for AgentTypeSpecAllowedWorkflowsKind.
+const (
+	AgentTypeSpecAllowedWorkflowsKindClusterWorkflow AgentTypeSpecAllowedWorkflowsKind = "ClusterWorkflow"
+	AgentTypeSpecAllowedWorkflowsKindWorkflow        AgentTypeSpecAllowedWorkflowsKind = "Workflow"
+)
+
+// Defines values for AgentTypeSpecTraitsKind.
+const (
+	AgentTypeSpecTraitsKindClusterTrait AgentTypeSpecTraitsKind = "ClusterTrait"
+	AgentTypeSpecTraitsKindTrait        AgentTypeSpecTraitsKind = "Trait"
+)
+
+// Defines values for AgentTypeSpecWorkloadType.
+const (
+	AgentTypeSpecWorkloadTypeAgentSandbox   AgentTypeSpecWorkloadType = "agent-sandbox"
+	AgentTypeSpecWorkloadTypeAgentSubstrate AgentTypeSpecWorkloadType = "agent-substrate"
+	AgentTypeSpecWorkloadTypeDeployment     AgentTypeSpecWorkloadType = "deployment"
+)
+
 // Defines values for AuthzRoleBindingSpecEffect.
 const (
 	AuthzRoleBindingSpecEffectAllow AuthzRoleBindingSpecEffect = "allow"
@@ -568,6 +655,49 @@ type ActionInfo struct {
 // ActionInfoLowestScope The lowest resource hierarchy level at which this action is evaluated. One of cluster, namespace, project, component, or resource.
 type ActionInfoLowestScope string
 
+// Agent Agent resource.
+// Runs an AI agent. It names an AgentType and says what the agent is, with its system prompt,
+// models, tools and workspace. The AgentType decides how the agent runs.
+type Agent struct {
+	// ApiVersion API version of the resource
+	ApiVersion *string `json:"apiVersion,omitempty"`
+
+	// Kind Kind of the resource
+	Kind *string `json:"kind,omitempty"`
+
+	// Metadata Standard Kubernetes object metadata (without kind/apiVersion).
+	// Matches the structure of metav1.ObjectMeta for the fields exposed via the API.
+	Metadata ObjectMeta `json:"metadata"`
+
+	// Spec Desired state of an Agent. spec.owner and spec.agentType cannot be changed after creation. workload and workflow cannot both be set, and autoBuild needs workflow.
+	Spec   *AgentSpec   `json:"spec,omitempty"`
+	Status *AgentStatus `json:"status,omitempty"`
+}
+
+// AgentA2AAgentTarget An endpoint of an Agent that another agent calls
+type AgentA2AAgentTarget struct {
+	// Endpoint Name of the endpoint on the Agent
+	Endpoint string `json:"endpoint"`
+
+	// Name Name of the Agent
+	Name string `json:"name"`
+
+	// Project Project of the Agent. If empty, it is the calling agent's project.
+	Project *string `json:"project,omitempty"`
+}
+
+// AgentA2ATool Another agent that an agent calls over A2A: an endpoint of an Agent, or an Endpoint that routes to one. Exactly one of agent and endpoint is set.
+type AgentA2ATool struct {
+	// Agent An endpoint of an Agent that another agent calls
+	Agent *AgentA2AAgentTarget `json:"agent,omitempty"`
+
+	// Endpoint An Endpoint that serves a tool of an agent, an MCP server or another agent. Such an entry is not resolved yet, so it has no effect for now.
+	Endpoint *AgentToolEndpointTarget `json:"endpoint,omitempty"`
+
+	// EnvBindings Maps resolved connection address components to environment variable names
+	EnvBindings ConnectionEnvBindings `json:"envBindings"`
+}
+
 // AgentConnectionStatus Status of cluster agent connections
 type AgentConnectionStatus struct {
 	// Connected Whether any cluster agent is currently connected
@@ -587,6 +717,647 @@ type AgentConnectionStatus struct {
 
 	// Message Additional information about agent connection status
 	Message *string `json:"message,omitempty"`
+}
+
+// AgentConnectionTarget An endpoint that an agent calls: a model endpoint or an MCP server on a Component, or another Agent. Exactly one of component and agent is set.
+type AgentConnectionTarget struct {
+	// Agent Target Agent. Empty when the target is a Component.
+	Agent *string `json:"agent,omitempty"`
+
+	// Component Target Component. Empty when the target is an Agent.
+	Component *string `json:"component,omitempty"`
+
+	// Endpoint Name of the endpoint on the target
+	Endpoint string `json:"endpoint"`
+
+	// Environment Environment of the target, which is the agent's own
+	Environment *string `json:"environment,omitempty"`
+
+	// Namespace Control plane namespace of the target
+	Namespace string `json:"namespace"`
+
+	// Project Project of the target
+	Project string `json:"project"`
+
+	// ReleaseLine Release line of the target. Empty for its main line.
+	ReleaseLine *string `json:"releaseLine,omitempty"`
+
+	// Visibility Visibility level at which the agent consumes the endpoint
+	Visibility AgentConnectionTargetVisibility `json:"visibility"`
+}
+
+// AgentConnectionTargetVisibility Visibility level at which the agent consumes the endpoint
+type AgentConnectionTargetVisibility string
+
+// AgentList Paginated list of agents
+type AgentList struct {
+	Items []Agent `json:"items"`
+
+	// Pagination Cursor-based pagination metadata. Uses Kubernetes-native continuation tokens
+	// for efficient pagination through large result sets.
+	Pagination Pagination `json:"pagination"`
+}
+
+// AgentMCPComponentTarget An endpoint of a Component that serves an MCP server
+type AgentMCPComponentTarget struct {
+	// Endpoint Name of the endpoint on the Component
+	Endpoint string `json:"endpoint"`
+
+	// Name Name of the Component
+	Name string `json:"name"`
+
+	// Project Project of the Component. If empty, it is the agent's project.
+	Project *string `json:"project,omitempty"`
+
+	// ReleaseLine Release line of the Component. Omitted for its main line.
+	ReleaseLine *string `json:"releaseLine,omitempty"`
+}
+
+// AgentMCPTool An MCP server that an agent calls: an endpoint of a Component, or an Endpoint (e.g., one that a gateway serves in front of several MCP servers). Exactly one of component and endpoint is set.
+type AgentMCPTool struct {
+	// Component An endpoint of a Component that serves an MCP server
+	Component *AgentMCPComponentTarget `json:"component,omitempty"`
+
+	// Endpoint An Endpoint that serves a tool of an agent, an MCP server or another agent. Such an entry is not resolved yet, so it has no effect for now.
+	Endpoint *AgentToolEndpointTarget `json:"endpoint,omitempty"`
+
+	// EnvBindings Maps resolved connection address components to environment variable names
+	EnvBindings ConnectionEnvBindings `json:"envBindings"`
+
+	// Tools Tools of the server that the agent uses. A type can require the list.
+	Tools *[]string `json:"tools,omitempty"`
+}
+
+// AgentModelEndpoint A model that an Endpoint serves
+type AgentModelEndpoint struct {
+	// EnvBindings Maps an output of the Endpoint to the name of an env var
+	EnvBindings *map[string]string `json:"envBindings,omitempty"`
+
+	// Project Project of the Endpoint. If empty, it is the agent's project.
+	Project *string `json:"project,omitempty"`
+
+	// Ref Name of the Endpoint
+	Ref string `json:"ref"`
+
+	// Visibility Visibility level at which the agent consumes the Endpoint
+	Visibility AgentModelEndpointVisibility `json:"visibility"`
+}
+
+// AgentModelEndpointVisibility Visibility level at which the agent consumes the Endpoint
+type AgentModelEndpointVisibility string
+
+// AgentModels Models that an agent calls. A model is always called as the agent itself.
+type AgentModels struct {
+	// Endpoints Models that Endpoints serve, such as a proxy in front of a hosted provider. An Endpoint does not publish outputs yet, so a model Endpoint has no effect for now.
+	Endpoints *[]AgentModelEndpoint `json:"endpoints,omitempty"`
+
+	// Resources Models that Resources of the agent's project provide. The outputs of each Resource reach the agent under the env var names in envBindings.
+	Resources *[]WorkloadResourceDependency `json:"resources,omitempty"`
+}
+
+// AgentOwner Project of an Agent
+type AgentOwner struct {
+	// ProjectName Name of the project. Immutable.
+	ProjectName string `json:"projectName"`
+}
+
+// AgentPendingConnection A dependency of an agent whose address is not known yet
+type AgentPendingConnection struct {
+	// Agent Target Agent. Empty when the target is a Component.
+	Agent *string `json:"agent,omitempty"`
+
+	// Component Target Component. Empty when the target is an Agent.
+	Component *string `json:"component,omitempty"`
+
+	// Endpoint Name of the endpoint on the target
+	Endpoint string `json:"endpoint"`
+
+	// Namespace Control plane namespace of the target
+	Namespace string `json:"namespace"`
+
+	// Project Project of the target
+	Project string `json:"project"`
+
+	// Reason Why the address is not known yet
+	Reason string `json:"reason"`
+
+	// ReleaseLine Release line of the target. Empty for its main line.
+	ReleaseLine *string `json:"releaseLine,omitempty"`
+}
+
+// AgentRelease AgentRelease resource.
+// Immutable snapshot of an Agent: the type, the traits, the parameters, the workload, the
+// system prompt, the models, the tools and the workspace. The Agent controller cuts it, and
+// an AgentReleaseBinding renders the agent from it.
+type AgentRelease struct {
+	// ApiVersion API version of the resource
+	ApiVersion *string `json:"apiVersion,omitempty"`
+
+	// Kind Kind of the resource
+	Kind *string `json:"kind,omitempty"`
+
+	// Metadata Standard Kubernetes object metadata (without kind/apiVersion).
+	// Matches the structure of metav1.ObjectMeta for the fields exposed via the API.
+	Metadata ObjectMeta `json:"metadata"`
+
+	// Spec Desired state of an AgentRelease. Immutable after creation.
+	Spec *AgentReleaseSpec `json:"spec,omitempty"`
+
+	// Status AgentRelease status (currently empty)
+	Status *map[string]interface{} `json:"status,omitempty"`
+}
+
+// AgentReleaseBinding AgentReleaseBinding resource.
+// Binds an AgentRelease to one environment, with the settings of that environment. For an
+// Agent with spec.autoDeploy, the Agent controller creates the binding of the first
+// environment and moves it to each new AgentRelease.
+type AgentReleaseBinding struct {
+	// ApiVersion API version of the resource
+	ApiVersion *string `json:"apiVersion,omitempty"`
+
+	// Kind Kind of the resource
+	Kind *string `json:"kind,omitempty"`
+
+	// Metadata Standard Kubernetes object metadata (without kind/apiVersion).
+	// Matches the structure of metav1.ObjectMeta for the fields exposed via the API.
+	Metadata ObjectMeta `json:"metadata"`
+
+	// Spec Desired state of an AgentReleaseBinding. spec.owner and spec.environment cannot be changed after creation.
+	Spec   *AgentReleaseBindingSpec   `json:"spec,omitempty"`
+	Status *AgentReleaseBindingStatus `json:"status,omitempty"`
+}
+
+// AgentReleaseBindingList Paginated list of agent release bindings
+type AgentReleaseBindingList struct {
+	Items []AgentReleaseBinding `json:"items"`
+
+	// Pagination Cursor-based pagination metadata. Uses Kubernetes-native continuation tokens
+	// for efficient pagination through large result sets.
+	Pagination Pagination `json:"pagination"`
+}
+
+// AgentReleaseBindingOwner Agent and project an AgentReleaseBinding belongs to
+type AgentReleaseBindingOwner struct {
+	// AgentName Name of the agent. Immutable.
+	AgentName string `json:"agentName"`
+
+	// ProjectName Name of the project of the agent. Immutable.
+	ProjectName string `json:"projectName"`
+}
+
+// AgentReleaseBindingSpec Desired state of an AgentReleaseBinding. spec.owner and spec.environment cannot be changed after creation.
+type AgentReleaseBindingSpec struct {
+	// AgentTypeEnvironmentConfigs Values for the environmentConfigs schema of the AgentType in this environment
+	AgentTypeEnvironmentConfigs *map[string]interface{} `json:"agentTypeEnvironmentConfigs,omitempty"`
+
+	// Environment Name of the environment. Immutable.
+	Environment string `json:"environment"`
+
+	// Owner Agent and project an AgentReleaseBinding belongs to
+	Owner AgentReleaseBindingOwner `json:"owner"`
+
+	// ReleaseName Name of the AgentRelease to bind. Set it to another release of the agent to promote or roll back. For an Agent with autoDeploy, the Agent controller sets it in the first environment.
+	ReleaseName *string `json:"releaseName,omitempty"`
+
+	// State Whether the agent runs in this environment. Undeploy removes its objects from the data plane.
+	State *AgentReleaseBindingSpecState `json:"state,omitempty"`
+
+	// TraitEnvironmentConfigs Values for the traits that the developer attached, in this environment, keyed by instance name. They do not reach an embedded trait.
+	TraitEnvironmentConfigs *map[string]interface{} `json:"traitEnvironmentConfigs,omitempty"`
+
+	// WorkloadOverrides Environment-specific workload overrides
+	WorkloadOverrides *WorkloadOverrides `json:"workloadOverrides,omitempty"`
+}
+
+// AgentReleaseBindingSpecState Whether the agent runs in this environment. Undeploy removes its objects from the data plane.
+type AgentReleaseBindingSpecState string
+
+// AgentReleaseBindingStatus Observed state of an AgentReleaseBinding
+type AgentReleaseBindingStatus struct {
+	// Conditions ReleaseSynced, ConnectionsResolved, ResourceDependenciesReady, ResourcesReady and the aggregated Ready, and Finalizing while the binding is deleted.
+	Conditions *[]Condition `json:"conditions,omitempty"`
+
+	// ConnectionTargets Endpoints that the agent calls, in the order of the render context: model endpoints, MCP servers, other agents, then the workload's own dependencies.
+	ConnectionTargets *[]AgentConnectionTarget `json:"connectionTargets,omitempty"`
+
+	// Endpoints Resolved URLs of the agent's workload endpoints in this environment
+	Endpoints *[]EndpointURLStatus `json:"endpoints,omitempty"`
+
+	// EndpointsObservedGeneration Generation that endpoints was last computed from. When it matches the generation, an endpoint listed without a serviceURL has no Service from the AgentType. Zero while the binding renders nothing.
+	EndpointsObservedGeneration *int64 `json:"endpointsObservedGeneration,omitempty"`
+
+	// LastSpecUpdateTime Time of the last spec change that the controller saw
+	LastSpecUpdateTime *time.Time `json:"lastSpecUpdateTime,omitempty"`
+
+	// ObservedGeneration Most recent generation observed by the controller
+	ObservedGeneration *int64 `json:"observedGeneration,omitempty"`
+
+	// PendingConnections Connection targets whose addresses are not known yet
+	PendingConnections *[]AgentPendingConnection `json:"pendingConnections,omitempty"`
+
+	// PendingResourceDependencies Resource dependencies that are not ready yet
+	PendingResourceDependencies *[]PendingResourceDependency `json:"pendingResourceDependencies,omitempty"`
+
+	// ResolvedConnections Connection targets whose addresses are known
+	ResolvedConnections *[]AgentResolvedConnection `json:"resolvedConnections,omitempty"`
+
+	// ResourceDependencyTargets Resources that the agent uses, its model Resources first and then the workload's own Resource dependencies
+	ResourceDependencyTargets *[]ResourceDependencyTarget `json:"resourceDependencyTargets,omitempty"`
+}
+
+// AgentReleaseEntries System prompt, models and tools of an Agent as a release froze them
+type AgentReleaseEntries struct {
+	// Models Models of an Agent as a release froze them
+	Models *AgentReleaseModels `json:"models,omitempty"`
+
+	// SystemPrompt Text of the system prompt. A prompt that the Agent reads from a workload file is frozen as its text.
+	SystemPrompt *string `json:"systemPrompt,omitempty"`
+
+	// Tools MCP servers and other agents that an agent calls
+	Tools *AgentTools `json:"tools,omitempty"`
+}
+
+// AgentReleaseList Paginated list of agent releases
+type AgentReleaseList struct {
+	Items []AgentRelease `json:"items"`
+
+	// Pagination Cursor-based pagination metadata. Uses Kubernetes-native continuation tokens
+	// for efficient pagination through large result sets.
+	Pagination Pagination `json:"pagination"`
+}
+
+// AgentReleaseModelResource A model Resource of an Agent, with the type of the Resource at the time of the release
+type AgentReleaseModelResource struct {
+	// EnvBindings Maps an output of the Resource to the name of an env var
+	EnvBindings *map[string]string `json:"envBindings,omitempty"`
+
+	// FileBindings Maps an output of the Resource to a mount path
+	FileBindings *map[string]string `json:"fileBindings,omitempty"`
+
+	// Ref Name of the Resource
+	Ref string `json:"ref"`
+
+	// ResourceType Name of the ResourceType or ClusterResourceType of the Resource. The rules of a type read it to limit the models an agent may use.
+	ResourceType *string `json:"resourceType,omitempty"`
+}
+
+// AgentReleaseModels Models of an Agent as a release froze them
+type AgentReleaseModels struct {
+	// Endpoints Models that another Component serves
+	Endpoints *[]WorkloadConnection `json:"endpoints,omitempty"`
+
+	// Resources Models that Resources of the agent's project provide, each with the type of its Resource
+	Resources *[]AgentReleaseModelResource `json:"resources,omitempty"`
+}
+
+// AgentReleaseOwner Agent and project an AgentRelease belongs to
+type AgentReleaseOwner struct {
+	// AgentName Name of the agent
+	AgentName string `json:"agentName"`
+
+	// ProjectName Name of the project of the agent
+	ProjectName string `json:"projectName"`
+}
+
+// AgentReleaseSpec Desired state of an AgentRelease. Immutable after creation.
+type AgentReleaseSpec struct {
+	// Agent System prompt, models and tools of an Agent as a release froze them
+	Agent *AgentReleaseEntries `json:"agent,omitempty"`
+
+	// AgentProfile Parameter values and trait instances of the Agent at the time of the release
+	AgentProfile *struct {
+		// Parameters Values for the parameters schema of the AgentType
+		Parameters *map[string]interface{} `json:"parameters,omitempty"`
+
+		// Traits Trait instances that the developer attached
+		Traits *[]ComponentTrait `json:"traits,omitempty"`
+	} `json:"agentProfile,omitempty"`
+
+	// AgentType Frozen copy of the AgentType or ClusterAgentType at the time of the release. A ClusterAgentType is stored in its namespace-scoped form.
+	AgentType struct {
+		// Kind Kind of the type (AgentType or ClusterAgentType)
+		Kind AgentReleaseSpecAgentTypeKind `json:"kind"`
+
+		// Name Name of the type
+		Name string `json:"name"`
+
+		// Spec Desired state of a (Cluster)AgentType: the templates that turn an Agent into runtime objects, what a developer may set, and the rules an agent of the type has to pass. A ClusterAgentType may refer only to cluster-scoped kinds (ClusterWorkflow, ClusterTrait and ClusterEndpointType).
+		Spec AgentTypeSpec `json:"spec"`
+	} `json:"agentType"`
+
+	// Owner Agent and project an AgentRelease belongs to
+	Owner AgentReleaseOwner `json:"owner"`
+
+	// Traits Frozen specs of the embedded traits and of the traits that the developer attached
+	Traits *[]struct {
+		// Kind Kind of the trait (Trait or ClusterTrait)
+		Kind AgentReleaseSpecTraitsKind `json:"kind"`
+
+		// Name Name of the trait
+		Name string `json:"name"`
+
+		// Spec Frozen spec of the trait
+		Spec map[string]interface{} `json:"spec"`
+	} `json:"traits,omitempty"`
+
+	// Workload A workload without an owner: its container, endpoints and dependencies. An Agent carries one inline when it is not built by OpenChoreo, and an AgentRelease freezes one.
+	Workload WorkloadTemplateSpec `json:"workload"`
+
+	// Workspace Content that an agent works with
+	Workspace *AgentWorkspace `json:"workspace,omitempty"`
+}
+
+// AgentReleaseSpecAgentTypeKind Kind of the type (AgentType or ClusterAgentType)
+type AgentReleaseSpecAgentTypeKind string
+
+// AgentReleaseSpecTraitsKind Kind of the trait (Trait or ClusterTrait)
+type AgentReleaseSpecTraitsKind string
+
+// AgentResolvedConnection A dependency of an agent whose address is known
+type AgentResolvedConnection struct {
+	// Agent Target Agent. Empty when the target is a Component.
+	Agent *string `json:"agent,omitempty"`
+
+	// Component Target Component. Empty when the target is an Agent.
+	Component *string `json:"component,omitempty"`
+
+	// Endpoint Name of the endpoint on the target
+	Endpoint string `json:"endpoint"`
+
+	// Namespace Control plane namespace of the target
+	Namespace string `json:"namespace"`
+
+	// Project Project of the target
+	Project string `json:"project"`
+
+	// ReleaseLine Release line of the target. Empty for its main line.
+	ReleaseLine *string `json:"releaseLine,omitempty"`
+
+	// TargetPort Pod port behind the target's Service
+	TargetPort *int32 `json:"targetPort,omitempty"`
+
+	// Url Structured URL with its components
+	Url EndpointURL `json:"url"`
+
+	// Visibility Visibility level at which the endpoint was resolved
+	Visibility AgentResolvedConnectionVisibility `json:"visibility"`
+}
+
+// AgentResolvedConnectionVisibility Visibility level at which the endpoint was resolved
+type AgentResolvedConnectionVisibility string
+
+// AgentResourceTemplate Template of one runtime object of an AgentType.
+type AgentResourceTemplate struct {
+	// ForEach A ${...} list or map. The resource is rendered once per item.
+	ForEach *string `json:"forEach,omitempty"`
+
+	// Id Identifies the resource within the type. In a deployment type, the id of the Deployment is deployment.
+	Id string `json:"id"`
+
+	// IncludeWhen A ${...} boolean. The resource is rendered only when it is true.
+	IncludeWhen *string `json:"includeWhen,omitempty"`
+
+	// ReadyWhen A ${...} boolean on the applied object, which it reads as applied.<id>. Without it, the resource falls back to the health that OpenChoreo infers for its kind.
+	ReadyWhen *string `json:"readyWhen,omitempty"`
+
+	// TargetPlane Plane the resource is deployed to
+	TargetPlane *AgentResourceTemplateTargetPlane `json:"targetPlane,omitempty"`
+
+	// Template The object, with ${...} expressions
+	Template map[string]interface{} `json:"template"`
+
+	// Var Name of the loop variable when forEach is set
+	Var *string `json:"var,omitempty"`
+}
+
+// AgentResourceTemplateTargetPlane Plane the resource is deployed to
+type AgentResourceTemplateTargetPlane string
+
+// AgentSpec Desired state of an Agent. spec.owner and spec.agentType cannot be changed after creation. workload and workflow cannot both be set, and autoBuild needs workflow.
+type AgentSpec struct {
+	// AgentType Reference to the AgentType or ClusterAgentType of an Agent.
+	AgentType AgentTypeRef `json:"agentType"`
+
+	// AutoBuild Builds when code is pushed to the repository. It needs workflow. Agents do not build on a push yet.
+	AutoBuild *bool `json:"autoBuild,omitempty"`
+
+	// AutoDeploy Deploys each new release to the first environment of the project's deployment pipeline.
+	AutoDeploy *bool `json:"autoDeploy,omitempty"`
+
+	// Models Models that an agent calls. A model is always called as the agent itself.
+	Models *AgentModels `json:"models,omitempty"`
+
+	// Owner Project of an Agent
+	Owner AgentOwner `json:"owner"`
+
+	// Parameters Values for the parameters schema of the AgentType
+	Parameters *map[string]interface{} `json:"parameters,omitempty"`
+
+	// SystemPrompt System prompt of an Agent, inline in value or read from a file of the workload with valueFrom. Exactly one of the two is set. The release freezes the text.
+	SystemPrompt *AgentSystemPrompt `json:"systemPrompt,omitempty"`
+
+	// Tools MCP servers and other agents that an agent calls
+	Tools *AgentTools `json:"tools,omitempty"`
+
+	// Traits Traits that the developer attaches. Each has to be in the allowedTraits of the type.
+	Traits *[]ComponentTrait `json:"traits,omitempty"`
+
+	// Workflow Workflow configuration for a component. Kind and name are mutable.
+	Workflow *ComponentWorkflowConfig `json:"workflow,omitempty"`
+
+	// Workload A workload without an owner: its container, endpoints and dependencies. An Agent carries one inline when it is not built by OpenChoreo, and an AgentRelease freezes one.
+	Workload *WorkloadTemplateSpec `json:"workload,omitempty"`
+
+	// Workspace Content that an agent works with
+	Workspace *AgentWorkspace `json:"workspace,omitempty"`
+}
+
+// AgentStatus Observed state of an Agent
+type AgentStatus struct {
+	// Conditions Ready, with a reason when it is False, and Finalizing while the agent is deleted.
+	Conditions *[]Condition `json:"conditions,omitempty"`
+
+	// LatestRelease Latest AgentRelease of the agent
+	LatestRelease *struct {
+		// Name Name of the AgentRelease
+		Name *string `json:"name,omitempty"`
+
+		// ReleaseHash Hash of the release
+		ReleaseHash *string `json:"releaseHash,omitempty"`
+	} `json:"latestRelease,omitempty"`
+
+	// ObservedGeneration Generation that the controller has seen
+	ObservedGeneration *int64 `json:"observedGeneration,omitempty"`
+}
+
+// AgentSystemPrompt System prompt of an Agent, inline in value or read from a file of the workload with valueFrom. Exactly one of the two is set. The release freezes the text.
+type AgentSystemPrompt struct {
+	// Value Text of the prompt
+	Value *string `json:"value,omitempty"`
+
+	// ValueFrom Where the system prompt of an Agent is read from
+	ValueFrom *AgentSystemPromptValueFrom `json:"valueFrom,omitempty"`
+}
+
+// AgentSystemPromptValueFrom Where the system prompt of an Agent is read from
+type AgentSystemPromptValueFrom struct {
+	// WorkloadFile Key of a file of the agent's workload (container.files of spec.workload, or of the Workload that a build writes) that holds the prompt. The file needs an inline value.
+	WorkloadFile string `json:"workloadFile"`
+}
+
+// AgentToolEndpointTarget An Endpoint that serves a tool of an agent, an MCP server or another agent. Such an entry is not resolved yet, so it has no effect for now.
+type AgentToolEndpointTarget struct {
+	// Name Name of the Endpoint
+	Name string `json:"name"`
+
+	// Project Project of the Endpoint. If empty, it is the agent's project.
+	Project *string `json:"project,omitempty"`
+
+	// Visibility Visibility level at which the agent consumes the Endpoint
+	Visibility AgentToolEndpointTargetVisibility `json:"visibility"`
+}
+
+// AgentToolEndpointTargetVisibility Visibility level at which the agent consumes the Endpoint
+type AgentToolEndpointTargetVisibility string
+
+// AgentTools MCP servers and other agents that an agent calls
+type AgentTools struct {
+	// A2a Other agents that the agent calls over A2A
+	A2a *[]AgentA2ATool `json:"a2a,omitempty"`
+
+	// Mcp MCP servers that the agent calls
+	Mcp *[]AgentMCPTool `json:"mcp,omitempty"`
+}
+
+// AgentType AgentType resource.
+// Defines one way of running AI agents in a namespace. Agents name it from Agent.spec.agentType.
+type AgentType struct {
+	// ApiVersion API version of the resource
+	ApiVersion *string `json:"apiVersion,omitempty"`
+
+	// Kind Kind of the resource
+	Kind *string `json:"kind,omitempty"`
+
+	// Metadata Standard Kubernetes object metadata (without kind/apiVersion).
+	// Matches the structure of metav1.ObjectMeta for the fields exposed via the API.
+	Metadata ObjectMeta `json:"metadata"`
+
+	// Spec Desired state of a (Cluster)AgentType: the templates that turn an Agent into runtime objects, what a developer may set, and the rules an agent of the type has to pass. A ClusterAgentType may refer only to cluster-scoped kinds (ClusterWorkflow, ClusterTrait and ClusterEndpointType).
+	Spec *AgentTypeSpec `json:"spec,omitempty"`
+
+	// Status AgentType status (currently empty)
+	Status *map[string]interface{} `json:"status,omitempty"`
+}
+
+// AgentTypeList Paginated list of agent types
+type AgentTypeList struct {
+	Items []AgentType `json:"items"`
+
+	// Pagination Cursor-based pagination metadata. Uses Kubernetes-native continuation tokens
+	// for efficient pagination through large result sets.
+	Pagination Pagination `json:"pagination"`
+}
+
+// AgentTypeRef Reference to the AgentType or ClusterAgentType of an Agent.
+type AgentTypeRef struct {
+	// Kind Kind of the type. Defaults to AgentType (namespaced).
+	Kind *AgentTypeRefKind `json:"kind,omitempty"`
+
+	// Name Name of the type
+	Name string `json:"name"`
+}
+
+// AgentTypeRefKind Kind of the type. Defaults to AgentType (namespaced).
+type AgentTypeRefKind string
+
+// AgentTypeSpec Desired state of a (Cluster)AgentType: the templates that turn an Agent into runtime objects, what a developer may set, and the rules an agent of the type has to pass. A ClusterAgentType may refer only to cluster-scoped kinds (ClusterWorkflow, ClusterTrait and ClusterEndpointType).
+type AgentTypeSpec struct {
+	// AllowedEndpoints Declares which EndpointType or ClusterEndpointType may expose a workload endpoint of an agent of this type, keyed on the endpoint's protocol. At most one default entry may match a protocol.
+	AllowedEndpoints *[]AllowedEndpointType `json:"allowedEndpoints,omitempty"`
+
+	// AllowedTraits Traits that a developer may attach to an Agent, beyond the embedded ones. If empty, no trait may be attached.
+	AllowedTraits *[]struct {
+		// Kind Kind of the trait (Trait or ClusterTrait)
+		Kind *AgentTypeSpecAllowedTraitsKind `json:"kind,omitempty"`
+
+		// Name Name of the trait
+		Name string `json:"name"`
+	} `json:"allowedTraits,omitempty"`
+
+	// AllowedWorkflows Workflows that a developer may use to build an agent of this type. If empty, no workflows are allowed.
+	AllowedWorkflows *[]struct {
+		// Kind Kind of the workflow (Workflow or ClusterWorkflow)
+		Kind *AgentTypeSpecAllowedWorkflowsKind `json:"kind,omitempty"`
+
+		// Name Name of the workflow
+		Name string `json:"name"`
+	} `json:"allowedWorkflows,omitempty"`
+
+	// EnvironmentConfigs Schema section using openAPIV3Schema format
+	EnvironmentConfigs *SchemaSection `json:"environmentConfigs,omitempty"`
+
+	// Parameters Schema section using openAPIV3Schema format
+	Parameters *SchemaSection `json:"parameters,omitempty"`
+
+	// PostRenderValidations Rules on the rendered objects, evaluated after all traits are applied.
+	PostRenderValidations *[]PostRenderValidation `json:"postRenderValidations,omitempty"`
+
+	// PreRenderValidations Rules on the context, evaluated before rendering. All of them must be true for the agent to render.
+	PreRenderValidations *[]ValidationRule `json:"preRenderValidations,omitempty"`
+
+	// Resources Templates of the runtime objects of an agent of this type.
+	Resources []AgentResourceTemplate `json:"resources"`
+
+	// Traits Trait instances that every agent of this type gets. A developer cannot remove them.
+	Traits *[]struct {
+		// EnvironmentConfigs Trait environment config values, as literals or ${...} expressions
+		EnvironmentConfigs *map[string]interface{} `json:"environmentConfigs,omitempty"`
+
+		// InstanceName Unique instance name of the trait
+		InstanceName string `json:"instanceName"`
+
+		// Kind Kind of the trait (Trait or ClusterTrait)
+		Kind *AgentTypeSpecTraitsKind `json:"kind,omitempty"`
+
+		// Name Name of the trait
+		Name string `json:"name"`
+
+		// Parameters Trait parameter values, as literals or ${...} expressions
+		Parameters *map[string]interface{} `json:"parameters,omitempty"`
+	} `json:"traits,omitempty"`
+
+	// WorkloadType Where an agent of this type runs. With deployment, the type renders one Deployment with the id deployment, and OpenChoreo reads its health. With agent-sandbox and agent-substrate, the type renders no Kubernetes workload kind, and readyWhen decides when the agent is ready. Immutable.
+	WorkloadType AgentTypeSpecWorkloadType `json:"workloadType"`
+}
+
+// AgentTypeSpecAllowedTraitsKind Kind of the trait (Trait or ClusterTrait)
+type AgentTypeSpecAllowedTraitsKind string
+
+// AgentTypeSpecAllowedWorkflowsKind Kind of the workflow (Workflow or ClusterWorkflow)
+type AgentTypeSpecAllowedWorkflowsKind string
+
+// AgentTypeSpecTraitsKind Kind of the trait (Trait or ClusterTrait)
+type AgentTypeSpecTraitsKind string
+
+// AgentTypeSpecWorkloadType Where an agent of this type runs. With deployment, the type renders one Deployment with the id deployment, and OpenChoreo reads its health. With agent-sandbox and agent-substrate, the type renders no Kubernetes workload kind, and readyWhen decides when the agent is ready. Immutable.
+type AgentTypeSpecWorkloadType string
+
+// AgentWorkspace Content that an agent works with
+type AgentWorkspace struct {
+	// Volumes Files and folders that the agent works with, such as its skills. The AgentType decides how each one is fetched and mounted. Volume names are unique in the Agent.
+	Volumes *[]AgentWorkspaceVolume `json:"volumes,omitempty"`
+}
+
+// AgentWorkspaceVolume A file or a folder that an agent works with
+type AgentWorkspaceVolume struct {
+	// Name Name of the volume, unique in the Agent
+	Name string `json:"name"`
+
+	// Parameters Values that the AgentType reads for the volume, such as the image of a skill
+	Parameters *map[string]interface{} `json:"parameters,omitempty"`
+
+	// Type What the volume is (e.g., skill or git). The AgentType gives each type its meaning.
+	Type string `json:"type"`
 }
 
 // AllowedEndpointType Maps workload endpoints of a given protocol to the EndpointType that may expose them. The developer chooses the visibility on the Endpoint.
@@ -816,6 +1587,35 @@ type ChildDiscoveryStatus struct {
 type ClusterAgentConfig struct {
 	// ClientCA Reference to a secret or inline value
 	ClientCA *ValueFrom `json:"clientCA,omitempty"`
+}
+
+// ClusterAgentType ClusterAgentType resource.
+// Cluster-scoped form of AgentType, which an Agent in any namespace can name.
+type ClusterAgentType struct {
+	// ApiVersion API version of the resource
+	ApiVersion *string `json:"apiVersion,omitempty"`
+
+	// Kind Kind of the resource
+	Kind *string `json:"kind,omitempty"`
+
+	// Metadata Standard Kubernetes object metadata (without kind/apiVersion).
+	// Matches the structure of metav1.ObjectMeta for the fields exposed via the API.
+	Metadata ObjectMeta `json:"metadata"`
+
+	// Spec Desired state of a (Cluster)AgentType: the templates that turn an Agent into runtime objects, what a developer may set, and the rules an agent of the type has to pass. A ClusterAgentType may refer only to cluster-scoped kinds (ClusterWorkflow, ClusterTrait and ClusterEndpointType).
+	Spec *AgentTypeSpec `json:"spec,omitempty"`
+
+	// Status ClusterAgentType status (currently empty)
+	Status *map[string]interface{} `json:"status,omitempty"`
+}
+
+// ClusterAgentTypeList Paginated list of cluster agent types
+type ClusterAgentTypeList struct {
+	Items []ClusterAgentType `json:"items"`
+
+	// Pagination Cursor-based pagination metadata. Uses Kubernetes-native continuation tokens
+	// for efficient pagination through large result sets.
+	Pagination Pagination `json:"pagination"`
 }
 
 // ClusterAuthzRole Cluster-scoped authorization role (Kubernetes CRD).
@@ -3447,6 +4247,21 @@ type PendingConnection struct {
 	Reason string `json:"reason"`
 }
 
+// PendingResourceDependency A Resource dependency that is not ready yet
+type PendingResourceDependency struct {
+	// Namespace Control plane namespace of the consumer
+	Namespace string `json:"namespace"`
+
+	// Project Project of the Resource
+	Project string `json:"project"`
+
+	// Reason Why the dependency is not ready (e.g., no binding found, a missing output, or a provider that is not ready)
+	Reason string `json:"reason"`
+
+	// ResourceName Name of the Resource
+	ResourceName string `json:"resourceName"`
+}
+
 // PodLogEntry A single log entry from a pod
 type PodLogEntry struct {
 	// Container Name of the container that produced this log entry
@@ -4204,6 +5019,21 @@ type ResourceConfigMapKeyRef struct {
 
 	// Name ConfigMap name (supports ${...} CEL templating in ResourceType outputs)
 	Name string `json:"name"`
+}
+
+// ResourceDependencyTarget A Resource that a workload or an agent uses
+type ResourceDependencyTarget struct {
+	// Environment Environment of the consumer, which selects the ResourceReleaseBinding of the Resource
+	Environment string `json:"environment"`
+
+	// Namespace Control plane namespace of the consumer
+	Namespace string `json:"namespace"`
+
+	// Project Project of the Resource
+	Project string `json:"project"`
+
+	// ResourceName Name of the Resource
+	ResourceName string `json:"resourceName"`
 }
 
 // ResourceEvent A Kubernetes event associated with a resource
@@ -5527,6 +6357,49 @@ type WorkloadSpec struct {
 // WorkloadStatus Observed state of a Workload
 type WorkloadStatus = map[string]interface{}
 
+// WorkloadTemplateSpec A workload without an owner: its container, endpoints and dependencies. An Agent carries one inline when it is not built by OpenChoreo, and an AgentRelease freezes one.
+type WorkloadTemplateSpec struct {
+	// Container Container specification
+	Container WorkloadContainer `json:"container"`
+
+	// Dependencies Dependencies on other components' endpoints and on Resources
+	Dependencies *struct {
+		// Endpoints Endpoint connections to other components
+		Endpoints *[]WorkloadConnection `json:"endpoints,omitempty"`
+
+		// Resources Resource dependencies, each wiring outputs of a Resource into the container
+		Resources *[]WorkloadResourceDependency `json:"resources,omitempty"`
+	} `json:"dependencies,omitempty"`
+
+	// Endpoints Named endpoint specifications
+	Endpoints *map[string]WorkloadEndpoint `json:"endpoints,omitempty"`
+
+	// Source Commit provenance of the image in container. Populated by the producer
+	// (native CI's push-workload step, or an external CI calling this API or occ
+	// directly) alongside the image, enabling Delivery Insights to compute Lead
+	// Time for Changes from real deployments. Optional: DF/CFR/MTTR compute
+	// without it; Lead Time reports unavailable when absent.
+	Source *WorkloadSource `json:"source,omitempty"`
+}
+
+// AgentNameParam defines model for AgentNameParam.
+type AgentNameParam = string
+
+// AgentQueryParam defines model for AgentQueryParam.
+type AgentQueryParam = string
+
+// AgentReleaseBindingNameParam defines model for AgentReleaseBindingNameParam.
+type AgentReleaseBindingNameParam = string
+
+// AgentReleaseNameParam defines model for AgentReleaseNameParam.
+type AgentReleaseNameParam = string
+
+// AgentTypeNameParam defines model for AgentTypeNameParam.
+type AgentTypeNameParam = string
+
+// ClusterAgentTypeNameParam defines model for ClusterAgentTypeNameParam.
+type ClusterAgentTypeNameParam = string
+
 // ClusterComponentTypeNameParam defines model for ClusterComponentTypeNameParam.
 type ClusterComponentTypeNameParam = string
 
@@ -5719,6 +6592,23 @@ type GetSubjectProfileParams struct {
 	Resource *string `form:"resource,omitempty" json:"resource,omitempty"`
 }
 
+// ListClusterAgentTypesParams defines parameters for ListClusterAgentTypes.
+type ListClusterAgentTypesParams struct {
+	// LabelSelector A label selector to filter resources using Kubernetes label selector syntax.
+	// Supports equality-based requirements: "key=value" (equality), "key!=value" (inequality).
+	// Supports set-based requirements: "key in (val1,val2)" (value in set), "key notin (val1,val2)" (value not in set).
+	// Supports existence checks: "key" (label exists), "!key" (label does not exist).
+	// Multiple requirements are comma-separated and ANDed together.
+	LabelSelector *LabelSelectorParam `form:"labelSelector,omitempty" json:"labelSelector,omitempty"`
+
+	// Limit Maximum number of items to return per page
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor Opaque pagination cursor from a previous response.
+	// Pass the `nextCursor` value from pagination metadata to fetch the next page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListClusterRoleBindingsParams defines parameters for ListClusterRoleBindings.
 type ListClusterRoleBindingsParams struct {
 	// LabelSelector A label selector to filter resources using Kubernetes label selector syntax.
@@ -5908,6 +6798,83 @@ type ListClusterWorkflowsParams struct {
 
 // ListNamespacesParams defines parameters for ListNamespaces.
 type ListNamespacesParams struct {
+	// LabelSelector A label selector to filter resources using Kubernetes label selector syntax.
+	// Supports equality-based requirements: "key=value" (equality), "key!=value" (inequality).
+	// Supports set-based requirements: "key in (val1,val2)" (value in set), "key notin (val1,val2)" (value not in set).
+	// Supports existence checks: "key" (label exists), "!key" (label does not exist).
+	// Multiple requirements are comma-separated and ANDed together.
+	LabelSelector *LabelSelectorParam `form:"labelSelector,omitempty" json:"labelSelector,omitempty"`
+
+	// Limit Maximum number of items to return per page
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor Opaque pagination cursor from a previous response.
+	// Pass the `nextCursor` value from pagination metadata to fetch the next page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListAgentReleaseBindingsParams defines parameters for ListAgentReleaseBindings.
+type ListAgentReleaseBindingsParams struct {
+	// Agent Filter by agent name (matches spec.owner.agentName)
+	Agent *AgentQueryParam `form:"agent,omitempty" json:"agent,omitempty"`
+
+	// LabelSelector A label selector to filter resources using Kubernetes label selector syntax.
+	// Supports equality-based requirements: "key=value" (equality), "key!=value" (inequality).
+	// Supports set-based requirements: "key in (val1,val2)" (value in set), "key notin (val1,val2)" (value not in set).
+	// Supports existence checks: "key" (label exists), "!key" (label does not exist).
+	// Multiple requirements are comma-separated and ANDed together.
+	LabelSelector *LabelSelectorParam `form:"labelSelector,omitempty" json:"labelSelector,omitempty"`
+
+	// Limit Maximum number of items to return per page
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor Opaque pagination cursor from a previous response.
+	// Pass the `nextCursor` value from pagination metadata to fetch the next page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListAgentReleasesParams defines parameters for ListAgentReleases.
+type ListAgentReleasesParams struct {
+	// Agent Filter by agent name (matches spec.owner.agentName)
+	Agent *AgentQueryParam `form:"agent,omitempty" json:"agent,omitempty"`
+
+	// LabelSelector A label selector to filter resources using Kubernetes label selector syntax.
+	// Supports equality-based requirements: "key=value" (equality), "key!=value" (inequality).
+	// Supports set-based requirements: "key in (val1,val2)" (value in set), "key notin (val1,val2)" (value not in set).
+	// Supports existence checks: "key" (label exists), "!key" (label does not exist).
+	// Multiple requirements are comma-separated and ANDed together.
+	LabelSelector *LabelSelectorParam `form:"labelSelector,omitempty" json:"labelSelector,omitempty"`
+
+	// Limit Maximum number of items to return per page
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor Opaque pagination cursor from a previous response.
+	// Pass the `nextCursor` value from pagination metadata to fetch the next page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListAgentsParams defines parameters for ListAgents.
+type ListAgentsParams struct {
+	// Project Filter resources by project name
+	Project *ProjectQueryParam `form:"project,omitempty" json:"project,omitempty"`
+
+	// LabelSelector A label selector to filter resources using Kubernetes label selector syntax.
+	// Supports equality-based requirements: "key=value" (equality), "key!=value" (inequality).
+	// Supports set-based requirements: "key in (val1,val2)" (value in set), "key notin (val1,val2)" (value not in set).
+	// Supports existence checks: "key" (label exists), "!key" (label does not exist).
+	// Multiple requirements are comma-separated and ANDed together.
+	LabelSelector *LabelSelectorParam `form:"labelSelector,omitempty" json:"labelSelector,omitempty"`
+
+	// Limit Maximum number of items to return per page
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor Opaque pagination cursor from a previous response.
+	// Pass the `nextCursor` value from pagination metadata to fetch the next page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListAgentTypesParams defines parameters for ListAgentTypes.
+type ListAgentTypesParams struct {
 	// LabelSelector A label selector to filter resources using Kubernetes label selector syntax.
 	// Supports equality-based requirements: "key=value" (equality), "key!=value" (inequality).
 	// Supports set-based requirements: "key in (val1,val2)" (value in set), "key notin (val1,val2)" (value not in set).
@@ -6631,6 +7598,18 @@ type CreateNamespaceJSONRequestBody = Namespace
 
 // UpdateNamespaceJSONRequestBody defines body for UpdateNamespace for application/json ContentType.
 type UpdateNamespaceJSONRequestBody = Namespace
+
+// CreateAgentReleaseBindingJSONRequestBody defines body for CreateAgentReleaseBinding for application/json ContentType.
+type CreateAgentReleaseBindingJSONRequestBody = AgentReleaseBinding
+
+// UpdateAgentReleaseBindingJSONRequestBody defines body for UpdateAgentReleaseBinding for application/json ContentType.
+type UpdateAgentReleaseBindingJSONRequestBody = AgentReleaseBinding
+
+// CreateAgentJSONRequestBody defines body for CreateAgent for application/json ContentType.
+type CreateAgentJSONRequestBody = Agent
+
+// UpdateAgentJSONRequestBody defines body for UpdateAgent for application/json ContentType.
+type UpdateAgentJSONRequestBody = Agent
 
 // CreateNamespaceRoleBindingJSONRequestBody defines body for CreateNamespaceRoleBinding for application/json ContentType.
 type CreateNamespaceRoleBindingJSONRequestBody = AuthzRoleBinding

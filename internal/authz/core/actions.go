@@ -115,6 +115,21 @@ const (
 	ActionUpdateEndpointReleaseBinding = "endpointreleasebinding:update"
 	ActionDeleteEndpointReleaseBinding = "endpointreleasebinding:delete"
 
+	// Agent actions
+	ActionCreateAgent = "agent:create"
+	ActionViewAgent   = "agent:view"
+	ActionUpdateAgent = "agent:update"
+	ActionDeleteAgent = "agent:delete"
+
+	// AgentRelease actions
+	ActionViewAgentRelease = "agentrelease:view"
+
+	// AgentReleaseBinding actions
+	ActionCreateAgentReleaseBinding = "agentreleasebinding:create"
+	ActionViewAgentReleaseBinding   = "agentreleasebinding:view"
+	ActionUpdateAgentReleaseBinding = "agentreleasebinding:update"
+	ActionDeleteAgentReleaseBinding = "agentreleasebinding:delete"
+
 	// ComponentType actions
 	ActionCreateComponentType = "componenttype:create"
 	ActionViewComponentType   = "componenttype:view"
@@ -132,6 +147,12 @@ const (
 	ActionViewEndpointType   = "endpointtype:view"
 	ActionUpdateEndpointType = "endpointtype:update"
 	ActionDeleteEndpointType = "endpointtype:delete"
+
+	// AgentType actions
+	ActionCreateAgentType = "agenttype:create"
+	ActionViewAgentType   = "agenttype:view"
+	ActionUpdateAgentType = "agenttype:update"
+	ActionDeleteAgentType = "agenttype:delete"
 
 	// ProjectType actions
 	ActionCreateProjectType = "projecttype:create"
@@ -198,6 +219,12 @@ const (
 	ActionViewClusterEndpointType   = "clusterendpointtype:view"
 	ActionUpdateClusterEndpointType = "clusterendpointtype:update"
 	ActionDeleteClusterEndpointType = "clusterendpointtype:delete"
+
+	// ClusterAgentType actions
+	ActionCreateClusterAgentType = "clusteragenttype:create"
+	ActionViewClusterAgentType   = "clusteragenttype:view"
+	ActionUpdateClusterAgentType = "clusteragenttype:update"
+	ActionDeleteClusterAgentType = "clusteragenttype:delete"
 
 	// ClusterProjectType actions
 	ActionCreateClusterProjectType = "clusterprojecttype:create"
@@ -448,6 +475,18 @@ var systemActions = []Action{
 	{Name: ActionUpdateEndpointReleaseBinding, LowestScope: ScopeProject, IsInternal: false},
 	{Name: ActionDeleteEndpointReleaseBinding, LowestScope: ScopeProject, IsInternal: false},
 
+	// Agent family. Evaluated at project scope: there is no agent-level scope in
+	// the hierarchy, so a role grants these per project, not per Agent.
+	{Name: ActionViewAgent, LowestScope: ScopeProject, IsInternal: false},
+	{Name: ActionCreateAgent, LowestScope: ScopeProject, IsInternal: false},
+	{Name: ActionUpdateAgent, LowestScope: ScopeProject, IsInternal: false},
+	{Name: ActionDeleteAgent, LowestScope: ScopeProject, IsInternal: false},
+	{Name: ActionViewAgentRelease, LowestScope: ScopeProject, IsInternal: false},
+	{Name: ActionViewAgentReleaseBinding, LowestScope: ScopeProject, IsInternal: false},
+	{Name: ActionCreateAgentReleaseBinding, LowestScope: ScopeProject, IsInternal: false},
+	{Name: ActionUpdateAgentReleaseBinding, LowestScope: ScopeProject, IsInternal: false},
+	{Name: ActionDeleteAgentReleaseBinding, LowestScope: ScopeProject, IsInternal: false},
+
 	// ComponentType
 	{Name: ActionViewComponentType, LowestScope: ScopeNamespace, IsInternal: false},
 	{Name: ActionCreateComponentType, LowestScope: ScopeNamespace, IsInternal: false},
@@ -465,6 +504,12 @@ var systemActions = []Action{
 	{Name: ActionCreateEndpointType, LowestScope: ScopeNamespace, IsInternal: false},
 	{Name: ActionUpdateEndpointType, LowestScope: ScopeNamespace, IsInternal: false},
 	{Name: ActionDeleteEndpointType, LowestScope: ScopeNamespace, IsInternal: false},
+
+	// AgentType
+	{Name: ActionViewAgentType, LowestScope: ScopeNamespace, IsInternal: false},
+	{Name: ActionCreateAgentType, LowestScope: ScopeNamespace, IsInternal: false},
+	{Name: ActionUpdateAgentType, LowestScope: ScopeNamespace, IsInternal: false},
+	{Name: ActionDeleteAgentType, LowestScope: ScopeNamespace, IsInternal: false},
 
 	// ProjectType
 	{Name: ActionViewProjectType, LowestScope: ScopeNamespace, IsInternal: false},
@@ -531,6 +576,12 @@ var systemActions = []Action{
 	{Name: ActionCreateClusterEndpointType, LowestScope: ScopeCluster, IsInternal: false},
 	{Name: ActionUpdateClusterEndpointType, LowestScope: ScopeCluster, IsInternal: false},
 	{Name: ActionDeleteClusterEndpointType, LowestScope: ScopeCluster, IsInternal: false},
+
+	// ClusterAgentType
+	{Name: ActionViewClusterAgentType, LowestScope: ScopeCluster, IsInternal: false},
+	{Name: ActionCreateClusterAgentType, LowestScope: ScopeCluster, IsInternal: false},
+	{Name: ActionUpdateClusterAgentType, LowestScope: ScopeCluster, IsInternal: false},
+	{Name: ActionDeleteClusterAgentType, LowestScope: ScopeCluster, IsInternal: false},
 
 	// ClusterProjectType
 	{Name: ActionViewClusterProjectType, LowestScope: ScopeCluster, IsInternal: false},

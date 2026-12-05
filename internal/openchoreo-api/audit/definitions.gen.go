@@ -19,6 +19,14 @@ import (
 func generatedOperationDefs() []audit.OperationDef {
 	return []audit.OperationDef{
 		{
+			ID: "CreateAgent", Action: "create_agent", ResourceType: "agent",
+			Category: audit.CategoryManagement,
+		},
+		{
+			ID: "CreateAgentReleaseBinding", Action: "create_agent_release_binding", ResourceType: "agentreleasebinding",
+			Category: audit.CategoryManagement,
+		},
+		{
 			ID: "CreateClusterComponentType", Action: "create_cluster_component_type", ResourceType: "clustercomponenttype",
 			Category: audit.CategoryManagement,
 		},
@@ -193,6 +201,14 @@ func generatedOperationDefs() []audit.OperationDef {
 		{
 			ID: "CreateWorkload", Action: "create_workload", ResourceType: "workload",
 			Category: audit.CategoryManagement,
+		},
+		{
+			ID: "DeleteAgent", Action: "delete_agent", ResourceType: "agent",
+			Category: audit.CategoryManagement, RESTResourceParam: "agentName",
+		},
+		{
+			ID: "DeleteAgentReleaseBinding", Action: "delete_agent_release_binding", ResourceType: "agentreleasebinding",
+			Category: audit.CategoryManagement, RESTResourceParam: "agentReleaseBindingName",
 		},
 		{
 			ID: "DeleteClusterComponentType", Action: "delete_cluster_component_type", ResourceType: "clustercomponenttype",
@@ -393,6 +409,14 @@ func generatedOperationDefs() []audit.OperationDef {
 		{
 			ID: "TriggerReleaseBindingCronJob", Action: "trigger_release_binding_cron_job", ResourceType: "releasebinding",
 			Category: audit.CategoryManagement, RESTResourceParam: "releaseBindingName",
+		},
+		{
+			ID: "UpdateAgent", Action: "update_agent", ResourceType: "agent",
+			Category: audit.CategoryManagement, RESTResourceParam: "agentName",
+		},
+		{
+			ID: "UpdateAgentReleaseBinding", Action: "update_agent_release_binding", ResourceType: "agentreleasebinding",
+			Category: audit.CategoryManagement, RESTResourceParam: "agentReleaseBindingName",
 		},
 		{
 			ID: "UpdateClusterComponentType", Action: "update_cluster_component_type", ResourceType: "clustercomponenttype",

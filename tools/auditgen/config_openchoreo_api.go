@@ -112,6 +112,8 @@ var apiResourceCategories = map[string]string{
 	"workflowplanes":                          "CategoryManagement",
 	"workflowruns":                            "CategoryManagement",
 	"workloads":                               "CategoryManagement",
+	"agents":                                  "CategoryManagement",
+	"agentreleasebindings":                    "CategoryManagement",
 }
 
 // apiSingularOverrides names resource-kind segments whose singular form isn't a

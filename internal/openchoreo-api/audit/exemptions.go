@@ -30,6 +30,11 @@ var RESTExemptions = map[string]string{
 
 	"Evaluates": reasonReadAsPOST,
 
+	"GetAgent":                                    reasonRead,
+	"GetAgentRelease":                             reasonRead,
+	"GetAgentReleaseBinding":                      reasonRead,
+	"GetAgentType":                                reasonRead,
+	"GetClusterAgentType":                         reasonRead,
 	"GetClusterComponentType":                     reasonRead,
 	"GetClusterComponentTypeSchema":               reasonRead,
 	"GetClusterDataPlane":                         reasonRead,
@@ -98,6 +103,11 @@ var RESTExemptions = map[string]string{
 	"GetWorkflowSchema":                           reasonRead,
 	"GetWorkload":                                 reasonRead,
 	"ListActions":                                 reasonRead,
+	"ListAgentReleaseBindings":                    reasonRead,
+	"ListAgentReleases":                           reasonRead,
+	"ListAgentTypes":                              reasonRead,
+	"ListAgents":                                  reasonRead,
+	"ListClusterAgentTypes":                       reasonRead,
 	"ListClusterComponentTypes":                   reasonRead,
 	"ListClusterDataPlanes":                       reasonRead,
 	"ListClusterEndpointTypes":                    reasonRead,

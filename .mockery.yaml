@@ -18,6 +18,21 @@ packages:
     interfaces:
       PDP:
       PAP:
+  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/agent:
+    interfaces:
+      Service:
+  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/agentrelease:
+    interfaces:
+      Service:
+  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/agentreleasebinding:
+    interfaces:
+      Service:
+  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/agenttype:
+    interfaces:
+      Service:
+  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/clusteragenttype:
+    interfaces:
+      Service:
   github.com/openchoreo/openchoreo/internal/openchoreo-api/services/clustercomponenttype:
     interfaces:
       Service:

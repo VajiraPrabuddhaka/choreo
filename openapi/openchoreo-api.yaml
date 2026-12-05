@@ -101,6 +101,16 @@ tags:
     description: Endpoint release management
   - name: EndpointReleaseBindings
     description: Endpoint release binding management
+  - name: ClusterAgentTypes
+    description: Cluster-scoped AgentType templates defined by platform engineers
+  - name: AgentTypes
+    description: AgentType templates defined by platform engineers
+  - name: Agents
+    description: AI agent management within projects
+  - name: AgentReleases
+    description: Agent release management
+  - name: AgentReleaseBindings
+    description: Agent release binding management
   - name: ProjectReleaseBindings
     description: Project release binding management
 
@@ -5032,6 +5042,60 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  # =============================================================================
+  # ClusterAgentType API (Cluster-Scoped)
+  # =============================================================================
+
+  /api/v1/clusteragenttypes:
+    get:
+      operationId: listClusterAgentTypes
+      summary: List cluster agent types
+      description: Returns a paginated list of cluster-scoped agent types.
+      tags: [ClusterAgentTypes]
+      parameters:
+        - $ref: '#/components/parameters/LabelSelectorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/CursorParam'
+      responses:
+        '200':
+          description: List of cluster agent types
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterAgentTypeList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/clusteragenttypes/{clusterAgentTypeName}:
+    get:
+      operationId: getClusterAgentType
+      summary: Get cluster agent type
+      description: Returns details of a specific cluster-scoped agent type.
+      tags: [ClusterAgentTypes]
+      parameters:
+        - $ref: '#/components/parameters/ClusterAgentTypeNameParam'
+      responses:
+        '200':
+          description: Cluster agent type details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterAgentType'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 
   # =============================================================================
   # ClusterProjectType Endpoints
@@ -6694,6 +6758,414 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  # =============================================================================
+  # AgentType API
+  # =============================================================================
+
+  /api/v1/namespaces/{namespaceName}/agenttypes:
+    get:
+      operationId: listAgentTypes
+      summary: List agent types
+      description: Returns a paginated list of agent types in the namespace.
+      tags: [AgentTypes]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/LabelSelectorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/CursorParam'
+      responses:
+        '200':
+          description: List of agent types
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentTypeList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/namespaces/{namespaceName}/agenttypes/{agentTypeName}:
+    get:
+      operationId: getAgentType
+      summary: Get agent type
+      description: Returns details of a specific agent type.
+      tags: [AgentTypes]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/AgentTypeNameParam'
+      responses:
+        '200':
+          description: Agent type details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentType'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  # =============================================================================
+  # Agent API
+  # =============================================================================
+
+  /api/v1/namespaces/{namespaceName}/agents:
+    get:
+      operationId: listAgents
+      summary: List agents
+      description: Returns a paginated list of agents within a namespace, optionally filtered by project.
+      tags: [Agents]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/ProjectQueryParam'
+        - $ref: '#/components/parameters/LabelSelectorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/CursorParam'
+      responses:
+        '200':
+          description: List of agents
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      operationId: createAgent
+      summary: Create agent
+      description: Creates a new agent within a namespace. The project in spec.owner.projectName has to exist.
+      tags: [Agents]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Agent'
+      responses:
+        '201':
+          description: Agent created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Agent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/namespaces/{namespaceName}/agents/{agentName}:
+    get:
+      operationId: getAgent
+      summary: Get agent
+      description: Returns details of a specific agent.
+      tags: [Agents]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/AgentNameParam'
+      responses:
+        '200':
+          description: Agent details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Agent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    put:
+      operationId: updateAgent
+      summary: Update agent
+      description: >-
+        Replaces an existing agent (full update). spec.owner and spec.agentType cannot be changed.
+        A change to the spec makes the Agent controller cut a new AgentRelease.
+      tags: [Agents]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/AgentNameParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Agent'
+      responses:
+        '200':
+          description: Agent updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Agent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      operationId: deleteAgent
+      summary: Delete agent
+      description: >-
+        Deletes an agent by name. The Agent finalizer first deletes the Workload that its build
+        wrote, its AgentReleaseBindings and its AgentReleases.
+      tags: [Agents]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/AgentNameParam'
+      responses:
+        '204':
+          description: Agent deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  # =============================================================================
+  # AgentRelease API
+  # =============================================================================
+
+  /api/v1/namespaces/{namespaceName}/agentreleases:
+    get:
+      operationId: listAgentReleases
+      summary: List agent releases
+      description: Returns a paginated list of agent releases within a namespace, optionally filtered by agent.
+      tags: [AgentReleases]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/AgentQueryParam'
+        - $ref: '#/components/parameters/LabelSelectorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/CursorParam'
+      responses:
+        '200':
+          description: List of agent releases
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentReleaseList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/namespaces/{namespaceName}/agentreleases/{agentReleaseName}:
+    get:
+      operationId: getAgentRelease
+      summary: Get agent release
+      description: Returns details of a specific agent release.
+      tags: [AgentReleases]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/AgentReleaseNameParam'
+      responses:
+        '200':
+          description: Agent release details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRelease'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  # =============================================================================
+  # AgentReleaseBinding API
+  # =============================================================================
+
+  /api/v1/namespaces/{namespaceName}/agentreleasebindings:
+    get:
+      operationId: listAgentReleaseBindings
+      summary: List agent release bindings
+      description: Returns a paginated list of agent release bindings within a namespace, optionally filtered by agent.
+      tags: [AgentReleaseBindings]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/AgentQueryParam'
+        - $ref: '#/components/parameters/LabelSelectorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/CursorParam'
+      responses:
+        '200':
+          description: List of agent release bindings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentReleaseBindingList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      operationId: createAgentReleaseBinding
+      summary: Create agent release binding
+      description: >-
+        Creates a new agent release binding within a namespace. The agent in spec.owner.agentName
+        has to exist in the project in spec.owner.projectName, and an agent has at most one binding
+        per environment.
+      tags: [AgentReleaseBindings]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentReleaseBinding'
+      responses:
+        '201':
+          description: Agent release binding created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentReleaseBinding'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/namespaces/{namespaceName}/agentreleasebindings/{agentReleaseBindingName}:
+    get:
+      operationId: getAgentReleaseBinding
+      summary: Get agent release binding
+      description: Returns details of a specific agent release binding.
+      tags: [AgentReleaseBindings]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/AgentReleaseBindingNameParam'
+      responses:
+        '200':
+          description: Agent release binding details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentReleaseBinding'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    put:
+      operationId: updateAgentReleaseBinding
+      summary: Update agent release binding
+      description: >-
+        Replaces an existing agent release binding (full update). Used to move the binding to
+        another AgentRelease with `spec.releaseName` (to promote or roll back), or to change its
+        environment configs, workload overrides or state. `spec.owner` and `spec.environment`
+        cannot be changed.
+      tags: [AgentReleaseBindings]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/AgentReleaseBindingNameParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentReleaseBinding'
+      responses:
+        '200':
+          description: Agent release binding updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentReleaseBinding'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      operationId: deleteAgentReleaseBinding
+      summary: Delete agent release binding
+      description: >-
+        Deletes an agent release binding by name. The binding finalizer deletes the underlying
+        RenderedRelease first, which removes the agent from the environment.
+      tags: [AgentReleaseBindings]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/AgentReleaseBindingNameParam'
+      responses:
+        '204':
+          description: Agent release binding deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 
   # =============================================================================
   # Deployment Pipeline Endpoints
@@ -7717,6 +8189,60 @@ components:
       schema:
         type: string
         example: greeter-api-dev
+
+    ClusterAgentTypeNameParam:
+      name: clusterAgentTypeName
+      in: path
+      required: true
+      description: ClusterAgentType name
+      schema:
+        type: string
+        example: agent-service
+
+    AgentTypeNameParam:
+      name: agentTypeName
+      in: path
+      required: true
+      description: AgentType name
+      schema:
+        type: string
+        example: support-desk-agent
+
+    AgentNameParam:
+      name: agentName
+      in: path
+      required: true
+      description: Agent name
+      schema:
+        type: string
+        example: support-triage
+
+    AgentReleaseNameParam:
+      name: agentReleaseName
+      in: path
+      required: true
+      description: Agent release name
+      schema:
+        type: string
+        example: support-triage-bcff8f7d8
+
+    AgentQueryParam:
+      name: agent
+      in: query
+      required: false
+      description: Filter by agent name (matches spec.owner.agentName)
+      schema:
+        type: string
+        example: support-triage
+
+    AgentReleaseBindingNameParam:
+      name: agentReleaseBindingName
+      in: path
+      required: true
+      description: Agent release binding name
+      schema:
+        type: string
+        example: support-triage-development
 
     RoleNameParam:
       name: roleName
@@ -13281,6 +13807,1209 @@ components:
             $ref: '#/components/schemas/ResolvedEndpointBackend'
         urls:
           $ref: '#/components/schemas/EndpointReleaseBindingURLs'
+
+    # -------------------------------------------------------------------------
+    # AgentTypes / ClusterAgentTypes
+    # -------------------------------------------------------------------------
+    AgentTypeSpec:
+      type: object
+      description: >-
+        Desired state of a (Cluster)AgentType: the templates that turn an Agent into runtime
+        objects, what a developer may set, and the rules an agent of the type has to pass. A
+        ClusterAgentType may refer only to cluster-scoped kinds (ClusterWorkflow, ClusterTrait and
+        ClusterEndpointType).
+      required:
+        - workloadType
+        - resources
+      properties:
+        workloadType:
+          type: string
+          description: >-
+            Where an agent of this type runs. With deployment, the type renders one Deployment with
+            the id deployment, and OpenChoreo reads its health. With agent-sandbox and
+            agent-substrate, the type renders no Kubernetes workload kind, and readyWhen decides when
+            the agent is ready. Immutable.
+          enum: [deployment, agent-sandbox, agent-substrate]
+          x-enum-varnames:
+            - AgentTypeSpecWorkloadTypeDeployment
+            - AgentTypeSpecWorkloadTypeAgentSandbox
+            - AgentTypeSpecWorkloadTypeAgentSubstrate
+          example: deployment
+        allowedWorkflows:
+          type: array
+          description: Workflows that a developer may use to build an agent of this type. If empty, no workflows are allowed.
+          items:
+            type: object
+            required:
+              - name
+            properties:
+              kind:
+                type: string
+                description: Kind of the workflow (Workflow or ClusterWorkflow)
+                enum: [Workflow, ClusterWorkflow]
+                x-enum-varnames:
+                  - AgentTypeSpecAllowedWorkflowsKindWorkflow
+                  - AgentTypeSpecAllowedWorkflowsKindClusterWorkflow
+                default: ClusterWorkflow
+              name:
+                type: string
+                description: Name of the workflow
+                minLength: 1
+        parameters:
+          $ref: '#/components/schemas/SchemaSection'
+        environmentConfigs:
+          $ref: '#/components/schemas/SchemaSection'
+        traits:
+          type: array
+          description: Trait instances that every agent of this type gets. A developer cannot remove them.
+          items:
+            type: object
+            required:
+              - name
+              - instanceName
+            properties:
+              kind:
+                type: string
+                description: Kind of the trait (Trait or ClusterTrait)
+                enum: [Trait, ClusterTrait]
+                x-enum-varnames:
+                  - AgentTypeSpecTraitsKindTrait
+                  - AgentTypeSpecTraitsKindClusterTrait
+                default: Trait
+              name:
+                type: string
+                description: Name of the trait
+              instanceName:
+                type: string
+                description: Unique instance name of the trait
+              parameters:
+                type: object
+                description: Trait parameter values, as literals or ${...} expressions
+                additionalProperties: true
+              environmentConfigs:
+                type: object
+                description: Trait environment config values, as literals or ${...} expressions
+                additionalProperties: true
+        allowedTraits:
+          type: array
+          description: >-
+            Traits that a developer may attach to an Agent, beyond the embedded ones. If empty, no
+            trait may be attached.
+          items:
+            type: object
+            required:
+              - name
+            properties:
+              kind:
+                type: string
+                description: Kind of the trait (Trait or ClusterTrait)
+                enum: [Trait, ClusterTrait]
+                x-enum-varnames:
+                  - AgentTypeSpecAllowedTraitsKindTrait
+                  - AgentTypeSpecAllowedTraitsKindClusterTrait
+                default: Trait
+              name:
+                type: string
+                description: Name of the trait
+        allowedEndpoints:
+          type: array
+          description: >-
+            Declares which EndpointType or ClusterEndpointType may expose a workload endpoint of an
+            agent of this type, keyed on the endpoint's protocol. At most one default entry may match
+            a protocol.
+          maxItems: 32
+          items:
+            $ref: '#/components/schemas/AllowedEndpointType'
+        preRenderValidations:
+          type: array
+          description: Rules on the context, evaluated before rendering. All of them must be true for the agent to render.
+          items:
+            $ref: '#/components/schemas/ValidationRule'
+        postRenderValidations:
+          type: array
+          description: Rules on the rendered objects, evaluated after all traits are applied.
+          items:
+            $ref: '#/components/schemas/PostRenderValidation'
+        resources:
+          type: array
+          description: Templates of the runtime objects of an agent of this type.
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/AgentResourceTemplate'
+
+    AgentResourceTemplate:
+      type: object
+      description: Template of one runtime object of an AgentType.
+      required:
+        - id
+        - template
+      properties:
+        id:
+          type: string
+          description: Identifies the resource within the type. In a deployment type, the id of the Deployment is deployment.
+          minLength: 1
+          example: deployment
+        targetPlane:
+          type: string
+          description: Plane the resource is deployed to
+          enum: [dataplane, observabilityplane]
+          x-enum-varnames:
+            - AgentResourceTemplateTargetPlaneDataplane
+            - AgentResourceTemplateTargetPlaneObservabilityplane
+          default: dataplane
+        includeWhen:
+          type: string
+          description: A ${...} boolean. The resource is rendered only when it is true.
+          pattern: '^\$\{[\s\S]+\}\s*$'
+        forEach:
+          type: string
+          description: A ${...} list or map. The resource is rendered once per item.
+          pattern: '^\$\{[\s\S]+\}\s*$'
+        var:
+          type: string
+          description: Name of the loop variable when forEach is set
+          pattern: '^[a-zA-Z_][a-zA-Z0-9_]*$'
+        template:
+          type: object
+          description: The object, with ${...} expressions
+          additionalProperties: true
+        readyWhen:
+          type: string
+          description: >-
+            A ${...} boolean on the applied object, which it reads as applied.<id>. Without it, the
+            resource falls back to the health that OpenChoreo infers for its kind.
+          pattern: '^\$\{[\s\S]+\}\s*$'
+
+    ClusterAgentTypeList:
+      type: object
+      description: Paginated list of cluster agent types
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClusterAgentType'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    ClusterAgentType:
+      type: object
+      description: |
+        ClusterAgentType resource.
+        Cluster-scoped form of AgentType, which an Agent in any namespace can name.
+      required:
+        - metadata
+      properties:
+        apiVersion:
+          type: string
+          readOnly: true
+          description: API version of the resource
+          example: openchoreo.dev/v1alpha1
+        kind:
+          type: string
+          readOnly: true
+          description: Kind of the resource
+          example: ClusterAgentType
+        metadata:
+          $ref: '#/components/schemas/ObjectMeta'
+        spec:
+          $ref: '#/components/schemas/AgentTypeSpec'
+        status:
+          readOnly: true
+          type: object
+          description: ClusterAgentType status (currently empty)
+
+    AgentTypeList:
+      type: object
+      description: Paginated list of agent types
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentType'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    AgentType:
+      type: object
+      description: |
+        AgentType resource.
+        Defines one way of running AI agents in a namespace. Agents name it from Agent.spec.agentType.
+      required:
+        - metadata
+      properties:
+        apiVersion:
+          type: string
+          readOnly: true
+          description: API version of the resource
+          example: openchoreo.dev/v1alpha1
+        kind:
+          type: string
+          readOnly: true
+          description: Kind of the resource
+          example: AgentType
+        metadata:
+          $ref: '#/components/schemas/ObjectMeta'
+        spec:
+          $ref: '#/components/schemas/AgentTypeSpec'
+        status:
+          readOnly: true
+          type: object
+          description: AgentType status (currently empty)
+
+    AgentTypeRef:
+      type: object
+      description: Reference to the AgentType or ClusterAgentType of an Agent.
+      required:
+        - name
+      properties:
+        kind:
+          type: string
+          description: Kind of the type. Defaults to AgentType (namespaced).
+          enum: [AgentType, ClusterAgentType]
+          x-enum-varnames:
+            - AgentTypeRefKindAgentType
+            - AgentTypeRefKindClusterAgentType
+          default: AgentType
+        name:
+          type: string
+          description: Name of the type
+          minLength: 1
+          pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+          example: support-desk-agent
+
+    # -------------------------------------------------------------------------
+    # Agents
+    # -------------------------------------------------------------------------
+    AgentList:
+      type: object
+      description: Paginated list of agents
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Agent'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    Agent:
+      type: object
+      description: |
+        Agent resource.
+        Runs an AI agent. It names an AgentType and says what the agent is, with its system prompt,
+        models, tools and workspace. The AgentType decides how the agent runs.
+      required:
+        - metadata
+      properties:
+        apiVersion:
+          type: string
+          readOnly: true
+          description: API version of the resource
+          example: openchoreo.dev/v1alpha1
+        kind:
+          type: string
+          readOnly: true
+          description: Kind of the resource
+          example: Agent
+        metadata:
+          $ref: '#/components/schemas/ObjectMeta'
+        spec:
+          $ref: '#/components/schemas/AgentSpec'
+        status:
+          readOnly: true
+          allOf:
+            - $ref: '#/components/schemas/AgentStatus'
+
+    AgentSpec:
+      type: object
+      description: >-
+        Desired state of an Agent. spec.owner and spec.agentType cannot be changed after creation.
+        workload and workflow cannot both be set, and autoBuild needs workflow.
+      required:
+        - owner
+        - agentType
+      properties:
+        owner:
+          $ref: '#/components/schemas/AgentOwner'
+        agentType:
+          $ref: '#/components/schemas/AgentTypeRef'
+        autoDeploy:
+          type: boolean
+          description: Deploys each new release to the first environment of the project's deployment pipeline.
+        autoBuild:
+          type: boolean
+          description: Builds when code is pushed to the repository. It needs workflow. Agents do not build on a push yet.
+        workflow:
+          $ref: '#/components/schemas/ComponentWorkflowConfig'
+        parameters:
+          type: object
+          description: Values for the parameters schema of the AgentType
+          additionalProperties: true
+        traits:
+          type: array
+          description: Traits that the developer attaches. Each has to be in the allowedTraits of the type.
+          items:
+            $ref: '#/components/schemas/ComponentTrait'
+        systemPrompt:
+          $ref: '#/components/schemas/AgentSystemPrompt'
+        models:
+          $ref: '#/components/schemas/AgentModels'
+        tools:
+          $ref: '#/components/schemas/AgentTools'
+        workspace:
+          $ref: '#/components/schemas/AgentWorkspace'
+        workload:
+          $ref: '#/components/schemas/WorkloadTemplateSpec'
+
+    AgentOwner:
+      type: object
+      description: Project of an Agent
+      required:
+        - projectName
+      properties:
+        projectName:
+          type: string
+          description: Name of the project. Immutable.
+          minLength: 1
+          example: support-desk
+
+    AgentStatus:
+      type: object
+      description: Observed state of an Agent
+      properties:
+        observedGeneration:
+          type: integer
+          format: int64
+          description: Generation that the controller has seen
+        conditions:
+          type: array
+          description: Ready, with a reason when it is False, and Finalizing while the agent is deleted.
+          items:
+            $ref: '#/components/schemas/Condition'
+        latestRelease:
+          type: object
+          description: Latest AgentRelease of the agent
+          properties:
+            name:
+              type: string
+              description: Name of the AgentRelease
+              example: support-triage-bcff8f7d8
+            releaseHash:
+              type: string
+              description: Hash of the release
+              example: bcff8f7d8
+
+    AgentSystemPrompt:
+      type: object
+      description: >-
+        System prompt of an Agent, inline in value or read from a file of the workload with
+        valueFrom. Exactly one of the two is set. The release freezes the text.
+      properties:
+        value:
+          type: string
+          description: Text of the prompt
+          minLength: 1
+          maxLength: 65536
+        valueFrom:
+          $ref: '#/components/schemas/AgentSystemPromptValueFrom'
+
+    AgentSystemPromptValueFrom:
+      type: object
+      description: Where the system prompt of an Agent is read from
+      required:
+        - workloadFile
+      properties:
+        workloadFile:
+          type: string
+          description: >-
+            Key of a file of the agent's workload (container.files of spec.workload, or of the
+            Workload that a build writes) that holds the prompt. The file needs an inline value.
+          minLength: 1
+          maxLength: 253
+          example: prompt.md
+
+    AgentModels:
+      type: object
+      description: Models that an agent calls. A model is always called as the agent itself.
+      properties:
+        resources:
+          type: array
+          description: >-
+            Models that Resources of the agent's project provide. The outputs of each Resource reach
+            the agent under the env var names in envBindings.
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/WorkloadResourceDependency'
+        endpoints:
+          type: array
+          description: >-
+            Models that Endpoints serve, such as a proxy in front of a hosted provider. An Endpoint
+            does not publish outputs yet, so a model Endpoint has no effect for now.
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/AgentModelEndpoint'
+
+    AgentModelEndpoint:
+      type: object
+      description: A model that an Endpoint serves
+      required:
+        - ref
+        - visibility
+      properties:
+        ref:
+          type: string
+          description: Name of the Endpoint
+          minLength: 1
+        project:
+          type: string
+          description: Project of the Endpoint. If empty, it is the agent's project.
+        visibility:
+          type: string
+          description: Visibility level at which the agent consumes the Endpoint
+          enum: [project, namespace, internal, external]
+          x-enum-varnames:
+            - AgentModelEndpointVisibilityProject
+            - AgentModelEndpointVisibilityNamespace
+            - AgentModelEndpointVisibilityInternal
+            - AgentModelEndpointVisibilityExternal
+        envBindings:
+          type: object
+          description: Maps an output of the Endpoint to the name of an env var
+          maxProperties: 50
+          additionalProperties:
+            type: string
+
+    AgentTools:
+      type: object
+      description: MCP servers and other agents that an agent calls
+      properties:
+        mcp:
+          type: array
+          description: MCP servers that the agent calls
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/AgentMCPTool'
+        a2a:
+          type: array
+          description: Other agents that the agent calls over A2A
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/AgentA2ATool'
+
+    AgentMCPTool:
+      type: object
+      description: >-
+        An MCP server that an agent calls: an endpoint of a Component, or an Endpoint (e.g., one
+        that a gateway serves in front of several MCP servers). Exactly one of component and
+        endpoint is set.
+      required:
+        - envBindings
+      properties:
+        component:
+          $ref: '#/components/schemas/AgentMCPComponentTarget'
+        endpoint:
+          $ref: '#/components/schemas/AgentToolEndpointTarget'
+        envBindings:
+          $ref: '#/components/schemas/ConnectionEnvBindings'
+        tools:
+          type: array
+          description: Tools of the server that the agent uses. A type can require the list.
+          maxItems: 100
+          uniqueItems: true
+          items:
+            type: string
+
+    AgentMCPComponentTarget:
+      type: object
+      description: An endpoint of a Component that serves an MCP server
+      required:
+        - name
+        - endpoint
+      properties:
+        project:
+          type: string
+          description: Project of the Component. If empty, it is the agent's project.
+        name:
+          type: string
+          description: Name of the Component
+          minLength: 1
+          example: gitea-mcp
+        releaseLine:
+          type: string
+          description: Release line of the Component. Omitted for its main line.
+          maxLength: 63
+          pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+        endpoint:
+          type: string
+          description: Name of the endpoint on the Component
+          minLength: 1
+          example: mcp
+
+    AgentToolEndpointTarget:
+      type: object
+      description: >-
+        An Endpoint that serves a tool of an agent, an MCP server or another agent. Such an entry
+        is not resolved yet, so it has no effect for now.
+      required:
+        - name
+        - visibility
+      properties:
+        project:
+          type: string
+          description: Project of the Endpoint. If empty, it is the agent's project.
+        name:
+          type: string
+          description: Name of the Endpoint
+          minLength: 1
+        visibility:
+          type: string
+          description: Visibility level at which the agent consumes the Endpoint
+          enum: [project, namespace, internal, external]
+          x-enum-varnames:
+            - AgentToolEndpointTargetVisibilityProject
+            - AgentToolEndpointTargetVisibilityNamespace
+            - AgentToolEndpointTargetVisibilityInternal
+            - AgentToolEndpointTargetVisibilityExternal
+
+    AgentA2ATool:
+      type: object
+      description: >-
+        Another agent that an agent calls over A2A: an endpoint of an Agent, or an Endpoint that
+        routes to one. Exactly one of agent and endpoint is set.
+      required:
+        - envBindings
+      properties:
+        agent:
+          $ref: '#/components/schemas/AgentA2AAgentTarget'
+        endpoint:
+          $ref: '#/components/schemas/AgentToolEndpointTarget'
+        envBindings:
+          $ref: '#/components/schemas/ConnectionEnvBindings'
+
+    AgentA2AAgentTarget:
+      type: object
+      description: An endpoint of an Agent that another agent calls
+      required:
+        - name
+        - endpoint
+      properties:
+        project:
+          type: string
+          description: Project of the Agent. If empty, it is the calling agent's project.
+        name:
+          type: string
+          description: Name of the Agent
+          minLength: 1
+          example: billing-agent
+        endpoint:
+          type: string
+          description: Name of the endpoint on the Agent
+          minLength: 1
+          example: a2a
+
+    AgentWorkspace:
+      type: object
+      description: Content that an agent works with
+      properties:
+        volumes:
+          type: array
+          description: >-
+            Files and folders that the agent works with, such as its skills. The AgentType decides
+            how each one is fetched and mounted. Volume names are unique in the Agent.
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/AgentWorkspaceVolume'
+
+    AgentWorkspaceVolume:
+      type: object
+      description: A file or a folder that an agent works with
+      required:
+        - name
+        - type
+      properties:
+        name:
+          type: string
+          description: Name of the volume, unique in the Agent
+          minLength: 1
+          maxLength: 63
+          pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+          example: triage-rubric
+        type:
+          type: string
+          description: What the volume is (e.g., skill or git). The AgentType gives each type its meaning.
+          minLength: 1
+          maxLength: 63
+          pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+          example: skill
+        parameters:
+          type: object
+          description: Values that the AgentType reads for the volume, such as the image of a skill
+          additionalProperties: true
+
+    WorkloadTemplateSpec:
+      type: object
+      description: >-
+        A workload without an owner: its container, endpoints and dependencies. An Agent carries
+        one inline when it is not built by OpenChoreo, and an AgentRelease freezes one.
+      required:
+        - container
+      properties:
+        container:
+          $ref: '#/components/schemas/WorkloadContainer'
+        endpoints:
+          type: object
+          description: Named endpoint specifications
+          additionalProperties:
+            $ref: '#/components/schemas/WorkloadEndpoint'
+        dependencies:
+          type: object
+          description: Dependencies on other components' endpoints and on Resources
+          properties:
+            endpoints:
+              type: array
+              description: Endpoint connections to other components
+              items:
+                $ref: '#/components/schemas/WorkloadConnection'
+            resources:
+              type: array
+              description: Resource dependencies, each wiring outputs of a Resource into the container
+              maxItems: 50
+              items:
+                $ref: '#/components/schemas/WorkloadResourceDependency'
+        source:
+          $ref: '#/components/schemas/WorkloadSource'
+
+    # -------------------------------------------------------------------------
+    # AgentReleases
+    # -------------------------------------------------------------------------
+    AgentReleaseList:
+      type: object
+      description: Paginated list of agent releases
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentRelease'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    AgentRelease:
+      type: object
+      description: |
+        AgentRelease resource.
+        Immutable snapshot of an Agent: the type, the traits, the parameters, the workload, the
+        system prompt, the models, the tools and the workspace. The Agent controller cuts it, and
+        an AgentReleaseBinding renders the agent from it.
+      required:
+        - metadata
+      properties:
+        apiVersion:
+          type: string
+          readOnly: true
+          description: API version of the resource
+          example: openchoreo.dev/v1alpha1
+        kind:
+          type: string
+          readOnly: true
+          description: Kind of the resource
+          example: AgentRelease
+        metadata:
+          $ref: '#/components/schemas/ObjectMeta'
+        spec:
+          $ref: '#/components/schemas/AgentReleaseSpec'
+        status:
+          readOnly: true
+          type: object
+          description: AgentRelease status (currently empty)
+
+    AgentReleaseSpec:
+      type: object
+      description: Desired state of an AgentRelease. Immutable after creation.
+      required:
+        - owner
+        - agentType
+        - workload
+      properties:
+        owner:
+          $ref: '#/components/schemas/AgentReleaseOwner'
+        agentType:
+          type: object
+          description: >-
+            Frozen copy of the AgentType or ClusterAgentType at the time of the release. A
+            ClusterAgentType is stored in its namespace-scoped form.
+          required:
+            - kind
+            - name
+            - spec
+          properties:
+            kind:
+              type: string
+              description: Kind of the type (AgentType or ClusterAgentType)
+              enum: [AgentType, ClusterAgentType]
+              x-enum-varnames:
+                - AgentReleaseSpecAgentTypeKindAgentType
+                - AgentReleaseSpecAgentTypeKindClusterAgentType
+            name:
+              type: string
+              description: Name of the type
+              example: support-desk-agent
+            spec:
+              $ref: '#/components/schemas/AgentTypeSpec'
+        traits:
+          type: array
+          description: Frozen specs of the embedded traits and of the traits that the developer attached
+          items:
+            type: object
+            required:
+              - kind
+              - name
+              - spec
+            properties:
+              kind:
+                type: string
+                description: Kind of the trait (Trait or ClusterTrait)
+                enum: [Trait, ClusterTrait]
+                x-enum-varnames:
+                  - AgentReleaseSpecTraitsKindTrait
+                  - AgentReleaseSpecTraitsKindClusterTrait
+              name:
+                type: string
+                description: Name of the trait
+              spec:
+                type: object
+                description: Frozen spec of the trait
+                additionalProperties: true
+        agentProfile:
+          type: object
+          description: Parameter values and trait instances of the Agent at the time of the release
+          properties:
+            parameters:
+              type: object
+              description: Values for the parameters schema of the AgentType
+              additionalProperties: true
+            traits:
+              type: array
+              description: Trait instances that the developer attached
+              items:
+                $ref: '#/components/schemas/ComponentTrait'
+        workload:
+          $ref: '#/components/schemas/WorkloadTemplateSpec'
+        agent:
+          $ref: '#/components/schemas/AgentReleaseEntries'
+        workspace:
+          $ref: '#/components/schemas/AgentWorkspace'
+
+    AgentReleaseOwner:
+      type: object
+      description: Agent and project an AgentRelease belongs to
+      required:
+        - projectName
+        - agentName
+      properties:
+        projectName:
+          type: string
+          description: Name of the project of the agent
+          example: support-desk
+        agentName:
+          type: string
+          description: Name of the agent
+          example: support-triage
+
+    AgentReleaseEntries:
+      type: object
+      description: System prompt, models and tools of an Agent as a release froze them
+      properties:
+        systemPrompt:
+          type: string
+          description: Text of the system prompt. A prompt that the Agent reads from a workload file is frozen as its text.
+        models:
+          $ref: '#/components/schemas/AgentReleaseModels'
+        tools:
+          $ref: '#/components/schemas/AgentTools'
+
+    AgentReleaseModels:
+      type: object
+      description: Models of an Agent as a release froze them
+      properties:
+        resources:
+          type: array
+          description: Models that Resources of the agent's project provide, each with the type of its Resource
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/AgentReleaseModelResource'
+        endpoints:
+          type: array
+          description: Models that another Component serves
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/WorkloadConnection'
+
+    AgentReleaseModelResource:
+      type: object
+      description: A model Resource of an Agent, with the type of the Resource at the time of the release
+      required:
+        - ref
+      properties:
+        ref:
+          type: string
+          description: Name of the Resource
+          example: openrouter
+        envBindings:
+          type: object
+          description: Maps an output of the Resource to the name of an env var
+          additionalProperties:
+            type: string
+        fileBindings:
+          type: object
+          description: Maps an output of the Resource to a mount path
+          additionalProperties:
+            type: string
+        resourceType:
+          type: string
+          description: >-
+            Name of the ResourceType or ClusterResourceType of the Resource. The rules of a type
+            read it to limit the models an agent may use.
+          example: llm-model
+
+    # -------------------------------------------------------------------------
+    # AgentReleaseBindings
+    # -------------------------------------------------------------------------
+    AgentReleaseBindingList:
+      type: object
+      description: Paginated list of agent release bindings
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentReleaseBinding'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    AgentReleaseBinding:
+      type: object
+      description: |
+        AgentReleaseBinding resource.
+        Binds an AgentRelease to one environment, with the settings of that environment. For an
+        Agent with spec.autoDeploy, the Agent controller creates the binding of the first
+        environment and moves it to each new AgentRelease.
+      required:
+        - metadata
+      properties:
+        apiVersion:
+          type: string
+          readOnly: true
+          description: API version of the resource
+          example: openchoreo.dev/v1alpha1
+        kind:
+          type: string
+          readOnly: true
+          description: Kind of the resource
+          example: AgentReleaseBinding
+        metadata:
+          $ref: '#/components/schemas/ObjectMeta'
+        spec:
+          $ref: '#/components/schemas/AgentReleaseBindingSpec'
+        status:
+          readOnly: true
+          allOf:
+            - $ref: '#/components/schemas/AgentReleaseBindingStatus'
+
+    AgentReleaseBindingSpec:
+      type: object
+      description: >-
+        Desired state of an AgentReleaseBinding. spec.owner and spec.environment cannot be changed
+        after creation.
+      required:
+        - owner
+        - environment
+      properties:
+        owner:
+          $ref: '#/components/schemas/AgentReleaseBindingOwner'
+        environment:
+          type: string
+          description: Name of the environment. Immutable.
+          minLength: 1
+          example: development
+        releaseName:
+          type: string
+          description: >-
+            Name of the AgentRelease to bind. Set it to another release of the agent to promote or
+            roll back. For an Agent with autoDeploy, the Agent controller sets it in the first
+            environment.
+          example: support-triage-bcff8f7d8
+        agentTypeEnvironmentConfigs:
+          type: object
+          description: Values for the environmentConfigs schema of the AgentType in this environment
+          additionalProperties: true
+        traitEnvironmentConfigs:
+          type: object
+          description: >-
+            Values for the traits that the developer attached, in this environment, keyed by
+            instance name. They do not reach an embedded trait.
+          additionalProperties: true
+        workloadOverrides:
+          $ref: '#/components/schemas/WorkloadOverrides'
+        state:
+          type: string
+          description: Whether the agent runs in this environment. Undeploy removes its objects from the data plane.
+          enum: [Active, Undeploy]
+          x-enum-varnames:
+            - AgentReleaseBindingSpecStateActive
+            - AgentReleaseBindingSpecStateUndeploy
+          default: Active
+          example: Active
+
+    AgentReleaseBindingOwner:
+      type: object
+      description: Agent and project an AgentReleaseBinding belongs to
+      required:
+        - projectName
+        - agentName
+      properties:
+        projectName:
+          type: string
+          description: Name of the project of the agent. Immutable.
+          minLength: 1
+          example: support-desk
+        agentName:
+          type: string
+          description: Name of the agent. Immutable.
+          minLength: 1
+          example: support-triage
+
+    AgentReleaseBindingStatus:
+      type: object
+      description: Observed state of an AgentReleaseBinding
+      properties:
+        observedGeneration:
+          type: integer
+          format: int64
+          description: Most recent generation observed by the controller
+        lastSpecUpdateTime:
+          type: string
+          format: date-time
+          description: Time of the last spec change that the controller saw
+        conditions:
+          type: array
+          description: >-
+            ReleaseSynced, ConnectionsResolved, ResourceDependenciesReady, ResourcesReady and the
+            aggregated Ready, and Finalizing while the binding is deleted.
+          items:
+            $ref: '#/components/schemas/Condition'
+        endpoints:
+          type: array
+          description: Resolved URLs of the agent's workload endpoints in this environment
+          items:
+            $ref: '#/components/schemas/EndpointURLStatus'
+        endpointsObservedGeneration:
+          type: integer
+          format: int64
+          description: >-
+            Generation that endpoints was last computed from. When it matches the generation, an
+            endpoint listed without a serviceURL has no Service from the AgentType. Zero while the
+            binding renders nothing.
+        connectionTargets:
+          type: array
+          description: >-
+            Endpoints that the agent calls, in the order of the render context: model endpoints, MCP
+            servers, other agents, then the workload's own dependencies.
+          items:
+            $ref: '#/components/schemas/AgentConnectionTarget'
+        resolvedConnections:
+          type: array
+          description: Connection targets whose addresses are known
+          items:
+            $ref: '#/components/schemas/AgentResolvedConnection'
+        pendingConnections:
+          type: array
+          description: Connection targets whose addresses are not known yet
+          items:
+            $ref: '#/components/schemas/AgentPendingConnection'
+        resourceDependencyTargets:
+          type: array
+          description: Resources that the agent uses, its model Resources first and then the workload's own Resource dependencies
+          items:
+            $ref: '#/components/schemas/ResourceDependencyTarget'
+        pendingResourceDependencies:
+          type: array
+          description: Resource dependencies that are not ready yet
+          items:
+            $ref: '#/components/schemas/PendingResourceDependency'
+
+    AgentConnectionTarget:
+      type: object
+      description: >-
+        An endpoint that an agent calls: a model endpoint or an MCP server on a Component, or
+        another Agent. Exactly one of component and agent is set.
+      required:
+        - namespace
+        - project
+        - endpoint
+        - visibility
+      properties:
+        namespace:
+          type: string
+          description: Control plane namespace of the target
+        project:
+          type: string
+          description: Project of the target
+        component:
+          type: string
+          description: Target Component. Empty when the target is an Agent.
+        agent:
+          type: string
+          description: Target Agent. Empty when the target is a Component.
+        releaseLine:
+          type: string
+          description: Release line of the target. Empty for its main line.
+        endpoint:
+          type: string
+          description: Name of the endpoint on the target
+        visibility:
+          type: string
+          description: Visibility level at which the agent consumes the endpoint
+          enum: [project, namespace, internal, external]
+          x-enum-varnames:
+            - AgentConnectionTargetVisibilityProject
+            - AgentConnectionTargetVisibilityNamespace
+            - AgentConnectionTargetVisibilityInternal
+            - AgentConnectionTargetVisibilityExternal
+        environment:
+          type: string
+          description: Environment of the target, which is the agent's own
+
+    AgentResolvedConnection:
+      type: object
+      description: A dependency of an agent whose address is known
+      required:
+        - namespace
+        - project
+        - endpoint
+        - visibility
+        - url
+      properties:
+        namespace:
+          type: string
+          description: Control plane namespace of the target
+        project:
+          type: string
+          description: Project of the target
+        component:
+          type: string
+          description: Target Component. Empty when the target is an Agent.
+        agent:
+          type: string
+          description: Target Agent. Empty when the target is a Component.
+        releaseLine:
+          type: string
+          description: Release line of the target. Empty for its main line.
+        endpoint:
+          type: string
+          description: Name of the endpoint on the target
+        visibility:
+          type: string
+          description: Visibility level at which the endpoint was resolved
+          enum: [project, namespace, internal, external]
+          x-enum-varnames:
+            - AgentResolvedConnectionVisibilityProject
+            - AgentResolvedConnectionVisibilityNamespace
+            - AgentResolvedConnectionVisibilityInternal
+            - AgentResolvedConnectionVisibilityExternal
+        url:
+          $ref: '#/components/schemas/EndpointURL'
+        targetPort:
+          type: integer
+          format: int32
+          description: Pod port behind the target's Service
+
+    AgentPendingConnection:
+      type: object
+      description: A dependency of an agent whose address is not known yet
+      required:
+        - namespace
+        - project
+        - endpoint
+        - reason
+      properties:
+        namespace:
+          type: string
+          description: Control plane namespace of the target
+        project:
+          type: string
+          description: Project of the target
+        component:
+          type: string
+          description: Target Component. Empty when the target is an Agent.
+        agent:
+          type: string
+          description: Target Agent. Empty when the target is a Component.
+        releaseLine:
+          type: string
+          description: Release line of the target. Empty for its main line.
+        endpoint:
+          type: string
+          description: Name of the endpoint on the target
+        reason:
+          type: string
+          description: Why the address is not known yet
+
+    ResourceDependencyTarget:
+      type: object
+      description: A Resource that a workload or an agent uses
+      required:
+        - namespace
+        - project
+        - resourceName
+        - environment
+      properties:
+        namespace:
+          type: string
+          description: Control plane namespace of the consumer
+        project:
+          type: string
+          description: Project of the Resource
+        resourceName:
+          type: string
+          description: Name of the Resource
+        environment:
+          type: string
+          description: Environment of the consumer, which selects the ResourceReleaseBinding of the Resource
+
+    PendingResourceDependency:
+      type: object
+      description: A Resource dependency that is not ready yet
+      required:
+        - namespace
+        - project
+        - resourceName
+        - reason
+      properties:
+        namespace:
+          type: string
+          description: Control plane namespace of the consumer
+        project:
+          type: string
+          description: Project of the Resource
+        resourceName:
+          type: string
+          description: Name of the Resource
+        reason:
+          type: string
+          description: Why the dependency is not ready (e.g., no binding found, a missing output, or a provider that is not ready)
 
     # -------------------------------------------------------------------------
     # RenderedRelease

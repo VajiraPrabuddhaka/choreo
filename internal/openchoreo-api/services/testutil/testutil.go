@@ -748,6 +748,105 @@ func defaultEndpointTypeSpec() openchoreov1alpha1.EndpointTypeSpec {
 	}
 }
 
+// NewAgentType creates an AgentType test fixture of the deployment workload type.
+func NewAgentType(namespace, name string) *openchoreov1alpha1.AgentType {
+	return &openchoreov1alpha1.AgentType{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name,
+			Namespace: namespace,
+		},
+		Spec: defaultAgentTypeSpec(),
+	}
+}
+
+// NewClusterAgentType creates a ClusterAgentType test fixture of the deployment workload type.
+func NewClusterAgentType(name string) *openchoreov1alpha1.ClusterAgentType {
+	spec := defaultAgentTypeSpec()
+	return &openchoreov1alpha1.ClusterAgentType{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: name,
+		},
+		Spec: openchoreov1alpha1.ClusterAgentTypeSpec{
+			WorkloadType: spec.WorkloadType,
+			Resources:    spec.Resources,
+		},
+	}
+}
+
+// NewAgent creates an Agent test fixture with an inline workload.
+func NewAgent(namespace, projectName, name string) *openchoreov1alpha1.Agent {
+	workload := defaultWorkloadTemplateSpec()
+	return &openchoreov1alpha1.Agent{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name,
+			Namespace: namespace,
+		},
+		Spec: openchoreov1alpha1.AgentSpec{
+			Owner: openchoreov1alpha1.AgentOwner{
+				ProjectName: projectName,
+			},
+			AgentType: openchoreov1alpha1.AgentTypeRef{
+				Kind: openchoreov1alpha1.AgentTypeRefKindAgentType,
+				Name: "agent-service",
+			},
+			Workload: &workload,
+		},
+	}
+}
+
+// NewAgentRelease creates an AgentRelease test fixture.
+func NewAgentRelease(namespace, projectName, agentName, name string) *openchoreov1alpha1.AgentRelease {
+	return &openchoreov1alpha1.AgentRelease{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name,
+			Namespace: namespace,
+		},
+		Spec: openchoreov1alpha1.AgentReleaseSpec{
+			Owner: openchoreov1alpha1.AgentReleaseOwner{
+				ProjectName: projectName,
+				AgentName:   agentName,
+			},
+			AgentType: openchoreov1alpha1.AgentReleaseAgentType{
+				Kind: openchoreov1alpha1.AgentTypeRefKindAgentType,
+				Name: "agent-service",
+				Spec: defaultAgentTypeSpec(),
+			},
+			Workload: defaultWorkloadTemplateSpec(),
+		},
+	}
+}
+
+// NewAgentReleaseBinding creates an AgentReleaseBinding test fixture.
+func NewAgentReleaseBinding(namespace, projectName, agentName, environment, name string) *openchoreov1alpha1.AgentReleaseBinding {
+	return &openchoreov1alpha1.AgentReleaseBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name,
+			Namespace: namespace,
+		},
+		Spec: openchoreov1alpha1.AgentReleaseBindingSpec{
+			Owner: openchoreov1alpha1.AgentReleaseBindingOwner{
+				ProjectName: projectName,
+				AgentName:   agentName,
+			},
+			Environment: environment,
+		},
+	}
+}
+
+func defaultAgentTypeSpec() openchoreov1alpha1.AgentTypeSpec {
+	return openchoreov1alpha1.AgentTypeSpec{
+		WorkloadType: openchoreov1alpha1.AgentWorkloadTypeDeployment,
+		Resources: []openchoreov1alpha1.AgentResourceTemplate{
+			{
+				ID: "deployment",
+				Template: &runtime.RawExtension{
+					Raw: []byte(`{"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"agent"}}`),
+				},
+			},
+		},
+	}
+}
+
 func defaultEndpointBackendRefs() []openchoreov1alpha1.EndpointBackendRef {
 	return []openchoreov1alpha1.EndpointBackendRef{
 		{

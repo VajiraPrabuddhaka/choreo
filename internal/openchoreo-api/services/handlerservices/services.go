@@ -12,8 +12,13 @@ import (
 	gatewayClient "github.com/openchoreo/openchoreo/internal/clients/gateway"
 	kubernetesClient "github.com/openchoreo/openchoreo/internal/clients/kubernetes"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/config"
+	agentsvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/agent"
+	agentreleasesvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/agentrelease"
+	agentreleasebindingsvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/agentreleasebinding"
+	agenttypesvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/agenttype"
 	authzsvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/authz"
 	autobuildsvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/autobuild"
+	clusteragenttypesvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/clusteragenttype"
 	clustercomponenttypesvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/clustercomponenttype"
 	clusterdataplanesvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/clusterdataplane"
 	clusterendpointtypesvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/clusterendpointtype"
@@ -60,6 +65,10 @@ import (
 
 // Services aggregates all K8s-native API service interfaces.
 type Services struct {
+	AgentService                                  agentsvc.Service
+	AgentReleaseService                           agentreleasesvc.Service
+	AgentReleaseBindingService                    agentreleasebindingsvc.Service
+	AgentTypeService                              agenttypesvc.Service
 	AutoBuildService                              autobuildsvc.Service
 	AuthzService                                  authzsvc.Service
 	ProjectService                                projectsvc.Service
@@ -68,6 +77,7 @@ type Services struct {
 	ProjectReleaseBindingService                  projectreleasebindingsvc.Service
 	WorkflowPlaneService                          workflowplanesvc.Service
 	ClusterWorkflowPlaneService                   clusterworkflowplanesvc.Service
+	ClusterAgentTypeService                       clusteragenttypesvc.Service
 	ClusterComponentTypeService                   clustercomponenttypesvc.Service
 	ClusterDataPlaneService                       clusterdataplanesvc.Service
 	ClusterEndpointTypeService                    clusterendpointtypesvc.Service
@@ -109,6 +119,10 @@ type Services struct {
 // NewServices creates all K8s-native API services with authorization wrappers.
 func NewServices(k8sClient client.Client, pap authzcore.PAP, pdp authzcore.PDP, planeClientProvider kubernetesClient.PlaneClientProvider, secretCfg config.SecretManagementConfig, logger *slog.Logger, gwClient *gatewayClient.Client, webhookProcessor autobuildsvc.WebhookProcessor, resourceTree config.ResourceTreeConfig, auditCfg config.AuditConfig) *Services {
 	return &Services{
+		AgentService:                                  agentsvc.NewServiceWithAuthz(k8sClient, pdp, logger.With("component", "agent-service")),
+		AgentReleaseService:                           agentreleasesvc.NewServiceWithAuthz(k8sClient, pdp, logger.With("component", "agentrelease-service")),
+		AgentReleaseBindingService:                    agentreleasebindingsvc.NewServiceWithAuthz(k8sClient, pdp, logger.With("component", "agentreleasebinding-service")),
+		AgentTypeService:                              agenttypesvc.NewServiceWithAuthz(k8sClient, pdp, logger.With("component", "agenttype-service")),
 		AutoBuildService:                              autobuildsvc.NewService(k8sClient, webhookProcessor, logger.With("component", "autobuild-service")),
 		AuthzService:                                  authzsvc.NewServiceWithAuthz(pap, pdp, logger.With("component", "authz-service")),
 		ProjectService:                                projectsvc.NewServiceWithAuthz(k8sClient, pdp, logger.With("component", "project-service")),
@@ -117,6 +131,7 @@ func NewServices(k8sClient client.Client, pap authzcore.PAP, pdp authzcore.PDP, 
 		ProjectReleaseBindingService:                  projectreleasebindingsvc.NewServiceWithAuthz(k8sClient, pdp, logger.With("component", "projectreleasebinding-service")),
 		WorkflowPlaneService:                          workflowplanesvc.NewServiceWithAuthz(k8sClient, pdp, logger.With("component", "workflowplane-service")),
 		ClusterWorkflowPlaneService:                   clusterworkflowplanesvc.NewServiceWithAuthz(k8sClient, pdp, logger.With("component", "clusterworkflowplane-service")),
+		ClusterAgentTypeService:                       clusteragenttypesvc.NewServiceWithAuthz(k8sClient, pdp, logger.With("component", "clusteragenttype-service")),
 		ClusterComponentTypeService:                   clustercomponenttypesvc.NewServiceWithAuthz(k8sClient, pdp, logger.With("component", "clustercomponenttype-service")),
 		ClusterDataPlaneService:                       clusterdataplanesvc.NewServiceWithAuthz(k8sClient, pdp, logger.With("component", "clusterdataplane-service")),
 		ClusterEndpointTypeService:                    clusterendpointtypesvc.NewServiceWithAuthz(k8sClient, pdp, logger.With("component", "clusterendpointtype-service")),

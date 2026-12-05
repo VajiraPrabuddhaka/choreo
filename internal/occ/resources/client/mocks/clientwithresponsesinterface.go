@@ -24,6 +24,308 @@ func (_m *MockClientWithResponsesInterface) EXPECT() *MockClientWithResponsesInt
 	return &MockClientWithResponsesInterface_Expecter{mock: &_m.Mock}
 }
 
+// CreateAgentReleaseBindingWithBodyWithResponse provides a mock function with given fields: ctx, namespaceName, contentType, body, reqEditors
+func (_m *MockClientWithResponsesInterface) CreateAgentReleaseBindingWithBodyWithResponse(ctx context.Context, namespaceName string, contentType string, body io.Reader, reqEditors ...gen.RequestEditorFn) (*gen.CreateAgentReleaseBindingResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, contentType, body)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateAgentReleaseBindingWithBodyWithResponse")
+	}
+
+	var r0 *gen.CreateAgentReleaseBindingResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, io.Reader, ...gen.RequestEditorFn) (*gen.CreateAgentReleaseBindingResp, error)); ok {
+		return rf(ctx, namespaceName, contentType, body, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, io.Reader, ...gen.RequestEditorFn) *gen.CreateAgentReleaseBindingResp); ok {
+		r0 = rf(ctx, namespaceName, contentType, body, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.CreateAgentReleaseBindingResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, io.Reader, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, contentType, body, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_CreateAgentReleaseBindingWithBodyWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateAgentReleaseBindingWithBodyWithResponse'
+type MockClientWithResponsesInterface_CreateAgentReleaseBindingWithBodyWithResponse_Call struct {
+	*mock.Call
+}
+
+// CreateAgentReleaseBindingWithBodyWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - contentType string
+//   - body io.Reader
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) CreateAgentReleaseBindingWithBodyWithResponse(ctx interface{}, namespaceName interface{}, contentType interface{}, body interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_CreateAgentReleaseBindingWithBodyWithResponse_Call {
+	return &MockClientWithResponsesInterface_CreateAgentReleaseBindingWithBodyWithResponse_Call{Call: _e.mock.On("CreateAgentReleaseBindingWithBodyWithResponse",
+		append([]interface{}{ctx, namespaceName, contentType, body}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_CreateAgentReleaseBindingWithBodyWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, contentType string, body io.Reader, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_CreateAgentReleaseBindingWithBodyWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-4)
+		for i, a := range args[4:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(io.Reader), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_CreateAgentReleaseBindingWithBodyWithResponse_Call) Return(_a0 *gen.CreateAgentReleaseBindingResp, _a1 error) *MockClientWithResponsesInterface_CreateAgentReleaseBindingWithBodyWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_CreateAgentReleaseBindingWithBodyWithResponse_Call) RunAndReturn(run func(context.Context, string, string, io.Reader, ...gen.RequestEditorFn) (*gen.CreateAgentReleaseBindingResp, error)) *MockClientWithResponsesInterface_CreateAgentReleaseBindingWithBodyWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// CreateAgentReleaseBindingWithResponse provides a mock function with given fields: ctx, namespaceName, body, reqEditors
+func (_m *MockClientWithResponsesInterface) CreateAgentReleaseBindingWithResponse(ctx context.Context, namespaceName string, body gen.AgentReleaseBinding, reqEditors ...gen.RequestEditorFn) (*gen.CreateAgentReleaseBindingResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, body)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateAgentReleaseBindingWithResponse")
+	}
+
+	var r0 *gen.CreateAgentReleaseBindingResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, gen.AgentReleaseBinding, ...gen.RequestEditorFn) (*gen.CreateAgentReleaseBindingResp, error)); ok {
+		return rf(ctx, namespaceName, body, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, gen.AgentReleaseBinding, ...gen.RequestEditorFn) *gen.CreateAgentReleaseBindingResp); ok {
+		r0 = rf(ctx, namespaceName, body, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.CreateAgentReleaseBindingResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, gen.AgentReleaseBinding, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, body, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_CreateAgentReleaseBindingWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateAgentReleaseBindingWithResponse'
+type MockClientWithResponsesInterface_CreateAgentReleaseBindingWithResponse_Call struct {
+	*mock.Call
+}
+
+// CreateAgentReleaseBindingWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - body gen.AgentReleaseBinding
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) CreateAgentReleaseBindingWithResponse(ctx interface{}, namespaceName interface{}, body interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_CreateAgentReleaseBindingWithResponse_Call {
+	return &MockClientWithResponsesInterface_CreateAgentReleaseBindingWithResponse_Call{Call: _e.mock.On("CreateAgentReleaseBindingWithResponse",
+		append([]interface{}{ctx, namespaceName, body}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_CreateAgentReleaseBindingWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, body gen.AgentReleaseBinding, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_CreateAgentReleaseBindingWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-3)
+		for i, a := range args[3:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(gen.AgentReleaseBinding), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_CreateAgentReleaseBindingWithResponse_Call) Return(_a0 *gen.CreateAgentReleaseBindingResp, _a1 error) *MockClientWithResponsesInterface_CreateAgentReleaseBindingWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_CreateAgentReleaseBindingWithResponse_Call) RunAndReturn(run func(context.Context, string, gen.AgentReleaseBinding, ...gen.RequestEditorFn) (*gen.CreateAgentReleaseBindingResp, error)) *MockClientWithResponsesInterface_CreateAgentReleaseBindingWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// CreateAgentWithBodyWithResponse provides a mock function with given fields: ctx, namespaceName, contentType, body, reqEditors
+func (_m *MockClientWithResponsesInterface) CreateAgentWithBodyWithResponse(ctx context.Context, namespaceName string, contentType string, body io.Reader, reqEditors ...gen.RequestEditorFn) (*gen.CreateAgentResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, contentType, body)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateAgentWithBodyWithResponse")
+	}
+
+	var r0 *gen.CreateAgentResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, io.Reader, ...gen.RequestEditorFn) (*gen.CreateAgentResp, error)); ok {
+		return rf(ctx, namespaceName, contentType, body, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, io.Reader, ...gen.RequestEditorFn) *gen.CreateAgentResp); ok {
+		r0 = rf(ctx, namespaceName, contentType, body, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.CreateAgentResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, io.Reader, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, contentType, body, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_CreateAgentWithBodyWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateAgentWithBodyWithResponse'
+type MockClientWithResponsesInterface_CreateAgentWithBodyWithResponse_Call struct {
+	*mock.Call
+}
+
+// CreateAgentWithBodyWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - contentType string
+//   - body io.Reader
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) CreateAgentWithBodyWithResponse(ctx interface{}, namespaceName interface{}, contentType interface{}, body interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_CreateAgentWithBodyWithResponse_Call {
+	return &MockClientWithResponsesInterface_CreateAgentWithBodyWithResponse_Call{Call: _e.mock.On("CreateAgentWithBodyWithResponse",
+		append([]interface{}{ctx, namespaceName, contentType, body}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_CreateAgentWithBodyWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, contentType string, body io.Reader, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_CreateAgentWithBodyWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-4)
+		for i, a := range args[4:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(io.Reader), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_CreateAgentWithBodyWithResponse_Call) Return(_a0 *gen.CreateAgentResp, _a1 error) *MockClientWithResponsesInterface_CreateAgentWithBodyWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_CreateAgentWithBodyWithResponse_Call) RunAndReturn(run func(context.Context, string, string, io.Reader, ...gen.RequestEditorFn) (*gen.CreateAgentResp, error)) *MockClientWithResponsesInterface_CreateAgentWithBodyWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// CreateAgentWithResponse provides a mock function with given fields: ctx, namespaceName, body, reqEditors
+func (_m *MockClientWithResponsesInterface) CreateAgentWithResponse(ctx context.Context, namespaceName string, body gen.Agent, reqEditors ...gen.RequestEditorFn) (*gen.CreateAgentResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, body)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateAgentWithResponse")
+	}
+
+	var r0 *gen.CreateAgentResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, gen.Agent, ...gen.RequestEditorFn) (*gen.CreateAgentResp, error)); ok {
+		return rf(ctx, namespaceName, body, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, gen.Agent, ...gen.RequestEditorFn) *gen.CreateAgentResp); ok {
+		r0 = rf(ctx, namespaceName, body, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.CreateAgentResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, gen.Agent, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, body, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_CreateAgentWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateAgentWithResponse'
+type MockClientWithResponsesInterface_CreateAgentWithResponse_Call struct {
+	*mock.Call
+}
+
+// CreateAgentWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - body gen.Agent
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) CreateAgentWithResponse(ctx interface{}, namespaceName interface{}, body interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_CreateAgentWithResponse_Call {
+	return &MockClientWithResponsesInterface_CreateAgentWithResponse_Call{Call: _e.mock.On("CreateAgentWithResponse",
+		append([]interface{}{ctx, namespaceName, body}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_CreateAgentWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, body gen.Agent, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_CreateAgentWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-3)
+		for i, a := range args[3:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(gen.Agent), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_CreateAgentWithResponse_Call) Return(_a0 *gen.CreateAgentResp, _a1 error) *MockClientWithResponsesInterface_CreateAgentWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_CreateAgentWithResponse_Call) RunAndReturn(run func(context.Context, string, gen.Agent, ...gen.RequestEditorFn) (*gen.CreateAgentResp, error)) *MockClientWithResponsesInterface_CreateAgentWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateClusterComponentTypeWithBodyWithResponse provides a mock function with given fields: ctx, contentType, body, reqEditors
 func (_m *MockClientWithResponsesInterface) CreateClusterComponentTypeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...gen.RequestEditorFn) (*gen.CreateClusterComponentTypeResp, error) {
 	_va := make([]interface{}, len(reqEditors))
@@ -6648,6 +6950,156 @@ func (_c *MockClientWithResponsesInterface_CreateWorkloadWithResponse_Call) RunA
 	return _c
 }
 
+// DeleteAgentReleaseBindingWithResponse provides a mock function with given fields: ctx, namespaceName, agentReleaseBindingName, reqEditors
+func (_m *MockClientWithResponsesInterface) DeleteAgentReleaseBindingWithResponse(ctx context.Context, namespaceName string, agentReleaseBindingName string, reqEditors ...gen.RequestEditorFn) (*gen.DeleteAgentReleaseBindingResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, agentReleaseBindingName)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteAgentReleaseBindingWithResponse")
+	}
+
+	var r0 *gen.DeleteAgentReleaseBindingResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, ...gen.RequestEditorFn) (*gen.DeleteAgentReleaseBindingResp, error)); ok {
+		return rf(ctx, namespaceName, agentReleaseBindingName, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, ...gen.RequestEditorFn) *gen.DeleteAgentReleaseBindingResp); ok {
+		r0 = rf(ctx, namespaceName, agentReleaseBindingName, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.DeleteAgentReleaseBindingResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, agentReleaseBindingName, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_DeleteAgentReleaseBindingWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteAgentReleaseBindingWithResponse'
+type MockClientWithResponsesInterface_DeleteAgentReleaseBindingWithResponse_Call struct {
+	*mock.Call
+}
+
+// DeleteAgentReleaseBindingWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - agentReleaseBindingName string
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) DeleteAgentReleaseBindingWithResponse(ctx interface{}, namespaceName interface{}, agentReleaseBindingName interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_DeleteAgentReleaseBindingWithResponse_Call {
+	return &MockClientWithResponsesInterface_DeleteAgentReleaseBindingWithResponse_Call{Call: _e.mock.On("DeleteAgentReleaseBindingWithResponse",
+		append([]interface{}{ctx, namespaceName, agentReleaseBindingName}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_DeleteAgentReleaseBindingWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, agentReleaseBindingName string, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_DeleteAgentReleaseBindingWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-3)
+		for i, a := range args[3:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_DeleteAgentReleaseBindingWithResponse_Call) Return(_a0 *gen.DeleteAgentReleaseBindingResp, _a1 error) *MockClientWithResponsesInterface_DeleteAgentReleaseBindingWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_DeleteAgentReleaseBindingWithResponse_Call) RunAndReturn(run func(context.Context, string, string, ...gen.RequestEditorFn) (*gen.DeleteAgentReleaseBindingResp, error)) *MockClientWithResponsesInterface_DeleteAgentReleaseBindingWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteAgentWithResponse provides a mock function with given fields: ctx, namespaceName, agentName, reqEditors
+func (_m *MockClientWithResponsesInterface) DeleteAgentWithResponse(ctx context.Context, namespaceName string, agentName string, reqEditors ...gen.RequestEditorFn) (*gen.DeleteAgentResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, agentName)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteAgentWithResponse")
+	}
+
+	var r0 *gen.DeleteAgentResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, ...gen.RequestEditorFn) (*gen.DeleteAgentResp, error)); ok {
+		return rf(ctx, namespaceName, agentName, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, ...gen.RequestEditorFn) *gen.DeleteAgentResp); ok {
+		r0 = rf(ctx, namespaceName, agentName, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.DeleteAgentResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, agentName, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_DeleteAgentWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteAgentWithResponse'
+type MockClientWithResponsesInterface_DeleteAgentWithResponse_Call struct {
+	*mock.Call
+}
+
+// DeleteAgentWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - agentName string
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) DeleteAgentWithResponse(ctx interface{}, namespaceName interface{}, agentName interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_DeleteAgentWithResponse_Call {
+	return &MockClientWithResponsesInterface_DeleteAgentWithResponse_Call{Call: _e.mock.On("DeleteAgentWithResponse",
+		append([]interface{}{ctx, namespaceName, agentName}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_DeleteAgentWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, agentName string, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_DeleteAgentWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-3)
+		for i, a := range args[3:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_DeleteAgentWithResponse_Call) Return(_a0 *gen.DeleteAgentResp, _a1 error) *MockClientWithResponsesInterface_DeleteAgentWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_DeleteAgentWithResponse_Call) RunAndReturn(run func(context.Context, string, string, ...gen.RequestEditorFn) (*gen.DeleteAgentResp, error)) *MockClientWithResponsesInterface_DeleteAgentWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteClusterComponentTypeWithResponse provides a mock function with given fields: ctx, cctName, reqEditors
 func (_m *MockClientWithResponsesInterface) DeleteClusterComponentTypeWithResponse(ctx context.Context, cctName string, reqEditors ...gen.RequestEditorFn) (*gen.DeleteClusterComponentTypeResp, error) {
 	_va := make([]interface{}, len(reqEditors))
@@ -10235,6 +10687,380 @@ func (_c *MockClientWithResponsesInterface_GenerateReleaseWithResponse_Call) Ret
 }
 
 func (_c *MockClientWithResponsesInterface_GenerateReleaseWithResponse_Call) RunAndReturn(run func(context.Context, string, string, gen.GenerateReleaseRequest, ...gen.RequestEditorFn) (*gen.GenerateReleaseResp, error)) *MockClientWithResponsesInterface_GenerateReleaseWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetAgentReleaseBindingWithResponse provides a mock function with given fields: ctx, namespaceName, agentReleaseBindingName, reqEditors
+func (_m *MockClientWithResponsesInterface) GetAgentReleaseBindingWithResponse(ctx context.Context, namespaceName string, agentReleaseBindingName string, reqEditors ...gen.RequestEditorFn) (*gen.GetAgentReleaseBindingResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, agentReleaseBindingName)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAgentReleaseBindingWithResponse")
+	}
+
+	var r0 *gen.GetAgentReleaseBindingResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, ...gen.RequestEditorFn) (*gen.GetAgentReleaseBindingResp, error)); ok {
+		return rf(ctx, namespaceName, agentReleaseBindingName, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, ...gen.RequestEditorFn) *gen.GetAgentReleaseBindingResp); ok {
+		r0 = rf(ctx, namespaceName, agentReleaseBindingName, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.GetAgentReleaseBindingResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, agentReleaseBindingName, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_GetAgentReleaseBindingWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAgentReleaseBindingWithResponse'
+type MockClientWithResponsesInterface_GetAgentReleaseBindingWithResponse_Call struct {
+	*mock.Call
+}
+
+// GetAgentReleaseBindingWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - agentReleaseBindingName string
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) GetAgentReleaseBindingWithResponse(ctx interface{}, namespaceName interface{}, agentReleaseBindingName interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_GetAgentReleaseBindingWithResponse_Call {
+	return &MockClientWithResponsesInterface_GetAgentReleaseBindingWithResponse_Call{Call: _e.mock.On("GetAgentReleaseBindingWithResponse",
+		append([]interface{}{ctx, namespaceName, agentReleaseBindingName}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentReleaseBindingWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, agentReleaseBindingName string, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_GetAgentReleaseBindingWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-3)
+		for i, a := range args[3:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentReleaseBindingWithResponse_Call) Return(_a0 *gen.GetAgentReleaseBindingResp, _a1 error) *MockClientWithResponsesInterface_GetAgentReleaseBindingWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentReleaseBindingWithResponse_Call) RunAndReturn(run func(context.Context, string, string, ...gen.RequestEditorFn) (*gen.GetAgentReleaseBindingResp, error)) *MockClientWithResponsesInterface_GetAgentReleaseBindingWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetAgentReleaseWithResponse provides a mock function with given fields: ctx, namespaceName, agentReleaseName, reqEditors
+func (_m *MockClientWithResponsesInterface) GetAgentReleaseWithResponse(ctx context.Context, namespaceName string, agentReleaseName string, reqEditors ...gen.RequestEditorFn) (*gen.GetAgentReleaseResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, agentReleaseName)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAgentReleaseWithResponse")
+	}
+
+	var r0 *gen.GetAgentReleaseResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, ...gen.RequestEditorFn) (*gen.GetAgentReleaseResp, error)); ok {
+		return rf(ctx, namespaceName, agentReleaseName, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, ...gen.RequestEditorFn) *gen.GetAgentReleaseResp); ok {
+		r0 = rf(ctx, namespaceName, agentReleaseName, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.GetAgentReleaseResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, agentReleaseName, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_GetAgentReleaseWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAgentReleaseWithResponse'
+type MockClientWithResponsesInterface_GetAgentReleaseWithResponse_Call struct {
+	*mock.Call
+}
+
+// GetAgentReleaseWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - agentReleaseName string
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) GetAgentReleaseWithResponse(ctx interface{}, namespaceName interface{}, agentReleaseName interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_GetAgentReleaseWithResponse_Call {
+	return &MockClientWithResponsesInterface_GetAgentReleaseWithResponse_Call{Call: _e.mock.On("GetAgentReleaseWithResponse",
+		append([]interface{}{ctx, namespaceName, agentReleaseName}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentReleaseWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, agentReleaseName string, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_GetAgentReleaseWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-3)
+		for i, a := range args[3:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentReleaseWithResponse_Call) Return(_a0 *gen.GetAgentReleaseResp, _a1 error) *MockClientWithResponsesInterface_GetAgentReleaseWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentReleaseWithResponse_Call) RunAndReturn(run func(context.Context, string, string, ...gen.RequestEditorFn) (*gen.GetAgentReleaseResp, error)) *MockClientWithResponsesInterface_GetAgentReleaseWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetAgentTypeWithResponse provides a mock function with given fields: ctx, namespaceName, agentTypeName, reqEditors
+func (_m *MockClientWithResponsesInterface) GetAgentTypeWithResponse(ctx context.Context, namespaceName string, agentTypeName string, reqEditors ...gen.RequestEditorFn) (*gen.GetAgentTypeResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, agentTypeName)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAgentTypeWithResponse")
+	}
+
+	var r0 *gen.GetAgentTypeResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, ...gen.RequestEditorFn) (*gen.GetAgentTypeResp, error)); ok {
+		return rf(ctx, namespaceName, agentTypeName, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, ...gen.RequestEditorFn) *gen.GetAgentTypeResp); ok {
+		r0 = rf(ctx, namespaceName, agentTypeName, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.GetAgentTypeResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, agentTypeName, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_GetAgentTypeWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAgentTypeWithResponse'
+type MockClientWithResponsesInterface_GetAgentTypeWithResponse_Call struct {
+	*mock.Call
+}
+
+// GetAgentTypeWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - agentTypeName string
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) GetAgentTypeWithResponse(ctx interface{}, namespaceName interface{}, agentTypeName interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_GetAgentTypeWithResponse_Call {
+	return &MockClientWithResponsesInterface_GetAgentTypeWithResponse_Call{Call: _e.mock.On("GetAgentTypeWithResponse",
+		append([]interface{}{ctx, namespaceName, agentTypeName}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentTypeWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, agentTypeName string, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_GetAgentTypeWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-3)
+		for i, a := range args[3:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentTypeWithResponse_Call) Return(_a0 *gen.GetAgentTypeResp, _a1 error) *MockClientWithResponsesInterface_GetAgentTypeWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentTypeWithResponse_Call) RunAndReturn(run func(context.Context, string, string, ...gen.RequestEditorFn) (*gen.GetAgentTypeResp, error)) *MockClientWithResponsesInterface_GetAgentTypeWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetAgentWithResponse provides a mock function with given fields: ctx, namespaceName, agentName, reqEditors
+func (_m *MockClientWithResponsesInterface) GetAgentWithResponse(ctx context.Context, namespaceName string, agentName string, reqEditors ...gen.RequestEditorFn) (*gen.GetAgentResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, agentName)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAgentWithResponse")
+	}
+
+	var r0 *gen.GetAgentResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, ...gen.RequestEditorFn) (*gen.GetAgentResp, error)); ok {
+		return rf(ctx, namespaceName, agentName, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, ...gen.RequestEditorFn) *gen.GetAgentResp); ok {
+		r0 = rf(ctx, namespaceName, agentName, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.GetAgentResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, agentName, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_GetAgentWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAgentWithResponse'
+type MockClientWithResponsesInterface_GetAgentWithResponse_Call struct {
+	*mock.Call
+}
+
+// GetAgentWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - agentName string
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) GetAgentWithResponse(ctx interface{}, namespaceName interface{}, agentName interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_GetAgentWithResponse_Call {
+	return &MockClientWithResponsesInterface_GetAgentWithResponse_Call{Call: _e.mock.On("GetAgentWithResponse",
+		append([]interface{}{ctx, namespaceName, agentName}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, agentName string, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_GetAgentWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-3)
+		for i, a := range args[3:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentWithResponse_Call) Return(_a0 *gen.GetAgentResp, _a1 error) *MockClientWithResponsesInterface_GetAgentWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentWithResponse_Call) RunAndReturn(run func(context.Context, string, string, ...gen.RequestEditorFn) (*gen.GetAgentResp, error)) *MockClientWithResponsesInterface_GetAgentWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetClusterAgentTypeWithResponse provides a mock function with given fields: ctx, clusterAgentTypeName, reqEditors
+func (_m *MockClientWithResponsesInterface) GetClusterAgentTypeWithResponse(ctx context.Context, clusterAgentTypeName string, reqEditors ...gen.RequestEditorFn) (*gen.GetClusterAgentTypeResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, clusterAgentTypeName)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetClusterAgentTypeWithResponse")
+	}
+
+	var r0 *gen.GetClusterAgentTypeResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, ...gen.RequestEditorFn) (*gen.GetClusterAgentTypeResp, error)); ok {
+		return rf(ctx, clusterAgentTypeName, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, ...gen.RequestEditorFn) *gen.GetClusterAgentTypeResp); ok {
+		r0 = rf(ctx, clusterAgentTypeName, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.GetClusterAgentTypeResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, clusterAgentTypeName, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_GetClusterAgentTypeWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetClusterAgentTypeWithResponse'
+type MockClientWithResponsesInterface_GetClusterAgentTypeWithResponse_Call struct {
+	*mock.Call
+}
+
+// GetClusterAgentTypeWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - clusterAgentTypeName string
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) GetClusterAgentTypeWithResponse(ctx interface{}, clusterAgentTypeName interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_GetClusterAgentTypeWithResponse_Call {
+	return &MockClientWithResponsesInterface_GetClusterAgentTypeWithResponse_Call{Call: _e.mock.On("GetClusterAgentTypeWithResponse",
+		append([]interface{}{ctx, clusterAgentTypeName}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_GetClusterAgentTypeWithResponse_Call) Run(run func(ctx context.Context, clusterAgentTypeName string, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_GetClusterAgentTypeWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-2)
+		for i, a := range args[2:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_GetClusterAgentTypeWithResponse_Call) Return(_a0 *gen.GetClusterAgentTypeResp, _a1 error) *MockClientWithResponsesInterface_GetClusterAgentTypeWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_GetClusterAgentTypeWithResponse_Call) RunAndReturn(run func(context.Context, string, ...gen.RequestEditorFn) (*gen.GetClusterAgentTypeResp, error)) *MockClientWithResponsesInterface_GetClusterAgentTypeWithResponse_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -15763,6 +16589,380 @@ func (_c *MockClientWithResponsesInterface_ListActionsWithResponse_Call) RunAndR
 	return _c
 }
 
+// ListAgentReleaseBindingsWithResponse provides a mock function with given fields: ctx, namespaceName, params, reqEditors
+func (_m *MockClientWithResponsesInterface) ListAgentReleaseBindingsWithResponse(ctx context.Context, namespaceName string, params *gen.ListAgentReleaseBindingsParams, reqEditors ...gen.RequestEditorFn) (*gen.ListAgentReleaseBindingsResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, params)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListAgentReleaseBindingsWithResponse")
+	}
+
+	var r0 *gen.ListAgentReleaseBindingsResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, *gen.ListAgentReleaseBindingsParams, ...gen.RequestEditorFn) (*gen.ListAgentReleaseBindingsResp, error)); ok {
+		return rf(ctx, namespaceName, params, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, *gen.ListAgentReleaseBindingsParams, ...gen.RequestEditorFn) *gen.ListAgentReleaseBindingsResp); ok {
+		r0 = rf(ctx, namespaceName, params, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.ListAgentReleaseBindingsResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, *gen.ListAgentReleaseBindingsParams, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, params, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_ListAgentReleaseBindingsWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListAgentReleaseBindingsWithResponse'
+type MockClientWithResponsesInterface_ListAgentReleaseBindingsWithResponse_Call struct {
+	*mock.Call
+}
+
+// ListAgentReleaseBindingsWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - params *gen.ListAgentReleaseBindingsParams
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) ListAgentReleaseBindingsWithResponse(ctx interface{}, namespaceName interface{}, params interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_ListAgentReleaseBindingsWithResponse_Call {
+	return &MockClientWithResponsesInterface_ListAgentReleaseBindingsWithResponse_Call{Call: _e.mock.On("ListAgentReleaseBindingsWithResponse",
+		append([]interface{}{ctx, namespaceName, params}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_ListAgentReleaseBindingsWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, params *gen.ListAgentReleaseBindingsParams, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_ListAgentReleaseBindingsWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-3)
+		for i, a := range args[3:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(*gen.ListAgentReleaseBindingsParams), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_ListAgentReleaseBindingsWithResponse_Call) Return(_a0 *gen.ListAgentReleaseBindingsResp, _a1 error) *MockClientWithResponsesInterface_ListAgentReleaseBindingsWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_ListAgentReleaseBindingsWithResponse_Call) RunAndReturn(run func(context.Context, string, *gen.ListAgentReleaseBindingsParams, ...gen.RequestEditorFn) (*gen.ListAgentReleaseBindingsResp, error)) *MockClientWithResponsesInterface_ListAgentReleaseBindingsWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListAgentReleasesWithResponse provides a mock function with given fields: ctx, namespaceName, params, reqEditors
+func (_m *MockClientWithResponsesInterface) ListAgentReleasesWithResponse(ctx context.Context, namespaceName string, params *gen.ListAgentReleasesParams, reqEditors ...gen.RequestEditorFn) (*gen.ListAgentReleasesResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, params)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListAgentReleasesWithResponse")
+	}
+
+	var r0 *gen.ListAgentReleasesResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, *gen.ListAgentReleasesParams, ...gen.RequestEditorFn) (*gen.ListAgentReleasesResp, error)); ok {
+		return rf(ctx, namespaceName, params, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, *gen.ListAgentReleasesParams, ...gen.RequestEditorFn) *gen.ListAgentReleasesResp); ok {
+		r0 = rf(ctx, namespaceName, params, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.ListAgentReleasesResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, *gen.ListAgentReleasesParams, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, params, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_ListAgentReleasesWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListAgentReleasesWithResponse'
+type MockClientWithResponsesInterface_ListAgentReleasesWithResponse_Call struct {
+	*mock.Call
+}
+
+// ListAgentReleasesWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - params *gen.ListAgentReleasesParams
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) ListAgentReleasesWithResponse(ctx interface{}, namespaceName interface{}, params interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_ListAgentReleasesWithResponse_Call {
+	return &MockClientWithResponsesInterface_ListAgentReleasesWithResponse_Call{Call: _e.mock.On("ListAgentReleasesWithResponse",
+		append([]interface{}{ctx, namespaceName, params}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_ListAgentReleasesWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, params *gen.ListAgentReleasesParams, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_ListAgentReleasesWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-3)
+		for i, a := range args[3:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(*gen.ListAgentReleasesParams), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_ListAgentReleasesWithResponse_Call) Return(_a0 *gen.ListAgentReleasesResp, _a1 error) *MockClientWithResponsesInterface_ListAgentReleasesWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_ListAgentReleasesWithResponse_Call) RunAndReturn(run func(context.Context, string, *gen.ListAgentReleasesParams, ...gen.RequestEditorFn) (*gen.ListAgentReleasesResp, error)) *MockClientWithResponsesInterface_ListAgentReleasesWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListAgentTypesWithResponse provides a mock function with given fields: ctx, namespaceName, params, reqEditors
+func (_m *MockClientWithResponsesInterface) ListAgentTypesWithResponse(ctx context.Context, namespaceName string, params *gen.ListAgentTypesParams, reqEditors ...gen.RequestEditorFn) (*gen.ListAgentTypesResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, params)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListAgentTypesWithResponse")
+	}
+
+	var r0 *gen.ListAgentTypesResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, *gen.ListAgentTypesParams, ...gen.RequestEditorFn) (*gen.ListAgentTypesResp, error)); ok {
+		return rf(ctx, namespaceName, params, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, *gen.ListAgentTypesParams, ...gen.RequestEditorFn) *gen.ListAgentTypesResp); ok {
+		r0 = rf(ctx, namespaceName, params, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.ListAgentTypesResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, *gen.ListAgentTypesParams, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, params, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_ListAgentTypesWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListAgentTypesWithResponse'
+type MockClientWithResponsesInterface_ListAgentTypesWithResponse_Call struct {
+	*mock.Call
+}
+
+// ListAgentTypesWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - params *gen.ListAgentTypesParams
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) ListAgentTypesWithResponse(ctx interface{}, namespaceName interface{}, params interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_ListAgentTypesWithResponse_Call {
+	return &MockClientWithResponsesInterface_ListAgentTypesWithResponse_Call{Call: _e.mock.On("ListAgentTypesWithResponse",
+		append([]interface{}{ctx, namespaceName, params}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_ListAgentTypesWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, params *gen.ListAgentTypesParams, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_ListAgentTypesWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-3)
+		for i, a := range args[3:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(*gen.ListAgentTypesParams), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_ListAgentTypesWithResponse_Call) Return(_a0 *gen.ListAgentTypesResp, _a1 error) *MockClientWithResponsesInterface_ListAgentTypesWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_ListAgentTypesWithResponse_Call) RunAndReturn(run func(context.Context, string, *gen.ListAgentTypesParams, ...gen.RequestEditorFn) (*gen.ListAgentTypesResp, error)) *MockClientWithResponsesInterface_ListAgentTypesWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListAgentsWithResponse provides a mock function with given fields: ctx, namespaceName, params, reqEditors
+func (_m *MockClientWithResponsesInterface) ListAgentsWithResponse(ctx context.Context, namespaceName string, params *gen.ListAgentsParams, reqEditors ...gen.RequestEditorFn) (*gen.ListAgentsResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, params)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListAgentsWithResponse")
+	}
+
+	var r0 *gen.ListAgentsResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, *gen.ListAgentsParams, ...gen.RequestEditorFn) (*gen.ListAgentsResp, error)); ok {
+		return rf(ctx, namespaceName, params, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, *gen.ListAgentsParams, ...gen.RequestEditorFn) *gen.ListAgentsResp); ok {
+		r0 = rf(ctx, namespaceName, params, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.ListAgentsResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, *gen.ListAgentsParams, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, params, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_ListAgentsWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListAgentsWithResponse'
+type MockClientWithResponsesInterface_ListAgentsWithResponse_Call struct {
+	*mock.Call
+}
+
+// ListAgentsWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - params *gen.ListAgentsParams
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) ListAgentsWithResponse(ctx interface{}, namespaceName interface{}, params interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_ListAgentsWithResponse_Call {
+	return &MockClientWithResponsesInterface_ListAgentsWithResponse_Call{Call: _e.mock.On("ListAgentsWithResponse",
+		append([]interface{}{ctx, namespaceName, params}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_ListAgentsWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, params *gen.ListAgentsParams, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_ListAgentsWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-3)
+		for i, a := range args[3:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(*gen.ListAgentsParams), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_ListAgentsWithResponse_Call) Return(_a0 *gen.ListAgentsResp, _a1 error) *MockClientWithResponsesInterface_ListAgentsWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_ListAgentsWithResponse_Call) RunAndReturn(run func(context.Context, string, *gen.ListAgentsParams, ...gen.RequestEditorFn) (*gen.ListAgentsResp, error)) *MockClientWithResponsesInterface_ListAgentsWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListClusterAgentTypesWithResponse provides a mock function with given fields: ctx, params, reqEditors
+func (_m *MockClientWithResponsesInterface) ListClusterAgentTypesWithResponse(ctx context.Context, params *gen.ListClusterAgentTypesParams, reqEditors ...gen.RequestEditorFn) (*gen.ListClusterAgentTypesResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, params)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListClusterAgentTypesWithResponse")
+	}
+
+	var r0 *gen.ListClusterAgentTypesResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, *gen.ListClusterAgentTypesParams, ...gen.RequestEditorFn) (*gen.ListClusterAgentTypesResp, error)); ok {
+		return rf(ctx, params, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, *gen.ListClusterAgentTypesParams, ...gen.RequestEditorFn) *gen.ListClusterAgentTypesResp); ok {
+		r0 = rf(ctx, params, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.ListClusterAgentTypesResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, *gen.ListClusterAgentTypesParams, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, params, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_ListClusterAgentTypesWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListClusterAgentTypesWithResponse'
+type MockClientWithResponsesInterface_ListClusterAgentTypesWithResponse_Call struct {
+	*mock.Call
+}
+
+// ListClusterAgentTypesWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - params *gen.ListClusterAgentTypesParams
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) ListClusterAgentTypesWithResponse(ctx interface{}, params interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_ListClusterAgentTypesWithResponse_Call {
+	return &MockClientWithResponsesInterface_ListClusterAgentTypesWithResponse_Call{Call: _e.mock.On("ListClusterAgentTypesWithResponse",
+		append([]interface{}{ctx, params}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_ListClusterAgentTypesWithResponse_Call) Run(run func(ctx context.Context, params *gen.ListClusterAgentTypesParams, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_ListClusterAgentTypesWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-2)
+		for i, a := range args[2:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(*gen.ListClusterAgentTypesParams), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_ListClusterAgentTypesWithResponse_Call) Return(_a0 *gen.ListClusterAgentTypesResp, _a1 error) *MockClientWithResponsesInterface_ListClusterAgentTypesWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_ListClusterAgentTypesWithResponse_Call) RunAndReturn(run func(context.Context, *gen.ListClusterAgentTypesParams, ...gen.RequestEditorFn) (*gen.ListClusterAgentTypesResp, error)) *MockClientWithResponsesInterface_ListClusterAgentTypesWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListClusterComponentTypesWithResponse provides a mock function with given fields: ctx, params, reqEditors
 func (_m *MockClientWithResponsesInterface) ListClusterComponentTypesWithResponse(ctx context.Context, params *gen.ListClusterComponentTypesParams, reqEditors ...gen.RequestEditorFn) (*gen.ListClusterComponentTypesResp, error) {
 	_va := make([]interface{}, len(reqEditors))
@@ -19273,6 +20473,312 @@ func (_c *MockClientWithResponsesInterface_TriggerReleaseBindingCronJobWithRespo
 }
 
 func (_c *MockClientWithResponsesInterface_TriggerReleaseBindingCronJobWithResponse_Call) RunAndReturn(run func(context.Context, string, string, gen.CronJobTriggerRequest, ...gen.RequestEditorFn) (*gen.TriggerReleaseBindingCronJobResp, error)) *MockClientWithResponsesInterface_TriggerReleaseBindingCronJobWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateAgentReleaseBindingWithBodyWithResponse provides a mock function with given fields: ctx, namespaceName, agentReleaseBindingName, contentType, body, reqEditors
+func (_m *MockClientWithResponsesInterface) UpdateAgentReleaseBindingWithBodyWithResponse(ctx context.Context, namespaceName string, agentReleaseBindingName string, contentType string, body io.Reader, reqEditors ...gen.RequestEditorFn) (*gen.UpdateAgentReleaseBindingResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, agentReleaseBindingName, contentType, body)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateAgentReleaseBindingWithBodyWithResponse")
+	}
+
+	var r0 *gen.UpdateAgentReleaseBindingResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, string, io.Reader, ...gen.RequestEditorFn) (*gen.UpdateAgentReleaseBindingResp, error)); ok {
+		return rf(ctx, namespaceName, agentReleaseBindingName, contentType, body, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, string, io.Reader, ...gen.RequestEditorFn) *gen.UpdateAgentReleaseBindingResp); ok {
+		r0 = rf(ctx, namespaceName, agentReleaseBindingName, contentType, body, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.UpdateAgentReleaseBindingResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, string, io.Reader, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, agentReleaseBindingName, contentType, body, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_UpdateAgentReleaseBindingWithBodyWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateAgentReleaseBindingWithBodyWithResponse'
+type MockClientWithResponsesInterface_UpdateAgentReleaseBindingWithBodyWithResponse_Call struct {
+	*mock.Call
+}
+
+// UpdateAgentReleaseBindingWithBodyWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - agentReleaseBindingName string
+//   - contentType string
+//   - body io.Reader
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) UpdateAgentReleaseBindingWithBodyWithResponse(ctx interface{}, namespaceName interface{}, agentReleaseBindingName interface{}, contentType interface{}, body interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_UpdateAgentReleaseBindingWithBodyWithResponse_Call {
+	return &MockClientWithResponsesInterface_UpdateAgentReleaseBindingWithBodyWithResponse_Call{Call: _e.mock.On("UpdateAgentReleaseBindingWithBodyWithResponse",
+		append([]interface{}{ctx, namespaceName, agentReleaseBindingName, contentType, body}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_UpdateAgentReleaseBindingWithBodyWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, agentReleaseBindingName string, contentType string, body io.Reader, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_UpdateAgentReleaseBindingWithBodyWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-5)
+		for i, a := range args[5:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(string), args[4].(io.Reader), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_UpdateAgentReleaseBindingWithBodyWithResponse_Call) Return(_a0 *gen.UpdateAgentReleaseBindingResp, _a1 error) *MockClientWithResponsesInterface_UpdateAgentReleaseBindingWithBodyWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_UpdateAgentReleaseBindingWithBodyWithResponse_Call) RunAndReturn(run func(context.Context, string, string, string, io.Reader, ...gen.RequestEditorFn) (*gen.UpdateAgentReleaseBindingResp, error)) *MockClientWithResponsesInterface_UpdateAgentReleaseBindingWithBodyWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateAgentReleaseBindingWithResponse provides a mock function with given fields: ctx, namespaceName, agentReleaseBindingName, body, reqEditors
+func (_m *MockClientWithResponsesInterface) UpdateAgentReleaseBindingWithResponse(ctx context.Context, namespaceName string, agentReleaseBindingName string, body gen.AgentReleaseBinding, reqEditors ...gen.RequestEditorFn) (*gen.UpdateAgentReleaseBindingResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, agentReleaseBindingName, body)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateAgentReleaseBindingWithResponse")
+	}
+
+	var r0 *gen.UpdateAgentReleaseBindingResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, gen.AgentReleaseBinding, ...gen.RequestEditorFn) (*gen.UpdateAgentReleaseBindingResp, error)); ok {
+		return rf(ctx, namespaceName, agentReleaseBindingName, body, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, gen.AgentReleaseBinding, ...gen.RequestEditorFn) *gen.UpdateAgentReleaseBindingResp); ok {
+		r0 = rf(ctx, namespaceName, agentReleaseBindingName, body, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.UpdateAgentReleaseBindingResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, gen.AgentReleaseBinding, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, agentReleaseBindingName, body, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_UpdateAgentReleaseBindingWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateAgentReleaseBindingWithResponse'
+type MockClientWithResponsesInterface_UpdateAgentReleaseBindingWithResponse_Call struct {
+	*mock.Call
+}
+
+// UpdateAgentReleaseBindingWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - agentReleaseBindingName string
+//   - body gen.AgentReleaseBinding
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) UpdateAgentReleaseBindingWithResponse(ctx interface{}, namespaceName interface{}, agentReleaseBindingName interface{}, body interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_UpdateAgentReleaseBindingWithResponse_Call {
+	return &MockClientWithResponsesInterface_UpdateAgentReleaseBindingWithResponse_Call{Call: _e.mock.On("UpdateAgentReleaseBindingWithResponse",
+		append([]interface{}{ctx, namespaceName, agentReleaseBindingName, body}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_UpdateAgentReleaseBindingWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, agentReleaseBindingName string, body gen.AgentReleaseBinding, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_UpdateAgentReleaseBindingWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-4)
+		for i, a := range args[4:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(gen.AgentReleaseBinding), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_UpdateAgentReleaseBindingWithResponse_Call) Return(_a0 *gen.UpdateAgentReleaseBindingResp, _a1 error) *MockClientWithResponsesInterface_UpdateAgentReleaseBindingWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_UpdateAgentReleaseBindingWithResponse_Call) RunAndReturn(run func(context.Context, string, string, gen.AgentReleaseBinding, ...gen.RequestEditorFn) (*gen.UpdateAgentReleaseBindingResp, error)) *MockClientWithResponsesInterface_UpdateAgentReleaseBindingWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateAgentWithBodyWithResponse provides a mock function with given fields: ctx, namespaceName, agentName, contentType, body, reqEditors
+func (_m *MockClientWithResponsesInterface) UpdateAgentWithBodyWithResponse(ctx context.Context, namespaceName string, agentName string, contentType string, body io.Reader, reqEditors ...gen.RequestEditorFn) (*gen.UpdateAgentResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, agentName, contentType, body)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateAgentWithBodyWithResponse")
+	}
+
+	var r0 *gen.UpdateAgentResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, string, io.Reader, ...gen.RequestEditorFn) (*gen.UpdateAgentResp, error)); ok {
+		return rf(ctx, namespaceName, agentName, contentType, body, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, string, io.Reader, ...gen.RequestEditorFn) *gen.UpdateAgentResp); ok {
+		r0 = rf(ctx, namespaceName, agentName, contentType, body, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.UpdateAgentResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, string, io.Reader, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, agentName, contentType, body, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_UpdateAgentWithBodyWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateAgentWithBodyWithResponse'
+type MockClientWithResponsesInterface_UpdateAgentWithBodyWithResponse_Call struct {
+	*mock.Call
+}
+
+// UpdateAgentWithBodyWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - agentName string
+//   - contentType string
+//   - body io.Reader
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) UpdateAgentWithBodyWithResponse(ctx interface{}, namespaceName interface{}, agentName interface{}, contentType interface{}, body interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_UpdateAgentWithBodyWithResponse_Call {
+	return &MockClientWithResponsesInterface_UpdateAgentWithBodyWithResponse_Call{Call: _e.mock.On("UpdateAgentWithBodyWithResponse",
+		append([]interface{}{ctx, namespaceName, agentName, contentType, body}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_UpdateAgentWithBodyWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, agentName string, contentType string, body io.Reader, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_UpdateAgentWithBodyWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-5)
+		for i, a := range args[5:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(string), args[4].(io.Reader), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_UpdateAgentWithBodyWithResponse_Call) Return(_a0 *gen.UpdateAgentResp, _a1 error) *MockClientWithResponsesInterface_UpdateAgentWithBodyWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_UpdateAgentWithBodyWithResponse_Call) RunAndReturn(run func(context.Context, string, string, string, io.Reader, ...gen.RequestEditorFn) (*gen.UpdateAgentResp, error)) *MockClientWithResponsesInterface_UpdateAgentWithBodyWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateAgentWithResponse provides a mock function with given fields: ctx, namespaceName, agentName, body, reqEditors
+func (_m *MockClientWithResponsesInterface) UpdateAgentWithResponse(ctx context.Context, namespaceName string, agentName string, body gen.Agent, reqEditors ...gen.RequestEditorFn) (*gen.UpdateAgentResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, agentName, body)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateAgentWithResponse")
+	}
+
+	var r0 *gen.UpdateAgentResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, gen.Agent, ...gen.RequestEditorFn) (*gen.UpdateAgentResp, error)); ok {
+		return rf(ctx, namespaceName, agentName, body, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, gen.Agent, ...gen.RequestEditorFn) *gen.UpdateAgentResp); ok {
+		r0 = rf(ctx, namespaceName, agentName, body, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.UpdateAgentResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, gen.Agent, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, agentName, body, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_UpdateAgentWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateAgentWithResponse'
+type MockClientWithResponsesInterface_UpdateAgentWithResponse_Call struct {
+	*mock.Call
+}
+
+// UpdateAgentWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - agentName string
+//   - body gen.Agent
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) UpdateAgentWithResponse(ctx interface{}, namespaceName interface{}, agentName interface{}, body interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_UpdateAgentWithResponse_Call {
+	return &MockClientWithResponsesInterface_UpdateAgentWithResponse_Call{Call: _e.mock.On("UpdateAgentWithResponse",
+		append([]interface{}{ctx, namespaceName, agentName, body}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_UpdateAgentWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, agentName string, body gen.Agent, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_UpdateAgentWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-4)
+		for i, a := range args[4:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(gen.Agent), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_UpdateAgentWithResponse_Call) Return(_a0 *gen.UpdateAgentResp, _a1 error) *MockClientWithResponsesInterface_UpdateAgentWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_UpdateAgentWithResponse_Call) RunAndReturn(run func(context.Context, string, string, gen.Agent, ...gen.RequestEditorFn) (*gen.UpdateAgentResp, error)) *MockClientWithResponsesInterface_UpdateAgentWithResponse_Call {
 	_c.Call.Return(run)
 	return _c
 }
