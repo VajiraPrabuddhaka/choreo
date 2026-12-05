@@ -120,6 +120,9 @@ const (
 	ActionViewAgent   = "agent:view"
 	ActionUpdateAgent = "agent:update"
 	ActionDeleteAgent = "agent:delete"
+	// ActionInvokeAgent authorizes talking to a deployed agent over A2A through
+	// the API: reading its agent card and sending it JSON-RPC requests.
+	ActionInvokeAgent = "agent:invoke"
 
 	// AgentRelease actions
 	ActionViewAgentRelease = "agentrelease:view"
@@ -481,6 +484,7 @@ var systemActions = []Action{
 	{Name: ActionCreateAgent, LowestScope: ScopeProject, IsInternal: false},
 	{Name: ActionUpdateAgent, LowestScope: ScopeProject, IsInternal: false},
 	{Name: ActionDeleteAgent, LowestScope: ScopeProject, IsInternal: false},
+	{Name: ActionInvokeAgent, LowestScope: ScopeProject, IsInternal: false},
 	{Name: ActionViewAgentRelease, LowestScope: ScopeProject, IsInternal: false},
 	{Name: ActionViewAgentReleaseBinding, LowestScope: ScopeProject, IsInternal: false},
 	{Name: ActionCreateAgentReleaseBinding, LowestScope: ScopeProject, IsInternal: false},

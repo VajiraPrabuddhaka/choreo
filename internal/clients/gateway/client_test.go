@@ -959,3 +959,151 @@ func mustGenerateKeyPairPEM(t *testing.T) (certPEM, keyPEM []byte) {
 	keyPEM = pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
 	return certPEM, keyPEM
 }
+
+func TestProxyServiceRequest(t *testing.T) {
+	t.Run("posts through the service proxy of the plane", func(t *testing.T) {
+		var gotMethod, gotPath, gotVersion, gotContentType, gotBody string
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			gotMethod = r.Method
+			gotPath = r.URL.Path
+			gotVersion = r.Header.Get("A2A-Version")
+			gotContentType = r.Header.Get("Content-Type")
+			body, _ := io.ReadAll(r.Body)
+			gotBody = string(body)
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":1,"result":{}}`))
+		}))
+		defer server.Close()
+
+		c, err := NewClientWithConfig(&Config{BaseURL: server.URL})
+		require.NoError(t, err)
+		resp, err := c.ProxyServiceRequest(context.Background(), "dataplane", "default", "default", "default",
+			&ServiceProxyRequest{
+				Method:    http.MethodPost,
+				Namespace: "dp-ns",
+				Name:      "triage",
+				Port:      8001,
+				Path:      "/a2a",
+				Header:    http.Header{"Content-Type": {"application/json"}, "A2A-Version": {"1.0"}},
+				Body:      []byte(`{"jsonrpc":"2.0","id":1,"method":"GetTask"}`),
+			})
+		require.NoError(t, err)
+		defer resp.Body.Close()
+
+		assert.Equal(t, http.StatusOK, resp.StatusCode)
+		assert.Equal(t, http.MethodPost, gotMethod)
+		assert.Equal(t, "/api/proxy/dataplane/default/default/default/k8s/api/v1/namespaces/dp-ns/services/http:triage:8001/proxy/a2a", gotPath)
+		assert.Equal(t, "1.0", gotVersion)
+		assert.Equal(t, "application/json", gotContentType)
+		assert.JSONEq(t, `{"jsonrpc":"2.0","id":1,"method":"GetTask"}`, gotBody)
+	})
+
+	t.Run("gets the root of an https service", func(t *testing.T) {
+		var gotPath string
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			gotPath = r.URL.Path
+			w.WriteHeader(http.StatusOK)
+		}))
+		defer server.Close()
+
+		c, err := NewClientWithConfig(&Config{BaseURL: server.URL})
+		require.NoError(t, err)
+		resp, err := c.ProxyServiceRequest(context.Background(), "dataplane", "default", "_cluster", "default",
+			&ServiceProxyRequest{Method: http.MethodGet, Namespace: "dp-ns", Name: "triage", Scheme: "https", Port: 8443})
+		require.NoError(t, err)
+		resp.Body.Close()
+
+		assert.Equal(t, "/api/proxy/dataplane/default/_cluster/default/k8s/api/v1/namespaces/dp-ns/services/https:triage:8443/proxy/", gotPath)
+	})
+
+	t.Run("has a longer timeout than the shared client", func(t *testing.T) {
+		c, err := NewClientWithConfig(&Config{BaseURL: "https://gateway.example"})
+		require.NoError(t, err)
+		assert.Equal(t, DefaultServiceProxyTimeout, c.serviceProxyClient.Timeout)
+		assert.Greater(t, c.serviceProxyClient.Timeout, c.httpClient.Timeout)
+		assert.Same(t, c.httpClient.Transport, c.serviceProxyClient.Transport)
+	})
+
+	t.Run("network error is transient", func(t *testing.T) {
+		c := &Client{baseURL: "https://localhost:1", serviceProxyClient: http.DefaultClient}
+
+		_, err := c.ProxyServiceRequest(context.Background(), "dataplane", "default", "default", "default",
+			&ServiceProxyRequest{Method: http.MethodGet, Namespace: "dp-ns", Name: "triage", Port: 8001})
+		require.Error(t, err)
+		assert.True(t, IsTransientError(err), "expected TransientError, got %T: %v", err, err)
+	})
+
+	t.Run("a path that could leave the Service is not sent", func(t *testing.T) {
+		called := false
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			called = true
+			w.WriteHeader(http.StatusOK)
+		}))
+		defer server.Close()
+
+		c, err := NewClientWithConfig(&Config{BaseURL: server.URL})
+		require.NoError(t, err)
+		_, err = c.ProxyServiceRequest(context.Background(), "dataplane", "default", "default", "default",
+			&ServiceProxyRequest{
+				Method: http.MethodPost, Namespace: "dp-ns", Name: "triage", Port: 8001,
+				Path: "/a2a/../../../../../api/v1/namespaces/kube-system/secrets",
+			})
+		require.Error(t, err)
+		assert.False(t, IsTransientError(err))
+		assert.False(t, called, "the request must not reach the gateway")
+	})
+
+	t.Run("a redirect is returned, not followed", func(t *testing.T) {
+		var paths []string
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			paths = append(paths, r.URL.Path)
+			http.Redirect(w, r, "/api/proxy/dataplane/default/default/default/k8s/api/v1/secrets", http.StatusMovedPermanently)
+		}))
+		defer server.Close()
+
+		c, err := NewClientWithConfig(&Config{BaseURL: server.URL})
+		require.NoError(t, err)
+		resp, err := c.ProxyServiceRequest(context.Background(), "dataplane", "default", "default", "default",
+			&ServiceProxyRequest{Method: http.MethodPost, Namespace: "dp-ns", Name: "triage", Port: 8001, Path: "/a2a"})
+		require.NoError(t, err)
+		resp.Body.Close()
+
+		assert.Equal(t, http.StatusMovedPermanently, resp.StatusCode)
+		assert.Len(t, paths, 1)
+	})
+}
+
+func TestValidateServicePath(t *testing.T) {
+	tests := []struct {
+		name    string
+		path    string
+		wantErr bool
+	}{
+		{name: "root", path: "/"},
+		{name: "a path", path: "/a2a"},
+		{name: "a nested path with a trailing slash", path: "/agents/triage/a2a/"},
+		{name: "an escaped character", path: "/a2a%20v1"},
+		{name: "a dot inside a segment", path: "/v1.0/rpc..json"},
+		{name: "relative", path: "a2a", wantErr: true},
+		{name: "a dot-dot segment", path: "/a2a/../../api/v1/secrets", wantErr: true},
+		{name: "a trailing dot-dot segment", path: "/a2a/..", wantErr: true},
+		{name: "a dot segment", path: "/a2a/./rpc", wantErr: true},
+		{name: "an escaped dot-dot segment", path: "/a2a/%2e%2E/api", wantErr: true},
+		{name: "an escaped slash", path: "/a2a%2F..%2Fapi", wantErr: true},
+		{name: "an escaped backslash", path: "/a2a%5C..", wantErr: true},
+		{name: "a backslash", path: `/a2a\..\api`, wantErr: true},
+		{name: "a query", path: "/a2a?x=1", wantErr: true},
+		{name: "a fragment", path: "/a2a#x", wantErr: true},
+		{name: "a bad escape", path: "/a2a%zz", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ValidateServicePath(tt.path)
+			if tt.wantErr {
+				assert.Error(t, err)
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
+}

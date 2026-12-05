@@ -49,6 +49,13 @@ func internalError() gen.InternalErrorJSONResponse {
 	}
 }
 
+func badGateway(message string) gen.BadGatewayJSONResponse {
+	return gen.BadGatewayJSONResponse{
+		Code:  gen.BADGATEWAY,
+		Error: message,
+	}
+}
+
 //nolint:unparam // shared helper; message is supplied by callers
 func notImplemented(message string) gen.NotImplementedJSONResponse {
 	return gen.NotImplementedJSONResponse{

@@ -411,6 +411,10 @@ func generatedOperationDefs() []audit.OperationDef {
 			Category: audit.CategoryAccess, RESTResourceParam: "runName",
 		},
 		{
+			ID: "InvokeAgentReleaseBinding", Action: "invoke_agent", ResourceType: "agentreleasebinding",
+			Category: audit.CategoryManagement, RESTResourceParam: "agentReleaseBindingName",
+		},
+		{
 			ID: "ListSecrets", Action: "list_secrets", ResourceType: "secret",
 			Category: audit.CategoryAccess,
 		},

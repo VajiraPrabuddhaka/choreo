@@ -377,6 +377,14 @@ type ClientInterface interface {
 
 	UpdateAgentReleaseBinding(ctx context.Context, namespaceName NamespaceNameParam, agentReleaseBindingName AgentReleaseBindingNameParam, body UpdateAgentReleaseBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// InvokeAgentReleaseBindingWithBody request with any body
+	InvokeAgentReleaseBindingWithBody(ctx context.Context, namespaceName NamespaceNameParam, agentReleaseBindingName AgentReleaseBindingNameParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	InvokeAgentReleaseBinding(ctx context.Context, namespaceName NamespaceNameParam, agentReleaseBindingName AgentReleaseBindingNameParam, body InvokeAgentReleaseBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAgentReleaseBindingAgentCard request
+	GetAgentReleaseBindingAgentCard(ctx context.Context, namespaceName NamespaceNameParam, agentReleaseBindingName AgentReleaseBindingNameParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetAgentReleaseBindingK8sResourceEvents request
 	GetAgentReleaseBindingK8sResourceEvents(ctx context.Context, namespaceName NamespaceNameParam, agentReleaseBindingName AgentReleaseBindingNameParam, params *GetAgentReleaseBindingK8sResourceEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -2329,6 +2337,42 @@ func (c *Client) UpdateAgentReleaseBindingWithBody(ctx context.Context, namespac
 
 func (c *Client) UpdateAgentReleaseBinding(ctx context.Context, namespaceName NamespaceNameParam, agentReleaseBindingName AgentReleaseBindingNameParam, body UpdateAgentReleaseBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateAgentReleaseBindingRequest(c.Server, namespaceName, agentReleaseBindingName, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) InvokeAgentReleaseBindingWithBody(ctx context.Context, namespaceName NamespaceNameParam, agentReleaseBindingName AgentReleaseBindingNameParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInvokeAgentReleaseBindingRequestWithBody(c.Server, namespaceName, agentReleaseBindingName, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) InvokeAgentReleaseBinding(ctx context.Context, namespaceName NamespaceNameParam, agentReleaseBindingName AgentReleaseBindingNameParam, body InvokeAgentReleaseBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInvokeAgentReleaseBindingRequest(c.Server, namespaceName, agentReleaseBindingName, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetAgentReleaseBindingAgentCard(ctx context.Context, namespaceName NamespaceNameParam, agentReleaseBindingName AgentReleaseBindingNameParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAgentReleaseBindingAgentCardRequest(c.Server, namespaceName, agentReleaseBindingName)
 	if err != nil {
 		return nil, err
 	}
@@ -9051,6 +9095,101 @@ func NewUpdateAgentReleaseBindingRequestWithBody(server string, namespaceName Na
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewInvokeAgentReleaseBindingRequest calls the generic InvokeAgentReleaseBinding builder with application/json body
+func NewInvokeAgentReleaseBindingRequest(server string, namespaceName NamespaceNameParam, agentReleaseBindingName AgentReleaseBindingNameParam, body InvokeAgentReleaseBindingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewInvokeAgentReleaseBindingRequestWithBody(server, namespaceName, agentReleaseBindingName, "application/json", bodyReader)
+}
+
+// NewInvokeAgentReleaseBindingRequestWithBody generates requests for InvokeAgentReleaseBinding with any type of body
+func NewInvokeAgentReleaseBindingRequestWithBody(server string, namespaceName NamespaceNameParam, agentReleaseBindingName AgentReleaseBindingNameParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "namespaceName", runtime.ParamLocationPath, namespaceName)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "agentReleaseBindingName", runtime.ParamLocationPath, agentReleaseBindingName)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/namespaces/%s/agentreleasebindings/%s/a2a", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetAgentReleaseBindingAgentCardRequest generates requests for GetAgentReleaseBindingAgentCard
+func NewGetAgentReleaseBindingAgentCardRequest(server string, namespaceName NamespaceNameParam, agentReleaseBindingName AgentReleaseBindingNameParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "namespaceName", runtime.ParamLocationPath, namespaceName)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "agentReleaseBindingName", runtime.ParamLocationPath, agentReleaseBindingName)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/namespaces/%s/agentreleasebindings/%s/a2a/agent-card", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -20027,6 +20166,14 @@ type ClientWithResponsesInterface interface {
 
 	UpdateAgentReleaseBindingWithResponse(ctx context.Context, namespaceName NamespaceNameParam, agentReleaseBindingName AgentReleaseBindingNameParam, body UpdateAgentReleaseBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAgentReleaseBindingResp, error)
 
+	// InvokeAgentReleaseBindingWithBodyWithResponse request with any body
+	InvokeAgentReleaseBindingWithBodyWithResponse(ctx context.Context, namespaceName NamespaceNameParam, agentReleaseBindingName AgentReleaseBindingNameParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InvokeAgentReleaseBindingResp, error)
+
+	InvokeAgentReleaseBindingWithResponse(ctx context.Context, namespaceName NamespaceNameParam, agentReleaseBindingName AgentReleaseBindingNameParam, body InvokeAgentReleaseBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*InvokeAgentReleaseBindingResp, error)
+
+	// GetAgentReleaseBindingAgentCardWithResponse request
+	GetAgentReleaseBindingAgentCardWithResponse(ctx context.Context, namespaceName NamespaceNameParam, agentReleaseBindingName AgentReleaseBindingNameParam, reqEditors ...RequestEditorFn) (*GetAgentReleaseBindingAgentCardResp, error)
+
 	// GetAgentReleaseBindingK8sResourceEventsWithResponse request
 	GetAgentReleaseBindingK8sResourceEventsWithResponse(ctx context.Context, namespaceName NamespaceNameParam, agentReleaseBindingName AgentReleaseBindingNameParam, params *GetAgentReleaseBindingK8sResourceEventsParams, reqEditors ...RequestEditorFn) (*GetAgentReleaseBindingK8sResourceEventsResp, error)
 
@@ -22786,6 +22933,61 @@ func (r UpdateAgentReleaseBindingResp) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r UpdateAgentReleaseBindingResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type InvokeAgentReleaseBindingResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *A2AJSONRPCResponse
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON500      *InternalError
+	JSON502      *BadGateway
+}
+
+// Status returns HTTPResponse.Status
+func (r InvokeAgentReleaseBindingResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r InvokeAgentReleaseBindingResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetAgentReleaseBindingAgentCardResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *A2AAgentCard
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON500      *InternalError
+	JSON502      *BadGateway
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAgentReleaseBindingAgentCardResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAgentReleaseBindingAgentCardResp) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -28771,6 +28973,32 @@ func (c *ClientWithResponses) UpdateAgentReleaseBindingWithResponse(ctx context.
 		return nil, err
 	}
 	return ParseUpdateAgentReleaseBindingResp(rsp)
+}
+
+// InvokeAgentReleaseBindingWithBodyWithResponse request with arbitrary body returning *InvokeAgentReleaseBindingResp
+func (c *ClientWithResponses) InvokeAgentReleaseBindingWithBodyWithResponse(ctx context.Context, namespaceName NamespaceNameParam, agentReleaseBindingName AgentReleaseBindingNameParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InvokeAgentReleaseBindingResp, error) {
+	rsp, err := c.InvokeAgentReleaseBindingWithBody(ctx, namespaceName, agentReleaseBindingName, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInvokeAgentReleaseBindingResp(rsp)
+}
+
+func (c *ClientWithResponses) InvokeAgentReleaseBindingWithResponse(ctx context.Context, namespaceName NamespaceNameParam, agentReleaseBindingName AgentReleaseBindingNameParam, body InvokeAgentReleaseBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*InvokeAgentReleaseBindingResp, error) {
+	rsp, err := c.InvokeAgentReleaseBinding(ctx, namespaceName, agentReleaseBindingName, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInvokeAgentReleaseBindingResp(rsp)
+}
+
+// GetAgentReleaseBindingAgentCardWithResponse request returning *GetAgentReleaseBindingAgentCardResp
+func (c *ClientWithResponses) GetAgentReleaseBindingAgentCardWithResponse(ctx context.Context, namespaceName NamespaceNameParam, agentReleaseBindingName AgentReleaseBindingNameParam, reqEditors ...RequestEditorFn) (*GetAgentReleaseBindingAgentCardResp, error) {
+	rsp, err := c.GetAgentReleaseBindingAgentCard(ctx, namespaceName, agentReleaseBindingName, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAgentReleaseBindingAgentCardResp(rsp)
 }
 
 // GetAgentReleaseBindingK8sResourceEventsWithResponse request returning *GetAgentReleaseBindingK8sResourceEventsResp
@@ -35455,6 +35683,135 @@ func ParseUpdateAgentReleaseBindingResp(rsp *http.Response) (*UpdateAgentRelease
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseInvokeAgentReleaseBindingResp parses an HTTP response from a InvokeAgentReleaseBindingWithResponse call
+func ParseInvokeAgentReleaseBindingResp(rsp *http.Response) (*InvokeAgentReleaseBindingResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &InvokeAgentReleaseBindingResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest A2AJSONRPCResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAgentReleaseBindingAgentCardResp parses an HTTP response from a GetAgentReleaseBindingAgentCardWithResponse call
+func ParseGetAgentReleaseBindingAgentCardResp(rsp *http.Response) (*GetAgentReleaseBindingAgentCardResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAgentReleaseBindingAgentCardResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest A2AAgentCard
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
 
 	}
 

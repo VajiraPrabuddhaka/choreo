@@ -271,6 +271,28 @@ func TestActionInvokePortalAssistantRegistered(t *testing.T) {
 		"%s is granted to roles, so it must not be internal-only", ActionInvokePortalAssistant)
 }
 
+// TestActionInvokeAgentRegistered pins the agent invoke action and its metadata. An
+// Agent has no level of its own in the hierarchy, so the action is evaluated at
+// project scope, and it carries the environment of the binding it invokes.
+func TestActionInvokeAgentRegistered(t *testing.T) {
+	var found *Action
+	for i := range PublicActions() {
+		if PublicActions()[i].Name == ActionInvokeAgent {
+			found = &PublicActions()[i]
+			break
+		}
+	}
+
+	require.NotNil(t, found, "%s must be registered as a public action", ActionInvokeAgent)
+	require.Equal(t, "agent:invoke", ActionInvokeAgent,
+		"the action name is referenced by role grants in values.yaml and the portal permission policy, and must not drift")
+	require.Equal(t, ScopeProject, found.LowestScope, "agents are authorized at project scope")
+	require.Equal(t, []AttributeSpec{AttrResourceEnvironment}, found.Conditions,
+		"%s carries the environment of the binding it invokes", ActionInvokeAgent)
+	require.False(t, found.IsInternal,
+		"%s is granted to roles, so it must not be internal-only", ActionInvokeAgent)
+}
+
 // TestScorecardsActionsRegistered pins the Scorecards actions and their metadata. The
 // portal checks them against the caller's authz profile under these exact names, and
 // evaluates them cluster-wide because the Scorecards overview spans every namespace.

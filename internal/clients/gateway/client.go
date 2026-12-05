@@ -50,8 +50,18 @@ type Client struct {
 	// for a match batch and the shared client's default would abort first.
 	// Its Timeout is a field so a test can shrink it.
 	resourceTreeClient *http.Client
+	// serviceProxyClient serves ProxyServiceRequest only. It shares httpClient's
+	// transport but has DefaultServiceProxyTimeout, as a Service can take longer
+	// to answer than the Kubernetes API server.
+	serviceProxyClient *http.Client
 	maxPodLogBytes     int64
 }
+
+// DefaultServiceProxyTimeout is the wall clock a request to a Service of a
+// plane gets. The cluster agent gives the call 25s by default and the gateway
+// waits 30s for the agent, so a Service that does not answer in time is
+// reported by the agent rather than cut off by this client.
+const DefaultServiceProxyTimeout = 30 * time.Second
 
 type PlaneNotification struct {
 	PlaneType string `json:"planeType"` // "dataplane", "workflowplane", "observabilityplane"
@@ -217,6 +227,17 @@ func NewClientWithConfig(config *Config) (*Client, error) {
 		resourceTreeClient: &http.Client{
 			Timeout:   DefaultResourceTreeTimeout,
 			Transport: transport,
+		},
+		serviceProxyClient: &http.Client{
+			Timeout:   DefaultServiceProxyTimeout,
+			Transport: transport,
+			// A redirect is returned to the caller, not followed. The gateway
+			// redirects a path that is not clean to its cleaned form, which can
+			// leave the service proxy and name another path of the plane's API
+			// server, and a redirect of the Service itself is for its own clients.
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
 		},
 		maxPodLogBytes: maxPodLogBytes,
 	}, nil
@@ -492,6 +513,102 @@ func (c *Client) PostK8sRequest(ctx context.Context, planeType, planeID, crNames
 	if err != nil {
 		return nil, &TransientError{
 			Message: "failed to proxy K8s request",
+			Err:     err,
+		}
+	}
+
+	return resp, nil
+}
+
+// ServiceProxyRequest is a request to a Service of a plane, sent through the
+// service proxy of the plane's Kubernetes API server.
+type ServiceProxyRequest struct {
+	// Method is the HTTP method, e.g. GET or POST.
+	Method string
+	// Namespace and Name identify the Service.
+	Namespace string
+	Name      string
+	// Scheme is http or https. Empty means http.
+	Scheme string
+	// Port is the port of the Service.
+	Port int32
+	// Path is the escaped path on the Service. Empty means "/".
+	Path string
+	// Header holds the headers to send. The cluster agent drops Authorization.
+	Header http.Header
+	// Body is the request body, if any.
+	Body []byte
+}
+
+// ValidateServicePath checks that p, an escaped path on a Service, stays on that
+// Service when it is appended to the service proxy path of the Kubernetes API
+// server. It must be absolute, and must hold no "." or ".." segment (escaped or
+// not), no escaped slash, no backslash, and no query or fragment. A path that
+// breaks any of these could move the request to another path of the API server.
+func ValidateServicePath(p string) error {
+	if !strings.HasPrefix(p, "/") {
+		return fmt.Errorf("service path %q is not absolute", p)
+	}
+	if strings.ContainsAny(p, `?#\`) {
+		return fmt.Errorf("service path %q has a query, a fragment or a backslash", p)
+	}
+	lower := strings.ToLower(p)
+	if strings.Contains(lower, "%2f") || strings.Contains(lower, "%5c") {
+		return fmt.Errorf("service path %q has an escaped slash", p)
+	}
+	decoded, err := url.PathUnescape(p)
+	if err != nil {
+		return fmt.Errorf("service path %q is not a valid escaped path: %w", p, err)
+	}
+	for segment := range strings.SplitSeq(decoded, "/") {
+		if segment == "." || segment == ".." {
+			return fmt.Errorf("service path %q has a dot segment", p)
+		}
+	}
+	return nil
+}
+
+// ProxyServiceRequest sends a request to a Service of a plane through the
+// Kubernetes service proxy
+// (api/v1/namespaces/{namespace}/services/{scheme}:{name}:{port}/proxy/{path})
+// and returns the raw response for the caller to read. The tunnel buffers the
+// whole response, so it cannot stream, and a redirect is returned rather than
+// followed. The path must pass ValidateServicePath. For cluster-scoped CRs, pass
+// crNamespace as "_cluster".
+func (c *Client) ProxyServiceRequest(ctx context.Context, planeType, planeID, crNamespace, crName string, sr *ServiceProxyRequest) (*http.Response, error) {
+	scheme := sr.Scheme
+	if scheme == "" {
+		scheme = "http"
+	}
+	servicePath := sr.Path
+	if !strings.HasPrefix(servicePath, "/") {
+		servicePath = "/" + servicePath
+	}
+	if err := ValidateServicePath(servicePath); err != nil {
+		return nil, err
+	}
+	k8sPath := fmt.Sprintf("api/v1/namespaces/%s/services/%s:%s:%d/proxy%s",
+		url.PathEscape(sr.Namespace), url.PathEscape(scheme), url.PathEscape(sr.Name), sr.Port, servicePath)
+	proxyURL := fmt.Sprintf("%s/api/proxy/%s/%s/%s/%s/k8s/%s", c.baseURL, planeType, planeID, crNamespace, crName, k8sPath)
+
+	var body io.Reader
+	if sr.Body != nil {
+		body = bytes.NewReader(sr.Body)
+	}
+	req, err := http.NewRequestWithContext(ctx, sr.Method, proxyURL, body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request: %w", err)
+	}
+	for key, values := range sr.Header {
+		for _, value := range values {
+			req.Header.Add(key, value)
+		}
+	}
+
+	resp, err := c.serviceProxyClient.Do(req)
+	if err != nil {
+		return nil, &TransientError{
+			Message: "failed to proxy service request",
 			Err:     err,
 		}
 	}

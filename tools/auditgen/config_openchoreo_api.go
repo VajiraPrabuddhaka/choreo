@@ -27,6 +27,15 @@ var apiGenerateReleaseOverride = auditgen.OperationDef{
 	Category: "CategoryManagement",
 }
 
+// apiInvokeAgentOverride gives InvokeAgentReleaseBinding a definition of its
+// own: its path ends in "a2a", which names no resource kind, and a request to
+// an agent is not a create, an update or a delete. It is audited like Exec, as
+// an action on a running workload.
+var apiInvokeAgentOverride = auditgen.OperationDef{
+	ID: "InvokeAgentReleaseBinding", Action: "invoke_agent", ResourceType: "agentreleasebinding",
+	Category: "CategoryManagement", RESTResourceParam: "agentReleaseBindingName",
+}
+
 // apiAccessReadOverrides define the reads audited for what they disclose:
 // secret values and live container logs. Derivation has no verb for a GET, so
 // an override is the only way a read gets a definition.
@@ -130,6 +139,7 @@ var apiSingularOverrides = map[string]string{}
 func apiConfig() auditgen.Config {
 	overrides := map[string]auditgen.OperationDef{
 		apiGenerateReleaseOverride.ID: apiGenerateReleaseOverride,
+		apiInvokeAgentOverride.ID:     apiInvokeAgentOverride,
 	}
 	for _, def := range apiAccessReadOverrides {
 		overrides[def.ID] = def

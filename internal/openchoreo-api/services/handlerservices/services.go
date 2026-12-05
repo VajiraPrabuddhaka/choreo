@@ -13,6 +13,7 @@ import (
 	kubernetesClient "github.com/openchoreo/openchoreo/internal/clients/kubernetes"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/config"
 	agentsvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/agent"
+	agenta2asvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/agenta2a"
 	agentreleasesvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/agentrelease"
 	agentreleasebindingsvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/agentreleasebinding"
 	agenttypesvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/agenttype"
@@ -66,6 +67,7 @@ import (
 // Services aggregates all K8s-native API service interfaces.
 type Services struct {
 	AgentService                                  agentsvc.Service
+	AgentA2AService                               agenta2asvc.Service
 	AgentReleaseService                           agentreleasesvc.Service
 	AgentReleaseBindingService                    agentreleasebindingsvc.Service
 	AgentTypeService                              agenttypesvc.Service
@@ -120,6 +122,7 @@ type Services struct {
 func NewServices(k8sClient client.Client, pap authzcore.PAP, pdp authzcore.PDP, planeClientProvider kubernetesClient.PlaneClientProvider, secretCfg config.SecretManagementConfig, logger *slog.Logger, gwClient *gatewayClient.Client, webhookProcessor autobuildsvc.WebhookProcessor, resourceTree config.ResourceTreeConfig, auditCfg config.AuditConfig) *Services {
 	return &Services{
 		AgentService:                                  agentsvc.NewServiceWithAuthz(k8sClient, pdp, logger.With("component", "agent-service")),
+		AgentA2AService:                               agenta2asvc.NewServiceWithAuthz(k8sClient, gwClient, pdp, logger.With("component", "agenta2a-service")),
 		AgentReleaseService:                           agentreleasesvc.NewServiceWithAuthz(k8sClient, pdp, logger.With("component", "agentrelease-service")),
 		AgentReleaseBindingService:                    agentreleasebindingsvc.NewServiceWithAuthz(k8sClient, pdp, logger.With("component", "agentreleasebinding-service")),
 		AgentTypeService:                              agenttypesvc.NewServiceWithAuthz(k8sClient, pdp, logger.With("component", "agenttype-service")),

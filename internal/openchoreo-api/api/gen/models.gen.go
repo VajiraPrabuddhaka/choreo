@@ -359,6 +359,7 @@ const (
 
 // Defines values for ErrorResponseCode.
 const (
+	BADGATEWAY           ErrorResponseCode = "BAD_GATEWAY"
 	BADREQUEST           ErrorResponseCode = "BAD_REQUEST"
 	CONFLICT             ErrorResponseCode = "CONFLICT"
 	FORBIDDEN            ErrorResponseCode = "FORBIDDEN"
@@ -630,6 +631,15 @@ const (
 	WorkloadEndpointVisibilityNamespace WorkloadEndpointVisibility = "namespace"
 	WorkloadEndpointVisibilityProject   WorkloadEndpointVisibility = "project"
 )
+
+// A2AAgentCard The A2A agent card of an agent, as the agent serves it: its name, description, version, skills, capabilities, default input and output modes, and its interfaces (supportedInterfaces in A2A 1.0, url and preferredTransport in A2A 0.3).
+type A2AAgentCard map[string]interface{}
+
+// A2AJSONRPCRequest An A2A JSON-RPC 2.0 request: jsonrpc "2.0", an id, a method, and the params of the method.
+type A2AJSONRPCRequest map[string]interface{}
+
+// A2AJSONRPCResponse The A2A JSON-RPC 2.0 response of the agent: jsonrpc, the id of the request, and a result or an error.
+type A2AJSONRPCResponse map[string]interface{}
 
 // ActionCapability Capabilities for a specific action
 type ActionCapability struct {
@@ -6550,6 +6560,9 @@ type WorkflowRunNameParam = string
 // WorkloadNameParam defines model for WorkloadNameParam.
 type WorkloadNameParam = string
 
+// BadGateway Standard error response format
+type BadGateway = ErrorResponse
+
 // BadRequest Standard error response format
 type BadRequest = ErrorResponse
 
@@ -7648,6 +7661,9 @@ type CreateAgentReleaseBindingJSONRequestBody = AgentReleaseBinding
 
 // UpdateAgentReleaseBindingJSONRequestBody defines body for UpdateAgentReleaseBinding for application/json ContentType.
 type UpdateAgentReleaseBindingJSONRequestBody = AgentReleaseBinding
+
+// InvokeAgentReleaseBindingJSONRequestBody defines body for InvokeAgentReleaseBinding for application/json ContentType.
+type InvokeAgentReleaseBindingJSONRequestBody = A2AJSONRPCRequest
 
 // CreateAgentJSONRequestBody defines body for CreateAgent for application/json ContentType.
 type CreateAgentJSONRequestBody = Agent

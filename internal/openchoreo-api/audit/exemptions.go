@@ -30,9 +30,10 @@ var RESTExemptions = map[string]string{
 
 	"Evaluates": reasonReadAsPOST,
 
-	"GetAgent":               reasonRead,
-	"GetAgentRelease":        reasonRead,
-	"GetAgentReleaseBinding": reasonRead,
+	"GetAgent":                                    reasonRead,
+	"GetAgentRelease":                             reasonRead,
+	"GetAgentReleaseBinding":                      reasonRead,
+	"GetAgentReleaseBindingAgentCard":             reasonRead,
 	"GetAgentReleaseBindingK8sResourceEvents":     reasonRead,
 	"GetAgentReleaseBindingK8sResourceTree":       reasonRead,
 	"GetAgentType":                                reasonRead,

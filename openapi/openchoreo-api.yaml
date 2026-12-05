@@ -7357,6 +7357,89 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/v1/namespaces/{namespaceName}/agentreleasebindings/{agentReleaseBindingName}/a2a/agent-card:
+    get:
+      operationId: getAgentReleaseBindingAgentCard
+      summary: Get the A2A agent card of an agent release binding
+      description: >-
+        Returns the A2A agent card that the agent serves at /.well-known/agent-card.json in the
+        environment of the binding, as the agent returns it. The card is read from the Service of the
+        agent's A2A endpoint (status.endpoints of the binding) through the Kubernetes service proxy of
+        the data plane, so the agent has to be running. Requires agent:invoke.
+      tags: [AgentReleaseBindings]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/AgentReleaseBindingNameParam'
+      responses:
+        '200':
+          description: The A2A agent card
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/A2AAgentCard'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+  /api/v1/namespaces/{namespaceName}/agentreleasebindings/{agentReleaseBindingName}/a2a:
+    post:
+      operationId: invokeAgentReleaseBinding
+      summary: Send an A2A request to an agent release binding
+      description: >-
+        Forwards one A2A JSON-RPC 2.0 request to the agent in the environment of the binding and
+        returns the agent's JSON-RPC response as it is, including a JSON-RPC error. Requires agent:invoke.
+
+
+        Only these methods are allowed: message/send, tasks/get and tasks/cancel of A2A 0.3, and
+        SendMessage, GetTask and CancelTask of A2A 1.0. Use the methods of the protocol version in the
+        agent card (supportedInterfaces[].protocolVersion in an A2A 1.0 card). The request is sent with
+        the A2A-Version header of its method's version, to the URL of the JSON-RPC interface in the
+        agent card when it points at the agent's Service, or else to the path of the A2A endpoint.
+
+
+        A request goes through the cluster gateway and the Kubernetes service proxy of the data plane,
+        which give it about 25 seconds and do not stream the response. So a message is never sent
+        blocking: the API sets params.configuration.blocking to false on message/send and
+        params.configuration.returnImmediately to true on SendMessage, and the agent answers at once with
+        a Task. Poll the task with tasks/get or GetTask until it reaches a terminal state (completed,
+        failed, canceled, rejected) or needs input.
+      tags: [AgentReleaseBindings]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/AgentReleaseBindingNameParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/A2AJSONRPCRequest'
+      responses:
+        '200':
+          description: The JSON-RPC response of the agent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/A2AJSONRPCResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
 
   # =============================================================================
   # Deployment Pipeline Endpoints
@@ -8597,6 +8680,16 @@ components:
             error: "Secret API is disabled on this server"
             code: NOT_IMPLEMENTED
 
+    BadGateway:
+      description: A service that the API calls for the request did not answer, or answered with an error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: "The agent could not be reached: no endpoints available for service \"support-triage\""
+            code: BAD_GATEWAY
+
   # ===========================================================================
   # Schemas
   # ===========================================================================
@@ -8641,6 +8734,7 @@ components:
             - INTERNAL_ERROR
             - NOT_IMPLEMENTED
             - UNKNOWN_GIT_PROVIDER
+            - BAD_GATEWAY
           example: NOT_FOUND
         details:
           type: array
@@ -14889,6 +14983,37 @@ components:
             $ref: '#/components/schemas/AgentReleaseBinding'
         pagination:
           $ref: '#/components/schemas/Pagination'
+
+    A2AAgentCard:
+      type: object
+      additionalProperties: true
+      description: >-
+        The A2A agent card of an agent, as the agent serves it: its name, description, version,
+        skills, capabilities, default input and output modes, and its interfaces (supportedInterfaces
+        in A2A 1.0, url and preferredTransport in A2A 0.3).
+
+    A2AJSONRPCRequest:
+      type: object
+      additionalProperties: true
+      description: >-
+        An A2A JSON-RPC 2.0 request: jsonrpc "2.0", an id, a method, and the params of the method.
+      example:
+        jsonrpc: "2.0"
+        id: "1"
+        method: SendMessage
+        params:
+          message:
+            messageId: 9229e770-767c-417b-a0b0-f0741243c589
+            role: ROLE_USER
+            parts:
+              - text: In one sentence, what can you help with?
+
+    A2AJSONRPCResponse:
+      type: object
+      additionalProperties: true
+      description: >-
+        The A2A JSON-RPC 2.0 response of the agent: jsonrpc, the id of the request, and a result or an
+        error.
 
     AgentReleaseBinding:
       type: object

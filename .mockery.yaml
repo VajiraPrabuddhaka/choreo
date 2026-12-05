@@ -21,6 +21,9 @@ packages:
   github.com/openchoreo/openchoreo/internal/openchoreo-api/services/agent:
     interfaces:
       Service:
+  github.com/openchoreo/openchoreo/internal/openchoreo-api/services/agenta2a:
+    interfaces:
+      Service:
   github.com/openchoreo/openchoreo/internal/openchoreo-api/services/agentrelease:
     interfaces:
       Service:
