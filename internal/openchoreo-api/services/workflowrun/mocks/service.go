@@ -440,6 +440,66 @@ func (_c *MockService_ListWorkflowRuns_Call) RunAndReturn(run func(context.Conte
 	return _c
 }
 
+// TriggerAgentWorkflow provides a mock function with given fields: ctx, namespaceName, agentName
+func (_m *MockService) TriggerAgentWorkflow(ctx context.Context, namespaceName string, agentName string) (*v1alpha1.WorkflowRun, error) {
+	ret := _m.Called(ctx, namespaceName, agentName)
+
+	if len(ret) == 0 {
+		panic("no return value specified for TriggerAgentWorkflow")
+	}
+
+	var r0 *v1alpha1.WorkflowRun
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string) (*v1alpha1.WorkflowRun, error)); ok {
+		return rf(ctx, namespaceName, agentName)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string) *v1alpha1.WorkflowRun); ok {
+		r0 = rf(ctx, namespaceName, agentName)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*v1alpha1.WorkflowRun)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
+		r1 = rf(ctx, namespaceName, agentName)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockService_TriggerAgentWorkflow_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'TriggerAgentWorkflow'
+type MockService_TriggerAgentWorkflow_Call struct {
+	*mock.Call
+}
+
+// TriggerAgentWorkflow is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - agentName string
+func (_e *MockService_Expecter) TriggerAgentWorkflow(ctx interface{}, namespaceName interface{}, agentName interface{}) *MockService_TriggerAgentWorkflow_Call {
+	return &MockService_TriggerAgentWorkflow_Call{Call: _e.mock.On("TriggerAgentWorkflow", ctx, namespaceName, agentName)}
+}
+
+func (_c *MockService_TriggerAgentWorkflow_Call) Run(run func(ctx context.Context, namespaceName string, agentName string)) *MockService_TriggerAgentWorkflow_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(string), args[2].(string))
+	})
+	return _c
+}
+
+func (_c *MockService_TriggerAgentWorkflow_Call) Return(_a0 *v1alpha1.WorkflowRun, _a1 error) *MockService_TriggerAgentWorkflow_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockService_TriggerAgentWorkflow_Call) RunAndReturn(run func(context.Context, string, string) (*v1alpha1.WorkflowRun, error)) *MockService_TriggerAgentWorkflow_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // TriggerWorkflow provides a mock function with given fields: ctx, namespaceName, projectName, componentName, commit, releaseLine
 func (_m *MockService) TriggerWorkflow(ctx context.Context, namespaceName string, projectName string, componentName string, commit string, releaseLine string) (*models.WorkflowRunTriggerResponse, error) {
 	ret := _m.Called(ctx, namespaceName, projectName, componentName, commit, releaseLine)

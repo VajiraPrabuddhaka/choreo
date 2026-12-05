@@ -24,4 +24,6 @@ type Service interface {
 	// TriggerWorkflow creates a WorkflowRun from a component's workflow configuration.
 	// The authorized version is used by API handlers; the unauthz version is used by webhook processing.
 	TriggerWorkflow(ctx context.Context, namespaceName, projectName, componentName, commit, releaseLine string) (*models.WorkflowRunTriggerResponse, error)
+	// TriggerAgentWorkflow creates a WorkflowRun that builds an Agent from its spec.workflow.
+	TriggerAgentWorkflow(ctx context.Context, namespaceName, agentName string) (*openchoreov1alpha1.WorkflowRun, error)
 }

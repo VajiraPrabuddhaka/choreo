@@ -18,6 +18,7 @@ import (
 	ocLabels "github.com/openchoreo/openchoreo/internal/labels"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/models"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services"
+	agentsvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/agent"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services/component"
 	"github.com/openchoreo/openchoreo/internal/server/middleware/audit"
 )
@@ -57,15 +58,24 @@ func formatWorkflowAttr(namespace string, kind openchoreov1alpha1.WorkflowRefKin
 }
 
 // constructHierarchyForAuthzCheck builds a ResourceHierarchy from workflow run labels.
-// If both project and component labels are present, it returns a component-level hierarchy; otherwise it falls back to namespace-level.
+// A component build (project and component labels) is checked at component level, and an
+// agent build (project and agent labels) at project level, as an Agent has no level of its
+// own in the hierarchy. Any other run is checked at namespace level.
 func constructHierarchyForAuthzCheck(namespaceName string, labels map[string]string) authz.ResourceHierarchy {
 	project := labels[ocLabels.LabelKeyProjectName]
 	component := labels[ocLabels.LabelKeyComponentName]
-	if project != "" && component != "" {
+	agent := labels[ocLabels.LabelKeyAgentName]
+	switch {
+	case project != "" && component != "":
 		return authz.ResourceHierarchy{
 			Namespace: namespaceName,
 			Project:   project,
 			Component: component,
+		}
+	case project != "" && agent != "":
+		return authz.ResourceHierarchy{
+			Namespace: namespaceName,
+			Project:   project,
 		}
 	}
 	return authz.ResourceHierarchy{Namespace: namespaceName}
@@ -199,8 +209,8 @@ func (s *workflowRunServiceWithAuthz) GetWorkflowRunLogs(ctx context.Context, na
 	}
 	// The logs need logs:view on top of workflowrun:view, as the observer asks for the logs
 	// it serves. The check uses the same hierarchy as workflowrun:view: the component for a
-	// component build, and the namespace for any other run. The release line is passed so
-	// the audit record keeps it.
+	// component build, the project for an agent build, and the namespace for any other run.
+	// The release line is passed so the audit record keeps it.
 	if err := s.authz.Check(ctx, services.CheckRequest{
 		Action:       authz.ActionViewLogs,
 		ResourceType: resourceTypeWorkflowRun,
@@ -306,4 +316,37 @@ func (s *workflowRunServiceWithAuthz) TriggerWorkflow(ctx context.Context, names
 		return nil, err
 	}
 	return s.internal.TriggerWorkflow(ctx, namespaceName, projectName, componentName, commit, releaseLine)
+}
+
+// TriggerAgentWorkflow authorizes workflowrun:create as TriggerWorkflow does for a
+// component, at the project of the Agent and with the Agent's workflow as the
+// resource.workflow attribute.
+func (s *workflowRunServiceWithAuthz) TriggerAgentWorkflow(ctx context.Context, namespaceName, agentName string) (*openchoreov1alpha1.WorkflowRun, error) {
+	var agent openchoreov1alpha1.Agent
+	if err := s.k8sClient.Get(ctx, client.ObjectKey{Name: agentName, Namespace: namespaceName}, &agent); err != nil {
+		if apierrors.IsNotFound(err) {
+			return nil, agentsvc.ErrAgentNotFound
+		}
+		return nil, fmt.Errorf("failed to resolve agent %s/%s for authz check: %w", namespaceName, agentName, err)
+	}
+	var workflowAttr string
+	if agent.Spec.Workflow != nil {
+		workflowAttr = formatWorkflowAttr(namespaceName, agent.Spec.Workflow.Kind, agent.Spec.Workflow.Name)
+	}
+
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionCreateWorkflowRun,
+		ResourceType: resourceTypeWorkflowRun,
+		ResourceID:   agentName,
+		Hierarchy: authz.ResourceHierarchy{
+			Namespace: namespaceName,
+			Project:   agent.Spec.Owner.ProjectName,
+		},
+		Context: authz.Context{
+			Resource: authz.ResourceAttribute{Workflow: workflowAttr},
+		},
+	}); err != nil {
+		return nil, err
+	}
+	return s.internal.TriggerAgentWorkflow(ctx, namespaceName, agentName)
 }

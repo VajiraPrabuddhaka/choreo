@@ -27,6 +27,10 @@ func generatedOperationDefs() []audit.OperationDef {
 			Category: audit.CategoryManagement,
 		},
 		{
+			ID: "CreateAgentWorkflowRun", Action: "create_agent_workflow_run", ResourceType: "workflowrun",
+			Category: audit.CategoryManagement,
+		},
+		{
 			ID: "CreateClusterComponentType", Action: "create_cluster_component_type", ResourceType: "clustercomponenttype",
 			Category: audit.CategoryManagement,
 		},

@@ -18,7 +18,7 @@ import (
 func TestGetOperations(t *testing.T) {
 	ops := GetOperations()
 
-	const want = 142
+	const want = 143
 	if len(ops) != want {
 		t.Fatalf("len(GetOperations()) = %d, want %d", len(ops), want)
 	}
@@ -55,8 +55,8 @@ func TestGetOperations(t *testing.T) {
 	}
 
 	// access: GetSecret, ListSecrets and the three live log reads.
-	if mgmt != 125 || authz != 12 || access != 5 {
-		t.Errorf("category split = %d management / %d authorization / %d access, want 125/12/5",
+	if mgmt != 126 || authz != 12 || access != 5 {
+		t.Errorf("category split = %d management / %d authorization / %d access, want 126/12/5",
 			mgmt, authz, access)
 	}
 	if notInSpec != 2 {

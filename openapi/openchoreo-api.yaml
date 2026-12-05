@@ -6960,6 +6960,70 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/v1/namespaces/{namespaceName}/agents/{agentName}/workflowruns:
+    get:
+      operationId: listAgentWorkflowRuns
+      summary: List the build runs of an agent
+      description: >-
+        Returns a paginated list of the workflow runs that build the agent: the runs labeled with
+        openchoreo.dev/agent and openchoreo.dev/project of the agent. A labelSelector narrows the list
+        further. The logs, events and status of a run are served by the workflowruns endpoints.
+      tags: [Agents]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/AgentNameParam'
+        - $ref: '#/components/parameters/LabelSelectorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/CursorParam'
+      responses:
+        '200':
+          description: List of workflow runs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowRunList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      operationId: createAgentWorkflowRun
+      summary: Build an agent
+      description: >-
+        Starts a run of the agent's spec.workflow with its parameters, labeled with
+        openchoreo.dev/project and openchoreo.dev/agent. The last step of the run writes the Workload
+        of the agent. The agent must have a spec.workflow.
+      tags: [Agents]
+      parameters:
+        - $ref: '#/components/parameters/NamespaceNameParam'
+        - $ref: '#/components/parameters/AgentNameParam'
+      responses:
+        '201':
+          description: Workflow run created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   # =============================================================================
   # AgentRelease API
   # =============================================================================

@@ -108,6 +108,7 @@ var RESTExemptions = map[string]string{
 	"ListAgentReleaseBindings":                    reasonRead,
 	"ListAgentReleases":                           reasonRead,
 	"ListAgentTypes":                              reasonRead,
+	"ListAgentWorkflowRuns":                       reasonRead,
 	"ListAgents":                                  reasonRead,
 	"ListClusterAgentTypes":                       reasonRead,
 	"ListClusterComponentTypes":                   reasonRead,

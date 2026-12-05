@@ -33,6 +33,7 @@ import (
 	ocLabels "github.com/openchoreo/openchoreo/internal/labels"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/models"
 	"github.com/openchoreo/openchoreo/internal/openchoreo-api/services"
+	agentsvc "github.com/openchoreo/openchoreo/internal/openchoreo-api/services/agent"
 	releaselinepkg "github.com/openchoreo/openchoreo/internal/releaseline"
 )
 
@@ -156,13 +157,13 @@ func (s *workflowRunService) UpdateWorkflowRun(ctx context.Context, namespaceNam
 			return fmt.Errorf("failed to get workflow run: %w", err)
 		}
 
-		// The project/component labels are the ownership record for a WorkflowRun, so they
-		// are immutable after creation, same as spec.workflow.kind/name. A request that
+		// The project/component/agent labels are the ownership record for a WorkflowRun, so
+		// they are immutable after creation, same as spec.workflow.kind/name. A request that
 		// doesn't specify one of these labels at all carries over the stored value instead
 		// of being treated as clearing it, so callers that aren't aware of ownership labels
 		// (or that predate WorkflowRuns always carrying them) can still update other fields.
 		// A request that explicitly supplies a different value is rejected.
-		for _, key := range []string{ocLabels.LabelKeyProjectName, ocLabels.LabelKeyComponentName} {
+		for _, key := range []string{ocLabels.LabelKeyProjectName, ocLabels.LabelKeyComponentName, ocLabels.LabelKeyAgentName} {
 			existingValue := existing.Labels[key]
 			incomingValue, present := wfRun.Labels[key]
 			if !present {
@@ -1028,6 +1029,58 @@ func (s *workflowRunService) TriggerWorkflow(ctx context.Context, namespaceName,
 		Status:        workflowRunStatusPending,
 		CreatedAt:     workflowRun.CreationTimestamp.Time,
 	}, nil
+}
+
+// TriggerAgentWorkflow creates a WorkflowRun that builds an Agent with its spec.workflow.
+// The run carries the project and agent labels, which make the WorkflowRun controller
+// validate it as a build of the Agent and the Agent controller take the Workload it writes.
+// It never carries the component label, as a run with both is rejected.
+func (s *workflowRunService) TriggerAgentWorkflow(ctx context.Context, namespaceName, agentName string) (*openchoreov1alpha1.WorkflowRun, error) {
+	s.logger.Debug("Triggering agent workflow", "namespace", namespaceName, "agent", agentName)
+
+	agent := &openchoreov1alpha1.Agent{}
+	if err := s.k8sClient.Get(ctx, client.ObjectKey{Name: agentName, Namespace: namespaceName}, agent); err != nil {
+		if apierrors.IsNotFound(err) {
+			return nil, agentsvc.ErrAgentNotFound
+		}
+		return nil, fmt.Errorf("failed to get agent: %w", err)
+	}
+
+	wf := agent.Spec.Workflow
+	if wf == nil || wf.Name == "" {
+		return nil, &services.ValidationError{Msg: fmt.Sprintf("agent %q has no spec.workflow to build it with", agentName)}
+	}
+
+	runName, err := generateWorkflowRunName(agentName)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate workflow run name: %w", err)
+	}
+
+	run := &openchoreov1alpha1.WorkflowRun{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      runName,
+			Namespace: namespaceName,
+			Labels: map[string]string{
+				ocLabels.LabelKeyProjectName: agent.Spec.Owner.ProjectName,
+				ocLabels.LabelKeyAgentName:   agentName,
+			},
+		},
+		Spec: openchoreov1alpha1.WorkflowRunSpec{
+			Workflow: openchoreov1alpha1.WorkflowRunConfig{
+				Kind:       normalizeWorkflowRefKind(wf.Kind),
+				Name:       wf.Name,
+				Parameters: wf.Parameters,
+			},
+		},
+	}
+
+	created, err := s.CreateWorkflowRun(ctx, namespaceName, run)
+	if err != nil {
+		return nil, err
+	}
+
+	s.logger.Info("Agent workflow run created successfully", "workflowRun", created.Name, "agent", agentName)
+	return created, nil
 }
 
 // generateWorkflowRunName generates a unique name for the workflow run.

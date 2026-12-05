@@ -411,6 +411,12 @@ type ClientInterface interface {
 
 	UpdateAgent(ctx context.Context, namespaceName NamespaceNameParam, agentName AgentNameParam, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListAgentWorkflowRuns request
+	ListAgentWorkflowRuns(ctx context.Context, namespaceName NamespaceNameParam, agentName AgentNameParam, params *ListAgentWorkflowRunsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateAgentWorkflowRun request
+	CreateAgentWorkflowRun(ctx context.Context, namespaceName NamespaceNameParam, agentName AgentNameParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListAgentTypes request
 	ListAgentTypes(ctx context.Context, namespaceName NamespaceNameParam, params *ListAgentTypesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -2467,6 +2473,30 @@ func (c *Client) UpdateAgentWithBody(ctx context.Context, namespaceName Namespac
 
 func (c *Client) UpdateAgent(ctx context.Context, namespaceName NamespaceNameParam, agentName AgentNameParam, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateAgentRequest(c.Server, namespaceName, agentName, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListAgentWorkflowRuns(ctx context.Context, namespaceName NamespaceNameParam, agentName AgentNameParam, params *ListAgentWorkflowRunsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAgentWorkflowRunsRequest(c.Server, namespaceName, agentName, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateAgentWorkflowRun(ctx context.Context, namespaceName NamespaceNameParam, agentName AgentNameParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateAgentWorkflowRunRequest(c.Server, namespaceName, agentName)
 	if err != nil {
 		return nil, err
 	}
@@ -9684,6 +9714,142 @@ func NewUpdateAgentRequestWithBody(server string, namespaceName NamespaceNamePar
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListAgentWorkflowRunsRequest generates requests for ListAgentWorkflowRuns
+func NewListAgentWorkflowRunsRequest(server string, namespaceName NamespaceNameParam, agentName AgentNameParam, params *ListAgentWorkflowRunsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "namespaceName", runtime.ParamLocationPath, namespaceName)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "agentName", runtime.ParamLocationPath, agentName)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/namespaces/%s/agents/%s/workflowruns", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.LabelSelector != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "labelSelector", runtime.ParamLocationQuery, *params.LabelSelector); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "limit", runtime.ParamLocationQuery, *params.Limit); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "cursor", runtime.ParamLocationQuery, *params.Cursor); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateAgentWorkflowRunRequest generates requests for CreateAgentWorkflowRun
+func NewCreateAgentWorkflowRunRequest(server string, namespaceName NamespaceNameParam, agentName AgentNameParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "namespaceName", runtime.ParamLocationPath, namespaceName)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "agentName", runtime.ParamLocationPath, agentName)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/namespaces/%s/agents/%s/workflowruns", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -19895,6 +20061,12 @@ type ClientWithResponsesInterface interface {
 
 	UpdateAgentWithResponse(ctx context.Context, namespaceName NamespaceNameParam, agentName AgentNameParam, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAgentResp, error)
 
+	// ListAgentWorkflowRunsWithResponse request
+	ListAgentWorkflowRunsWithResponse(ctx context.Context, namespaceName NamespaceNameParam, agentName AgentNameParam, params *ListAgentWorkflowRunsParams, reqEditors ...RequestEditorFn) (*ListAgentWorkflowRunsResp, error)
+
+	// CreateAgentWorkflowRunWithResponse request
+	CreateAgentWorkflowRunWithResponse(ctx context.Context, namespaceName NamespaceNameParam, agentName AgentNameParam, reqEditors ...RequestEditorFn) (*CreateAgentWorkflowRunResp, error)
+
 	// ListAgentTypesWithResponse request
 	ListAgentTypesWithResponse(ctx context.Context, namespaceName NamespaceNameParam, params *ListAgentTypesParams, reqEditors ...RequestEditorFn) (*ListAgentTypesResp, error)
 
@@ -22878,6 +23050,61 @@ func (r UpdateAgentResp) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r UpdateAgentResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type ListAgentWorkflowRunsResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *WorkflowRunList
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON500      *InternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAgentWorkflowRunsResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAgentWorkflowRunsResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type CreateAgentWorkflowRunResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON201      *WorkflowRun
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON422      *UnprocessableContent
+	JSON500      *InternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateAgentWorkflowRunResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateAgentWorkflowRunResp) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -28650,6 +28877,24 @@ func (c *ClientWithResponses) UpdateAgentWithResponse(ctx context.Context, names
 		return nil, err
 	}
 	return ParseUpdateAgentResp(rsp)
+}
+
+// ListAgentWorkflowRunsWithResponse request returning *ListAgentWorkflowRunsResp
+func (c *ClientWithResponses) ListAgentWorkflowRunsWithResponse(ctx context.Context, namespaceName NamespaceNameParam, agentName AgentNameParam, params *ListAgentWorkflowRunsParams, reqEditors ...RequestEditorFn) (*ListAgentWorkflowRunsResp, error) {
+	rsp, err := c.ListAgentWorkflowRuns(ctx, namespaceName, agentName, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAgentWorkflowRunsResp(rsp)
+}
+
+// CreateAgentWorkflowRunWithResponse request returning *CreateAgentWorkflowRunResp
+func (c *ClientWithResponses) CreateAgentWorkflowRunWithResponse(ctx context.Context, namespaceName NamespaceNameParam, agentName AgentNameParam, reqEditors ...RequestEditorFn) (*CreateAgentWorkflowRunResp, error) {
+	rsp, err := c.CreateAgentWorkflowRun(ctx, namespaceName, agentName, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAgentWorkflowRunResp(rsp)
 }
 
 // ListAgentTypesWithResponse request returning *ListAgentTypesResp
@@ -35771,6 +36016,135 @@ func ParseUpdateAgentResp(rsp *http.Response) (*UpdateAgentResp, error) {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListAgentWorkflowRunsResp parses an HTTP response from a ListAgentWorkflowRunsWithResponse call
+func ParseListAgentWorkflowRunsResp(rsp *http.Response) (*ListAgentWorkflowRunsResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAgentWorkflowRunsResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkflowRunList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateAgentWorkflowRunResp parses an HTTP response from a CreateAgentWorkflowRunWithResponse call
+func ParseCreateAgentWorkflowRunResp(rsp *http.Response) (*CreateAgentWorkflowRunResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateAgentWorkflowRunResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest WorkflowRun
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest UnprocessableContent
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalError

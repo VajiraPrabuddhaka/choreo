@@ -326,6 +326,81 @@ func (_c *MockClientWithResponsesInterface_CreateAgentWithResponse_Call) RunAndR
 	return _c
 }
 
+// CreateAgentWorkflowRunWithResponse provides a mock function with given fields: ctx, namespaceName, agentName, reqEditors
+func (_m *MockClientWithResponsesInterface) CreateAgentWorkflowRunWithResponse(ctx context.Context, namespaceName string, agentName string, reqEditors ...gen.RequestEditorFn) (*gen.CreateAgentWorkflowRunResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, agentName)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateAgentWorkflowRunWithResponse")
+	}
+
+	var r0 *gen.CreateAgentWorkflowRunResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, ...gen.RequestEditorFn) (*gen.CreateAgentWorkflowRunResp, error)); ok {
+		return rf(ctx, namespaceName, agentName, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, ...gen.RequestEditorFn) *gen.CreateAgentWorkflowRunResp); ok {
+		r0 = rf(ctx, namespaceName, agentName, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.CreateAgentWorkflowRunResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, agentName, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_CreateAgentWorkflowRunWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateAgentWorkflowRunWithResponse'
+type MockClientWithResponsesInterface_CreateAgentWorkflowRunWithResponse_Call struct {
+	*mock.Call
+}
+
+// CreateAgentWorkflowRunWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - agentName string
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) CreateAgentWorkflowRunWithResponse(ctx interface{}, namespaceName interface{}, agentName interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_CreateAgentWorkflowRunWithResponse_Call {
+	return &MockClientWithResponsesInterface_CreateAgentWorkflowRunWithResponse_Call{Call: _e.mock.On("CreateAgentWorkflowRunWithResponse",
+		append([]interface{}{ctx, namespaceName, agentName}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_CreateAgentWorkflowRunWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, agentName string, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_CreateAgentWorkflowRunWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-3)
+		for i, a := range args[3:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_CreateAgentWorkflowRunWithResponse_Call) Return(_a0 *gen.CreateAgentWorkflowRunResp, _a1 error) *MockClientWithResponsesInterface_CreateAgentWorkflowRunWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_CreateAgentWorkflowRunWithResponse_Call) RunAndReturn(run func(context.Context, string, string, ...gen.RequestEditorFn) (*gen.CreateAgentWorkflowRunResp, error)) *MockClientWithResponsesInterface_CreateAgentWorkflowRunWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateClusterComponentTypeWithBodyWithResponse provides a mock function with given fields: ctx, contentType, body, reqEditors
 func (_m *MockClientWithResponsesInterface) CreateClusterComponentTypeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...gen.RequestEditorFn) (*gen.CreateClusterComponentTypeResp, error) {
 	_va := make([]interface{}, len(reqEditors))
@@ -17037,6 +17112,82 @@ func (_c *MockClientWithResponsesInterface_ListAgentTypesWithResponse_Call) Retu
 }
 
 func (_c *MockClientWithResponsesInterface_ListAgentTypesWithResponse_Call) RunAndReturn(run func(context.Context, string, *gen.ListAgentTypesParams, ...gen.RequestEditorFn) (*gen.ListAgentTypesResp, error)) *MockClientWithResponsesInterface_ListAgentTypesWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListAgentWorkflowRunsWithResponse provides a mock function with given fields: ctx, namespaceName, agentName, params, reqEditors
+func (_m *MockClientWithResponsesInterface) ListAgentWorkflowRunsWithResponse(ctx context.Context, namespaceName string, agentName string, params *gen.ListAgentWorkflowRunsParams, reqEditors ...gen.RequestEditorFn) (*gen.ListAgentWorkflowRunsResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, agentName, params)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListAgentWorkflowRunsWithResponse")
+	}
+
+	var r0 *gen.ListAgentWorkflowRunsResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, *gen.ListAgentWorkflowRunsParams, ...gen.RequestEditorFn) (*gen.ListAgentWorkflowRunsResp, error)); ok {
+		return rf(ctx, namespaceName, agentName, params, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, *gen.ListAgentWorkflowRunsParams, ...gen.RequestEditorFn) *gen.ListAgentWorkflowRunsResp); ok {
+		r0 = rf(ctx, namespaceName, agentName, params, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.ListAgentWorkflowRunsResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, *gen.ListAgentWorkflowRunsParams, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, agentName, params, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_ListAgentWorkflowRunsWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListAgentWorkflowRunsWithResponse'
+type MockClientWithResponsesInterface_ListAgentWorkflowRunsWithResponse_Call struct {
+	*mock.Call
+}
+
+// ListAgentWorkflowRunsWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - agentName string
+//   - params *gen.ListAgentWorkflowRunsParams
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) ListAgentWorkflowRunsWithResponse(ctx interface{}, namespaceName interface{}, agentName interface{}, params interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_ListAgentWorkflowRunsWithResponse_Call {
+	return &MockClientWithResponsesInterface_ListAgentWorkflowRunsWithResponse_Call{Call: _e.mock.On("ListAgentWorkflowRunsWithResponse",
+		append([]interface{}{ctx, namespaceName, agentName, params}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_ListAgentWorkflowRunsWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, agentName string, params *gen.ListAgentWorkflowRunsParams, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_ListAgentWorkflowRunsWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-4)
+		for i, a := range args[4:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(*gen.ListAgentWorkflowRunsParams), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_ListAgentWorkflowRunsWithResponse_Call) Return(_a0 *gen.ListAgentWorkflowRunsResp, _a1 error) *MockClientWithResponsesInterface_ListAgentWorkflowRunsWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_ListAgentWorkflowRunsWithResponse_Call) RunAndReturn(run func(context.Context, string, string, *gen.ListAgentWorkflowRunsParams, ...gen.RequestEditorFn) (*gen.ListAgentWorkflowRunsResp, error)) *MockClientWithResponsesInterface_ListAgentWorkflowRunsWithResponse_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -113,7 +113,7 @@ func TestBuildDefinitions_AgainstLiveSpec(t *testing.T) {
 		t.Fatalf("BuildDefinitions failed: %v", err)
 	}
 
-	const wantTotal = 140
+	const wantTotal = 141
 	if len(defs) != wantTotal {
 		t.Errorf("len(defs) = %d, want %d", len(defs), wantTotal)
 	}
@@ -140,13 +140,13 @@ func TestBuildDefinitions_AgainstLiveSpec(t *testing.T) {
 	}
 
 	// access: the reads in apiAccessReadOverrides.
-	if mgmt != 123 || authz != 12 || access != 5 {
-		t.Errorf("category split = %d management / %d authorization / %d access, want 123/12/5",
+	if mgmt != 124 || authz != 12 || access != 5 {
+		t.Errorf("category split = %d management / %d authorization / %d access, want 124/12/5",
 			mgmt, authz, access)
 	}
-	if verbCount["create"] != 46 || verbCount["update"] != 41 || verbCount["delete"] != 46 ||
+	if verbCount["create"] != 47 || verbCount["update"] != 41 || verbCount["delete"] != 46 ||
 		verbCount["trigger"] != 1 || verbCount["generate"] != 1 {
-		t.Errorf("verb split = %+v, want create:46 update:41 delete:46 trigger:1 generate:1", verbCount)
+		t.Errorf("verb split = %+v, want create:47 update:41 delete:46 trigger:1 generate:1", verbCount)
 	}
 
 	for _, excluded := range []string{"Evaluates", "HandleAutoBuild"} {
