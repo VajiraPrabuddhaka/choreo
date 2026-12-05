@@ -27,6 +27,8 @@ rules:
   - projecttypes
   - endpoints
   - endpointtypes
+  - agents
+  - agenttypes
   - clustercomponenttypes
   - clustertraits
   - clusterworkflows
@@ -36,6 +38,7 @@ rules:
   - clusterresourcetypes
   - clusterprojecttypes
   - clusterendpointtypes
+  - clusteragenttypes
   verbs:
   - get
   - list

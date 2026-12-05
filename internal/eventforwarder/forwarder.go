@@ -102,6 +102,8 @@ func gvrList() []schema.GroupVersionResource {
 		"projecttypes",
 		"endpoints",
 		"endpointtypes",
+		"agents",
+		"agenttypes",
 		// Cluster-scoped
 		"clustercomponenttypes",
 		"clustertraits",
@@ -112,6 +114,7 @@ func gvrList() []schema.GroupVersionResource {
 		"clusterresourcetypes",
 		"clusterprojecttypes",
 		"clusterendpointtypes",
+		"clusteragenttypes",
 	}
 
 	gvrs := make([]schema.GroupVersionResource, 0, len(resources))
