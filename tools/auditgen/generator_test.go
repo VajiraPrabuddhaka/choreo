@@ -113,7 +113,7 @@ func TestBuildDefinitions_AgainstLiveSpec(t *testing.T) {
 		t.Fatalf("BuildDefinitions failed: %v", err)
 	}
 
-	const wantTotal = 139
+	const wantTotal = 140
 	if len(defs) != wantTotal {
 		t.Errorf("len(defs) = %d, want %d", len(defs), wantTotal)
 	}
@@ -140,8 +140,8 @@ func TestBuildDefinitions_AgainstLiveSpec(t *testing.T) {
 	}
 
 	// access: the reads in apiAccessReadOverrides.
-	if mgmt != 123 || authz != 12 || access != 4 {
-		t.Errorf("category split = %d management / %d authorization / %d access, want 123/12/4",
+	if mgmt != 123 || authz != 12 || access != 5 {
+		t.Errorf("category split = %d management / %d authorization / %d access, want 123/12/5",
 			mgmt, authz, access)
 	}
 	if verbCount["create"] != 46 || verbCount["update"] != 41 || verbCount["delete"] != 46 ||

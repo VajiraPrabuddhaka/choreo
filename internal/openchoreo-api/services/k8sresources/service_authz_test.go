@@ -291,3 +291,136 @@ func TestTriggerCronJob_AuthzCheck(t *testing.T) {
 		require.Empty(t, pdp.Captured)
 	})
 }
+
+// --- Agent release bindings ---
+
+func newAuthzSvcWithARB(t *testing.T, pdp authzcore.PDP) (*mocks.MockService, k8sresources.Service) {
+	t.Helper()
+	arb := testutil.NewAgentReleaseBinding("ns-1", "proj-1", "triage", "dev", "triage-dev")
+	mockSvc := mocks.NewMockService(t)
+	svc := k8sresources.NewTestServiceWithAuthz(mockSvc, testutil.NewFakeClient(arb), pdp, testutil.TestLogger())
+	return mockSvc, svc
+}
+
+// An agent has no level of its own in the authz hierarchy, so every check names the project.
+var agentProjectHierarchy = authzcore.ResourceHierarchy{Namespace: "ns-1", Project: "proj-1"}
+
+func TestGetAgentResourceTree_AuthzCheck(t *testing.T) {
+	t.Run("allowed", func(t *testing.T) {
+		pdp := testutil.AllowPDP()
+		mockSvc, svc := newAuthzSvcWithARB(t, pdp)
+		expected := &k8sresources.K8sResourceTreeResult{}
+		mockSvc.On("GetAgentResourceTree", mock.Anything, "ns-1", "triage-dev").Return(expected, nil)
+
+		result, err := svc.GetAgentResourceTree(testutil.AuthzContext(), "ns-1", "triage-dev")
+		require.NoError(t, err)
+		require.Equal(t, expected, result)
+		require.Len(t, pdp.Captured, 1)
+		testutil.RequireEvalRequest(t, pdp.Captured[0],
+			"agentreleasebinding:view", "agentreleasebinding", "triage-dev", agentProjectHierarchy)
+		require.Equal(t, "ns-1/dev", pdp.Captured[0].Context.Resource.Environment)
+	})
+
+	t.Run("denied", func(t *testing.T) {
+		_, svc := newAuthzSvcWithARB(t, testutil.DenyPDP())
+
+		_, err := svc.GetAgentResourceTree(testutil.AuthzContext(), "ns-1", "triage-dev")
+		require.ErrorIs(t, err, services.ErrForbidden)
+	})
+
+	t.Run("agent release binding not found skips authz", func(t *testing.T) {
+		pdp := testutil.AllowPDP()
+		_, svc := newAuthzSvcWithARB(t, pdp)
+
+		_, err := svc.GetAgentResourceTree(testutil.AuthzContext(), "ns-1", "nonexistent")
+		require.ErrorIs(t, err, k8sresources.ErrAgentReleaseBindingNotFound)
+		require.Empty(t, pdp.Captured)
+	})
+
+	// A ReleaseBinding of the same name is not an agent release binding.
+	t.Run("a release binding of the same name is not found", func(t *testing.T) {
+		pdp := testutil.AllowPDP()
+		rb := testutil.NewReleaseBinding("ns-1", "proj-1", "triage", "dev", "triage-dev")
+		svc := k8sresources.NewTestServiceWithAuthz(mocks.NewMockService(t), testutil.NewFakeClient(rb), pdp, testutil.TestLogger())
+
+		_, err := svc.GetAgentResourceTree(testutil.AuthzContext(), "ns-1", "triage-dev")
+		require.ErrorIs(t, err, k8sresources.ErrAgentReleaseBindingNotFound)
+		require.Empty(t, pdp.Captured)
+	})
+}
+
+func TestGetAgentResourceEvents_AuthzCheck(t *testing.T) {
+	t.Run("allowed", func(t *testing.T) {
+		pdp := testutil.AllowPDP()
+		mockSvc, svc := newAuthzSvcWithARB(t, pdp)
+		expected := &models.ResourceEventsResponse{Events: []models.ResourceEvent{{Reason: "Scheduled"}}}
+		mockSvc.On("GetAgentResourceEvents", mock.Anything, "ns-1", "triage-dev", "", "v1", "Pod", "triage-0").
+			Return(expected, nil)
+
+		result, err := svc.GetAgentResourceEvents(testutil.AuthzContext(), "ns-1", "triage-dev", "", "v1", "Pod", "triage-0")
+		require.NoError(t, err)
+		require.Equal(t, expected, result)
+		require.Len(t, pdp.Captured, 2)
+		testutil.RequireEvalRequest(t, pdp.Captured[0],
+			"agentreleasebinding:view", "agentreleasebinding", "triage-dev", agentProjectHierarchy)
+		testutil.RequireEvalRequest(t, pdp.Captured[1], "events:view", "agent", "triage", agentProjectHierarchy)
+		require.Equal(t, "ns-1/dev", pdp.Captured[1].Context.Resource.Environment)
+	})
+
+	t.Run("denied without events:view", func(t *testing.T) {
+		pdp := &actionPDP{allowed: []string{"agentreleasebinding:view"}}
+		_, svc := newAuthzSvcWithARB(t, pdp)
+
+		_, err := svc.GetAgentResourceEvents(testutil.AuthzContext(), "ns-1", "triage-dev", "", "v1", "Pod", "triage-0")
+		require.ErrorIs(t, err, services.ErrForbidden)
+		require.Len(t, pdp.Captured, 2)
+		require.Equal(t, "events:view", pdp.Captured[1].Action)
+	})
+
+	t.Run("denied without agentreleasebinding:view", func(t *testing.T) {
+		pdp := &actionPDP{allowed: []string{"events:view"}}
+		_, svc := newAuthzSvcWithARB(t, pdp)
+
+		_, err := svc.GetAgentResourceEvents(testutil.AuthzContext(), "ns-1", "triage-dev", "", "v1", "Pod", "triage-0")
+		require.ErrorIs(t, err, services.ErrForbidden)
+		require.Len(t, pdp.Captured, 1, "events:view is not checked once the binding is denied")
+	})
+}
+
+func TestGetAgentResourceLogs_AuthzCheck(t *testing.T) {
+	t.Run("allowed", func(t *testing.T) {
+		pdp := testutil.AllowPDP()
+		mockSvc, svc := newAuthzSvcWithARB(t, pdp)
+		expected := &models.ResourcePodLogsResponse{LogEntries: []models.PodLogEntry{{Log: "serving A2A"}}}
+		mockSvc.On("GetAgentResourceLogs", mock.Anything, "ns-1", "triage-dev", "triage-0", "", (*int64)(nil)).
+			Return(expected, nil)
+
+		result, err := svc.GetAgentResourceLogs(testutil.AuthzContext(), "ns-1", "triage-dev", "triage-0", "", nil)
+		require.NoError(t, err)
+		require.Equal(t, expected, result)
+		require.Len(t, pdp.Captured, 2)
+		testutil.RequireEvalRequest(t, pdp.Captured[0],
+			"agentreleasebinding:view", "agentreleasebinding", "triage-dev", agentProjectHierarchy)
+		testutil.RequireEvalRequest(t, pdp.Captured[1], "logs:view", "agent", "triage", agentProjectHierarchy)
+		require.Equal(t, "ns-1/dev", pdp.Captured[1].Context.Resource.Environment)
+	})
+
+	t.Run("denied without logs:view", func(t *testing.T) {
+		pdp := &actionPDP{allowed: []string{"agentreleasebinding:view"}}
+		_, svc := newAuthzSvcWithARB(t, pdp)
+
+		_, err := svc.GetAgentResourceLogs(testutil.AuthzContext(), "ns-1", "triage-dev", "triage-0", "", nil)
+		require.ErrorIs(t, err, services.ErrForbidden)
+		require.Len(t, pdp.Captured, 2)
+		require.Equal(t, "logs:view", pdp.Captured[1].Action)
+	})
+
+	t.Run("agent release binding not found skips authz", func(t *testing.T) {
+		pdp := testutil.AllowPDP()
+		_, svc := newAuthzSvcWithARB(t, pdp)
+
+		_, err := svc.GetAgentResourceLogs(testutil.AuthzContext(), "ns-1", "nonexistent", "triage-0", "", nil)
+		require.ErrorIs(t, err, k8sresources.ErrAgentReleaseBindingNotFound)
+		require.Empty(t, pdp.Captured)
+	})
+}

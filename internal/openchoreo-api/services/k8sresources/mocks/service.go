@@ -24,6 +24,193 @@ func (_m *MockService) EXPECT() *MockService_Expecter {
 	return &MockService_Expecter{mock: &_m.Mock}
 }
 
+// GetAgentResourceEvents provides a mock function with given fields: ctx, namespaceName, agentReleaseBindingName, group, version, kind, name
+func (_m *MockService) GetAgentResourceEvents(ctx context.Context, namespaceName string, agentReleaseBindingName string, group string, version string, kind string, name string) (*models.ResourceEventsResponse, error) {
+	ret := _m.Called(ctx, namespaceName, agentReleaseBindingName, group, version, kind, name)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAgentResourceEvents")
+	}
+
+	var r0 *models.ResourceEventsResponse
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, string, string, string, string) (*models.ResourceEventsResponse, error)); ok {
+		return rf(ctx, namespaceName, agentReleaseBindingName, group, version, kind, name)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, string, string, string, string) *models.ResourceEventsResponse); ok {
+		r0 = rf(ctx, namespaceName, agentReleaseBindingName, group, version, kind, name)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.ResourceEventsResponse)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, string, string, string, string) error); ok {
+		r1 = rf(ctx, namespaceName, agentReleaseBindingName, group, version, kind, name)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockService_GetAgentResourceEvents_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAgentResourceEvents'
+type MockService_GetAgentResourceEvents_Call struct {
+	*mock.Call
+}
+
+// GetAgentResourceEvents is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - agentReleaseBindingName string
+//   - group string
+//   - version string
+//   - kind string
+//   - name string
+func (_e *MockService_Expecter) GetAgentResourceEvents(ctx interface{}, namespaceName interface{}, agentReleaseBindingName interface{}, group interface{}, version interface{}, kind interface{}, name interface{}) *MockService_GetAgentResourceEvents_Call {
+	return &MockService_GetAgentResourceEvents_Call{Call: _e.mock.On("GetAgentResourceEvents", ctx, namespaceName, agentReleaseBindingName, group, version, kind, name)}
+}
+
+func (_c *MockService_GetAgentResourceEvents_Call) Run(run func(ctx context.Context, namespaceName string, agentReleaseBindingName string, group string, version string, kind string, name string)) *MockService_GetAgentResourceEvents_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(string), args[4].(string), args[5].(string), args[6].(string))
+	})
+	return _c
+}
+
+func (_c *MockService_GetAgentResourceEvents_Call) Return(_a0 *models.ResourceEventsResponse, _a1 error) *MockService_GetAgentResourceEvents_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockService_GetAgentResourceEvents_Call) RunAndReturn(run func(context.Context, string, string, string, string, string, string) (*models.ResourceEventsResponse, error)) *MockService_GetAgentResourceEvents_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetAgentResourceLogs provides a mock function with given fields: ctx, namespaceName, agentReleaseBindingName, podName, container, sinceSeconds
+func (_m *MockService) GetAgentResourceLogs(ctx context.Context, namespaceName string, agentReleaseBindingName string, podName string, container string, sinceSeconds *int64) (*models.ResourcePodLogsResponse, error) {
+	ret := _m.Called(ctx, namespaceName, agentReleaseBindingName, podName, container, sinceSeconds)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAgentResourceLogs")
+	}
+
+	var r0 *models.ResourcePodLogsResponse
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, string, string, *int64) (*models.ResourcePodLogsResponse, error)); ok {
+		return rf(ctx, namespaceName, agentReleaseBindingName, podName, container, sinceSeconds)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, string, string, *int64) *models.ResourcePodLogsResponse); ok {
+		r0 = rf(ctx, namespaceName, agentReleaseBindingName, podName, container, sinceSeconds)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.ResourcePodLogsResponse)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, string, string, *int64) error); ok {
+		r1 = rf(ctx, namespaceName, agentReleaseBindingName, podName, container, sinceSeconds)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockService_GetAgentResourceLogs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAgentResourceLogs'
+type MockService_GetAgentResourceLogs_Call struct {
+	*mock.Call
+}
+
+// GetAgentResourceLogs is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - agentReleaseBindingName string
+//   - podName string
+//   - container string
+//   - sinceSeconds *int64
+func (_e *MockService_Expecter) GetAgentResourceLogs(ctx interface{}, namespaceName interface{}, agentReleaseBindingName interface{}, podName interface{}, container interface{}, sinceSeconds interface{}) *MockService_GetAgentResourceLogs_Call {
+	return &MockService_GetAgentResourceLogs_Call{Call: _e.mock.On("GetAgentResourceLogs", ctx, namespaceName, agentReleaseBindingName, podName, container, sinceSeconds)}
+}
+
+func (_c *MockService_GetAgentResourceLogs_Call) Run(run func(ctx context.Context, namespaceName string, agentReleaseBindingName string, podName string, container string, sinceSeconds *int64)) *MockService_GetAgentResourceLogs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(string), args[4].(string), args[5].(*int64))
+	})
+	return _c
+}
+
+func (_c *MockService_GetAgentResourceLogs_Call) Return(_a0 *models.ResourcePodLogsResponse, _a1 error) *MockService_GetAgentResourceLogs_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockService_GetAgentResourceLogs_Call) RunAndReturn(run func(context.Context, string, string, string, string, *int64) (*models.ResourcePodLogsResponse, error)) *MockService_GetAgentResourceLogs_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetAgentResourceTree provides a mock function with given fields: ctx, namespaceName, agentReleaseBindingName
+func (_m *MockService) GetAgentResourceTree(ctx context.Context, namespaceName string, agentReleaseBindingName string) (*k8sresources.K8sResourceTreeResult, error) {
+	ret := _m.Called(ctx, namespaceName, agentReleaseBindingName)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAgentResourceTree")
+	}
+
+	var r0 *k8sresources.K8sResourceTreeResult
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string) (*k8sresources.K8sResourceTreeResult, error)); ok {
+		return rf(ctx, namespaceName, agentReleaseBindingName)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string) *k8sresources.K8sResourceTreeResult); ok {
+		r0 = rf(ctx, namespaceName, agentReleaseBindingName)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*k8sresources.K8sResourceTreeResult)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
+		r1 = rf(ctx, namespaceName, agentReleaseBindingName)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockService_GetAgentResourceTree_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAgentResourceTree'
+type MockService_GetAgentResourceTree_Call struct {
+	*mock.Call
+}
+
+// GetAgentResourceTree is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - agentReleaseBindingName string
+func (_e *MockService_Expecter) GetAgentResourceTree(ctx interface{}, namespaceName interface{}, agentReleaseBindingName interface{}) *MockService_GetAgentResourceTree_Call {
+	return &MockService_GetAgentResourceTree_Call{Call: _e.mock.On("GetAgentResourceTree", ctx, namespaceName, agentReleaseBindingName)}
+}
+
+func (_c *MockService_GetAgentResourceTree_Call) Run(run func(ctx context.Context, namespaceName string, agentReleaseBindingName string)) *MockService_GetAgentResourceTree_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(string), args[2].(string))
+	})
+	return _c
+}
+
+func (_c *MockService_GetAgentResourceTree_Call) Return(_a0 *k8sresources.K8sResourceTreeResult, _a1 error) *MockService_GetAgentResourceTree_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockService_GetAgentResourceTree_Call) RunAndReturn(run func(context.Context, string, string) (*k8sresources.K8sResourceTreeResult, error)) *MockService_GetAgentResourceTree_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetEndpointResourceEvents provides a mock function with given fields: ctx, namespaceName, endpointReleaseBindingName, group, version, kind, name
 func (_m *MockService) GetEndpointResourceEvents(ctx context.Context, namespaceName string, endpointReleaseBindingName string, group string, version string, kind string, name string) (*models.ResourceEventsResponse, error) {
 	ret := _m.Called(ctx, namespaceName, endpointReleaseBindingName, group, version, kind, name)

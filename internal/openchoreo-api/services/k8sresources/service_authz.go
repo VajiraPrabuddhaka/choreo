@@ -24,6 +24,8 @@ const (
 	resourceTypeComponent              = "component"
 	resourceTypeEndpointReleaseBinding = "endpointreleasebinding"
 	resourceTypeEndpoint               = "endpoint"
+	resourceTypeAgentReleaseBinding    = "agentreleasebinding"
+	resourceTypeAgent                  = "agent"
 )
 
 // k8sResourcesServiceWithAuthz wraps a Service and adds authorization checks.
@@ -211,6 +213,107 @@ func (s *k8sResourcesServiceWithAuthz) checkOwnerComponentAuthz(ctx context.Cont
 		Hierarchy:    releaseBindingHierarchy(namespaceName, rb),
 		Context:      releaseBindingAuthzContext(namespaceName, rb),
 	})
+}
+
+func (s *k8sResourcesServiceWithAuthz) GetAgentResourceTree(ctx context.Context, namespaceName, agentReleaseBindingName string) (*K8sResourceTreeResult, error) {
+	if _, err := s.authorizeAgentReleaseBinding(ctx, namespaceName, agentReleaseBindingName); err != nil {
+		return nil, err
+	}
+	return s.internal.GetAgentResourceTree(ctx, namespaceName, agentReleaseBindingName)
+}
+
+func (s *k8sResourcesServiceWithAuthz) GetAgentResourceEvents(ctx context.Context, namespaceName, agentReleaseBindingName, group, version, kind, name string) (*models.ResourceEventsResponse, error) {
+	arb, err := s.authorizeAgentReleaseBinding(ctx, namespaceName, agentReleaseBindingName)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.checkOwnerAgentAuthz(ctx, namespaceName, arb, authz.ActionViewEvents); err != nil {
+		return nil, err
+	}
+	return s.internal.GetAgentResourceEvents(ctx, namespaceName, agentReleaseBindingName, group, version, kind, name)
+}
+
+func (s *k8sResourcesServiceWithAuthz) GetAgentResourceLogs(ctx context.Context, namespaceName, agentReleaseBindingName, podName, container string, sinceSeconds *int64) (*models.ResourcePodLogsResponse, error) {
+	params := map[string]any{"podName": podName}
+	if container != "" {
+		params["container"] = container
+	}
+	if sinceSeconds != nil {
+		params["sinceSeconds"] = *sinceSeconds
+	}
+	audit.SetRequest(ctx, params)
+
+	arb, err := s.authorizeAgentReleaseBinding(ctx, namespaceName, agentReleaseBindingName)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.checkOwnerAgentAuthz(ctx, namespaceName, arb, authz.ActionViewLogs); err != nil {
+		return nil, err
+	}
+	resp, err := s.internal.GetAgentResourceLogs(ctx, namespaceName, agentReleaseBindingName, podName, container, sinceSeconds)
+	if err != nil {
+		return nil, err
+	}
+	audit.SetReturned(ctx, audit.Returned{Count: len(resp.LogEntries)})
+	return resp, nil
+}
+
+// authorizeAgentReleaseBinding fetches the agent release binding, checks
+// agentreleasebinding:view on it, and returns it so that a caller can make
+// further checks without fetching it again. An agent has no level of its own in
+// the authz hierarchy, so the check names the binding's project.
+func (s *k8sResourcesServiceWithAuthz) authorizeAgentReleaseBinding(ctx context.Context, namespaceName, agentReleaseBindingName string) (*openchoreov1alpha1.AgentReleaseBinding, error) {
+	arb := &openchoreov1alpha1.AgentReleaseBinding{}
+	if err := s.k8sClient.Get(ctx, client.ObjectKey{Namespace: namespaceName, Name: agentReleaseBindingName}, arb); err != nil {
+		if client.IgnoreNotFound(err) == nil {
+			return nil, ErrAgentReleaseBindingNotFound
+		}
+		return nil, fmt.Errorf("failed to get agent release binding: %w", err)
+	}
+
+	if err := s.authz.Check(ctx, services.CheckRequest{
+		Action:       authz.ActionViewAgentReleaseBinding,
+		ResourceType: resourceTypeAgentReleaseBinding,
+		ResourceID:   agentReleaseBindingName,
+		Hierarchy:    agentReleaseBindingHierarchy(namespaceName, arb),
+		Context:      agentReleaseBindingAuthzContext(namespaceName, arb),
+	}); err != nil {
+		return nil, err
+	}
+	return arb, nil
+}
+
+// checkOwnerAgentAuthz checks an action on the agent of an agent release
+// binding. Pod logs and events need logs:view and events:view on top of
+// agentreleasebinding:view, as they do for a release binding, where they are
+// checked on the component.
+func (s *k8sResourcesServiceWithAuthz) checkOwnerAgentAuthz(ctx context.Context, namespaceName string, arb *openchoreov1alpha1.AgentReleaseBinding, action string) error {
+	return s.authz.Check(ctx, services.CheckRequest{
+		Action:       action,
+		ResourceType: resourceTypeAgent,
+		ResourceID:   arb.Spec.Owner.AgentName,
+		Hierarchy:    agentReleaseBindingHierarchy(namespaceName, arb),
+		Context:      agentReleaseBindingAuthzContext(namespaceName, arb),
+	})
+}
+
+// agentReleaseBindingHierarchy is the ownership hierarchy of an agent release
+// binding: its project, as an agent has no level of its own.
+func agentReleaseBindingHierarchy(namespaceName string, arb *openchoreov1alpha1.AgentReleaseBinding) authz.ResourceHierarchy {
+	return authz.ResourceHierarchy{
+		Namespace: namespaceName,
+		Project:   arb.Spec.Owner.ProjectName,
+	}
+}
+
+// agentReleaseBindingAuthzContext carries the environment of an agent release
+// binding as the resource.environment attribute.
+func agentReleaseBindingAuthzContext(namespaceName string, arb *openchoreov1alpha1.AgentReleaseBinding) authz.Context {
+	return authz.Context{
+		Resource: authz.ResourceAttribute{
+			Environment: services.FormatDualScopedResourceName(namespaceName, arb.Spec.Environment, false),
+		},
+	}
 }
 
 // releaseBindingHierarchy is the ownership hierarchy of a release binding.

@@ -23,8 +23,8 @@ type K8sResourceTreeResult struct {
 	RenderedReleases []ReleaseResourceTree
 }
 
-// Service defines the k8s resources service interface for release bindings
-// and endpoint release bindings.
+// Service defines the k8s resources service interface for release bindings,
+// endpoint release bindings and agent release bindings.
 type Service interface {
 	GetResourceTree(ctx context.Context, namespaceName, releaseBindingName string) (*K8sResourceTreeResult, error)
 	GetResourceEvents(ctx context.Context, namespaceName, releaseBindingName, group, version, kind, name string) (*models.ResourceEventsResponse, error)
@@ -32,4 +32,8 @@ type Service interface {
 	TriggerCronJob(ctx context.Context, namespaceName, releaseBindingName string, overrides *models.CronJobTriggerRequest) (*models.CronJobTriggerResponse, error)
 	GetEndpointResourceTree(ctx context.Context, namespaceName, endpointReleaseBindingName string) (*K8sResourceTreeResult, error)
 	GetEndpointResourceEvents(ctx context.Context, namespaceName, endpointReleaseBindingName, group, version, kind, name string) (*models.ResourceEventsResponse, error)
+
+	GetAgentResourceTree(ctx context.Context, namespaceName, agentReleaseBindingName string) (*K8sResourceTreeResult, error)
+	GetAgentResourceEvents(ctx context.Context, namespaceName, agentReleaseBindingName, group, version, kind, name string) (*models.ResourceEventsResponse, error)
+	GetAgentResourceLogs(ctx context.Context, namespaceName, agentReleaseBindingName, podName, container string, sinceSeconds *int64) (*models.ResourcePodLogsResponse, error)
 }

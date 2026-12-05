@@ -6833,6 +6833,33 @@ type ListAgentReleaseBindingsParams struct {
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// GetAgentReleaseBindingK8sResourceEventsParams defines parameters for GetAgentReleaseBindingK8sResourceEvents.
+type GetAgentReleaseBindingK8sResourceEventsParams struct {
+	// Group API group of the resource (empty string or omitted for core resources)
+	Group *string `form:"group,omitempty" json:"group,omitempty"`
+
+	// Version API version of the resource (e.g. v1)
+	Version string `form:"version" json:"version"`
+
+	// Kind Kind of the resource
+	Kind string `form:"kind" json:"kind"`
+
+	// Name Name of the resource
+	Name string `form:"name" json:"name"`
+}
+
+// GetAgentReleaseBindingK8sResourceLogsParams defines parameters for GetAgentReleaseBindingK8sResourceLogs.
+type GetAgentReleaseBindingK8sResourceLogsParams struct {
+	// PodName Name of the pod
+	PodName string `form:"podName" json:"podName"`
+
+	// Container Name of the container to fetch logs from. If omitted, logs from all containers in the pod are returned, with each entry tagged by container.
+	Container *string `form:"container,omitempty" json:"container,omitempty"`
+
+	// SinceSeconds Number of seconds since which to show logs
+	SinceSeconds *int64 `form:"sinceSeconds,omitempty" json:"sinceSeconds,omitempty"`
+}
+
 // ListAgentReleasesParams defines parameters for ListAgentReleases.
 type ListAgentReleasesParams struct {
 	// Agent Filter by agent name (matches spec.owner.agentName)

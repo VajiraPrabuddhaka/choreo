@@ -203,6 +203,13 @@ func (s *k8sResourcesService) GetResourceLogs(ctx context.Context, namespaceName
 		return nil, err
 	}
 
+	return s.resourceLogs(ctx, releaseContexts, dropped, podName, container, sinceSeconds)
+}
+
+// resourceLogs returns the logs of a pod that is in the tree of the given
+// releases.
+func (s *k8sResourcesService) resourceLogs(ctx context.Context, releaseContexts []releaseContext,
+	dropped []*openchoreov1alpha1.RenderedRelease, podName, container string, sinceSeconds *int64) (*models.ResourcePodLogsResponse, error) {
 	// Pods live in the data plane, so filter to data-plane releases before
 	// resolving. Otherwise a same-named member in an observability-plane release
 	// ordered first would shadow the real pod and produce a false 404, and every
@@ -325,7 +332,8 @@ func (s *k8sResourcesService) resolveReleaseContexts(ctx context.Context, namesp
 
 // resolveOwnedReleaseContexts finds the RenderedReleases a binding controls and
 // resolves plane info for each from the binding's environment. Any binding kind
-// that renders RenderedReleases (ReleaseBinding, EndpointReleaseBinding) works.
+// that renders RenderedReleases (ReleaseBinding, EndpointReleaseBinding,
+// AgentReleaseBinding) works.
 // The second return lists releases dropped because their plane could not be
 // resolved; see resolveReleaseContexts.
 func (s *k8sResourcesService) resolveOwnedReleaseContexts(ctx context.Context, namespaceName string,

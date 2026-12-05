@@ -391,6 +391,10 @@ func generatedOperationDefs() []audit.OperationDef {
 			Category: audit.CategoryManagement,
 		},
 		{
+			ID: "GetAgentReleaseBindingK8sResourceLogs", Action: "read_resource_logs", ResourceType: "agentreleasebinding",
+			Category: audit.CategoryAccess, RESTResourceParam: "agentReleaseBindingName",
+		},
+		{
 			ID: "GetReleaseBindingK8sResourceLogs", Action: "read_resource_logs", ResourceType: "releasebinding",
 			Category: audit.CategoryAccess, RESTResourceParam: "releaseBindingName",
 		},

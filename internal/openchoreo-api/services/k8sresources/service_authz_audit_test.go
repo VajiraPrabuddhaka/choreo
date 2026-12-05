@@ -68,3 +68,20 @@ func publishedLogRecord(t *testing.T, ctx context.Context, data *audit.AuditData
 	audit.EmitFromContext(ctx, emitter, "", op, audit.SurfaceREST, audit.ResultSuccess, data, http.Header{}, "")
 	return buf.String()
 }
+
+func TestGetAgentResourceLogs_RecordsRequestAndCount(t *testing.T) {
+	mockSvc, svc := newAuthzSvcWithARB(t, testutil.AllowPDP())
+	since := int64(600)
+	mockSvc.On("GetAgentResourceLogs", mock.Anything, "ns-1", "triage-dev", "triage-0", "", &since).
+		Return(&models.ResourcePodLogsResponse{LogEntries: []models.PodLogEntry{
+			{Log: leakPodLogLine}, {Log: "second"}, {Log: "third"},
+		}}, nil)
+
+	ctx, data := audit.NewAuditContext(testutil.AuthzContext(), &audit.Resource{}, audit.RequestInfo{})
+	_, err := svc.GetAgentResourceLogs(ctx, "ns-1", "triage-dev", "triage-0", "", &since)
+	require.NoError(t, err)
+
+	require.Equal(t, map[string]any{"podName": "triage-0", "sinceSeconds": int64(600)}, data.Parameters)
+	require.NotNil(t, data.Returned)
+	require.Equal(t, audit.Returned{Count: 3}, *data.Returned)
+}

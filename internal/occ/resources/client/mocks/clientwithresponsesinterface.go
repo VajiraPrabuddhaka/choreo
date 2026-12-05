@@ -10691,6 +10691,233 @@ func (_c *MockClientWithResponsesInterface_GenerateReleaseWithResponse_Call) Run
 	return _c
 }
 
+// GetAgentReleaseBindingK8sResourceEventsWithResponse provides a mock function with given fields: ctx, namespaceName, agentReleaseBindingName, params, reqEditors
+func (_m *MockClientWithResponsesInterface) GetAgentReleaseBindingK8sResourceEventsWithResponse(ctx context.Context, namespaceName string, agentReleaseBindingName string, params *gen.GetAgentReleaseBindingK8sResourceEventsParams, reqEditors ...gen.RequestEditorFn) (*gen.GetAgentReleaseBindingK8sResourceEventsResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, agentReleaseBindingName, params)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAgentReleaseBindingK8sResourceEventsWithResponse")
+	}
+
+	var r0 *gen.GetAgentReleaseBindingK8sResourceEventsResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, *gen.GetAgentReleaseBindingK8sResourceEventsParams, ...gen.RequestEditorFn) (*gen.GetAgentReleaseBindingK8sResourceEventsResp, error)); ok {
+		return rf(ctx, namespaceName, agentReleaseBindingName, params, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, *gen.GetAgentReleaseBindingK8sResourceEventsParams, ...gen.RequestEditorFn) *gen.GetAgentReleaseBindingK8sResourceEventsResp); ok {
+		r0 = rf(ctx, namespaceName, agentReleaseBindingName, params, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.GetAgentReleaseBindingK8sResourceEventsResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, *gen.GetAgentReleaseBindingK8sResourceEventsParams, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, agentReleaseBindingName, params, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceEventsWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAgentReleaseBindingK8sResourceEventsWithResponse'
+type MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceEventsWithResponse_Call struct {
+	*mock.Call
+}
+
+// GetAgentReleaseBindingK8sResourceEventsWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - agentReleaseBindingName string
+//   - params *gen.GetAgentReleaseBindingK8sResourceEventsParams
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) GetAgentReleaseBindingK8sResourceEventsWithResponse(ctx interface{}, namespaceName interface{}, agentReleaseBindingName interface{}, params interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceEventsWithResponse_Call {
+	return &MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceEventsWithResponse_Call{Call: _e.mock.On("GetAgentReleaseBindingK8sResourceEventsWithResponse",
+		append([]interface{}{ctx, namespaceName, agentReleaseBindingName, params}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceEventsWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, agentReleaseBindingName string, params *gen.GetAgentReleaseBindingK8sResourceEventsParams, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceEventsWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-4)
+		for i, a := range args[4:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(*gen.GetAgentReleaseBindingK8sResourceEventsParams), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceEventsWithResponse_Call) Return(_a0 *gen.GetAgentReleaseBindingK8sResourceEventsResp, _a1 error) *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceEventsWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceEventsWithResponse_Call) RunAndReturn(run func(context.Context, string, string, *gen.GetAgentReleaseBindingK8sResourceEventsParams, ...gen.RequestEditorFn) (*gen.GetAgentReleaseBindingK8sResourceEventsResp, error)) *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceEventsWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetAgentReleaseBindingK8sResourceLogsWithResponse provides a mock function with given fields: ctx, namespaceName, agentReleaseBindingName, params, reqEditors
+func (_m *MockClientWithResponsesInterface) GetAgentReleaseBindingK8sResourceLogsWithResponse(ctx context.Context, namespaceName string, agentReleaseBindingName string, params *gen.GetAgentReleaseBindingK8sResourceLogsParams, reqEditors ...gen.RequestEditorFn) (*gen.GetAgentReleaseBindingK8sResourceLogsResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, agentReleaseBindingName, params)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAgentReleaseBindingK8sResourceLogsWithResponse")
+	}
+
+	var r0 *gen.GetAgentReleaseBindingK8sResourceLogsResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, *gen.GetAgentReleaseBindingK8sResourceLogsParams, ...gen.RequestEditorFn) (*gen.GetAgentReleaseBindingK8sResourceLogsResp, error)); ok {
+		return rf(ctx, namespaceName, agentReleaseBindingName, params, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, *gen.GetAgentReleaseBindingK8sResourceLogsParams, ...gen.RequestEditorFn) *gen.GetAgentReleaseBindingK8sResourceLogsResp); ok {
+		r0 = rf(ctx, namespaceName, agentReleaseBindingName, params, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.GetAgentReleaseBindingK8sResourceLogsResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, *gen.GetAgentReleaseBindingK8sResourceLogsParams, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, agentReleaseBindingName, params, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceLogsWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAgentReleaseBindingK8sResourceLogsWithResponse'
+type MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceLogsWithResponse_Call struct {
+	*mock.Call
+}
+
+// GetAgentReleaseBindingK8sResourceLogsWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - agentReleaseBindingName string
+//   - params *gen.GetAgentReleaseBindingK8sResourceLogsParams
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) GetAgentReleaseBindingK8sResourceLogsWithResponse(ctx interface{}, namespaceName interface{}, agentReleaseBindingName interface{}, params interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceLogsWithResponse_Call {
+	return &MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceLogsWithResponse_Call{Call: _e.mock.On("GetAgentReleaseBindingK8sResourceLogsWithResponse",
+		append([]interface{}{ctx, namespaceName, agentReleaseBindingName, params}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceLogsWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, agentReleaseBindingName string, params *gen.GetAgentReleaseBindingK8sResourceLogsParams, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceLogsWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-4)
+		for i, a := range args[4:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(*gen.GetAgentReleaseBindingK8sResourceLogsParams), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceLogsWithResponse_Call) Return(_a0 *gen.GetAgentReleaseBindingK8sResourceLogsResp, _a1 error) *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceLogsWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceLogsWithResponse_Call) RunAndReturn(run func(context.Context, string, string, *gen.GetAgentReleaseBindingK8sResourceLogsParams, ...gen.RequestEditorFn) (*gen.GetAgentReleaseBindingK8sResourceLogsResp, error)) *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceLogsWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetAgentReleaseBindingK8sResourceTreeWithResponse provides a mock function with given fields: ctx, namespaceName, agentReleaseBindingName, reqEditors
+func (_m *MockClientWithResponsesInterface) GetAgentReleaseBindingK8sResourceTreeWithResponse(ctx context.Context, namespaceName string, agentReleaseBindingName string, reqEditors ...gen.RequestEditorFn) (*gen.GetAgentReleaseBindingK8sResourceTreeResp, error) {
+	_va := make([]interface{}, len(reqEditors))
+	for _i := range reqEditors {
+		_va[_i] = reqEditors[_i]
+	}
+	var _ca []interface{}
+	_ca = append(_ca, ctx, namespaceName, agentReleaseBindingName)
+	_ca = append(_ca, _va...)
+	ret := _m.Called(_ca...)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAgentReleaseBindingK8sResourceTreeWithResponse")
+	}
+
+	var r0 *gen.GetAgentReleaseBindingK8sResourceTreeResp
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, ...gen.RequestEditorFn) (*gen.GetAgentReleaseBindingK8sResourceTreeResp, error)); ok {
+		return rf(ctx, namespaceName, agentReleaseBindingName, reqEditors...)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, ...gen.RequestEditorFn) *gen.GetAgentReleaseBindingK8sResourceTreeResp); ok {
+		r0 = rf(ctx, namespaceName, agentReleaseBindingName, reqEditors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*gen.GetAgentReleaseBindingK8sResourceTreeResp)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, agentReleaseBindingName, reqEditors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceTreeWithResponse_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAgentReleaseBindingK8sResourceTreeWithResponse'
+type MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceTreeWithResponse_Call struct {
+	*mock.Call
+}
+
+// GetAgentReleaseBindingK8sResourceTreeWithResponse is a helper method to define mock.On call
+//   - ctx context.Context
+//   - namespaceName string
+//   - agentReleaseBindingName string
+//   - reqEditors ...gen.RequestEditorFn
+func (_e *MockClientWithResponsesInterface_Expecter) GetAgentReleaseBindingK8sResourceTreeWithResponse(ctx interface{}, namespaceName interface{}, agentReleaseBindingName interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceTreeWithResponse_Call {
+	return &MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceTreeWithResponse_Call{Call: _e.mock.On("GetAgentReleaseBindingK8sResourceTreeWithResponse",
+		append([]interface{}{ctx, namespaceName, agentReleaseBindingName}, reqEditors...)...)}
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceTreeWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, agentReleaseBindingName string, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceTreeWithResponse_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-3)
+		for i, a := range args[3:] {
+			if a != nil {
+				variadicArgs[i] = a.(gen.RequestEditorFn)
+			}
+		}
+		run(args[0].(context.Context), args[1].(string), args[2].(string), variadicArgs...)
+	})
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceTreeWithResponse_Call) Return(_a0 *gen.GetAgentReleaseBindingK8sResourceTreeResp, _a1 error) *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceTreeWithResponse_Call {
+	_c.Call.Return(_a0, _a1)
+	return _c
+}
+
+func (_c *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceTreeWithResponse_Call) RunAndReturn(run func(context.Context, string, string, ...gen.RequestEditorFn) (*gen.GetAgentReleaseBindingK8sResourceTreeResp, error)) *MockClientWithResponsesInterface_GetAgentReleaseBindingK8sResourceTreeWithResponse_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetAgentReleaseBindingWithResponse provides a mock function with given fields: ctx, namespaceName, agentReleaseBindingName, reqEditors
 func (_m *MockClientWithResponsesInterface) GetAgentReleaseBindingWithResponse(ctx context.Context, namespaceName string, agentReleaseBindingName string, reqEditors ...gen.RequestEditorFn) (*gen.GetAgentReleaseBindingResp, error) {
 	_va := make([]interface{}, len(reqEditors))

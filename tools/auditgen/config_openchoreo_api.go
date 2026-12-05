@@ -44,6 +44,10 @@ var apiAccessReadOverrides = []auditgen.OperationDef{
 		Category: "CategoryAccess", RESTResourceParam: "releaseBindingName",
 	},
 	{
+		ID: "GetAgentReleaseBindingK8sResourceLogs", Action: "read_resource_logs", ResourceType: "agentreleasebinding",
+		Category: "CategoryAccess", RESTResourceParam: "agentReleaseBindingName",
+	},
+	{
 		ID: "GetWorkflowRunLogs", Action: "read_workflow_run_logs", ResourceType: "workflowrun",
 		Category: "CategoryAccess", RESTResourceParam: "runName",
 	},

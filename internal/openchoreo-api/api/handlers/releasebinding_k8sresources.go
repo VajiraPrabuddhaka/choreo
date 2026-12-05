@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"regexp"
@@ -33,12 +34,24 @@ func (h *Handler) GetReleaseBindingK8sResourceTree(
 		return h.handleK8sResourceTreeError(err)
 	}
 
+	genReleases, err := toGenReleaseResourceTrees(result)
+	if err != nil {
+		h.logger.Error("Failed to convert resource tree", "error", err)
+		return gen.GetReleaseBindingK8sResourceTree500JSONResponse{InternalErrorJSONResponse: internalError()}, nil
+	}
+
+	return gen.GetReleaseBindingK8sResourceTree200JSONResponse{
+		RenderedReleases: genReleases,
+	}, nil
+}
+
+// toGenReleaseResourceTrees converts the resource tree of each release to its API form.
+func toGenReleaseResourceTrees(result *k8sresourcessvc.K8sResourceTreeResult) ([]gen.ReleaseResourceTree, error) {
 	genReleases := make([]gen.ReleaseResourceTree, 0, len(result.RenderedReleases))
 	for _, r := range result.RenderedReleases {
 		nodes, err := convertList[models.ResourceNode, gen.ResourceNode](r.Nodes)
 		if err != nil {
-			h.logger.Error("Failed to convert resource nodes", "error", err)
-			return gen.GetReleaseBindingK8sResourceTree500JSONResponse{InternalErrorJSONResponse: internalError()}, nil
+			return nil, fmt.Errorf("failed to convert resource nodes: %w", err)
 		}
 		entry := gen.ReleaseResourceTree{
 			Name:        r.Name,
@@ -49,18 +62,14 @@ func (h *Handler) GetReleaseBindingK8sResourceTree(
 		if r.Release != nil {
 			genRelease, err := convert[openchoreov1alpha1.RenderedRelease, gen.RenderedRelease](*r.Release)
 			if err != nil {
-				h.logger.Error("Failed to convert rendered release", "error", err)
-				return gen.GetReleaseBindingK8sResourceTree500JSONResponse{InternalErrorJSONResponse: internalError()}, nil
+				return nil, fmt.Errorf("failed to convert rendered release: %w", err)
 			}
 			entry.RenderedRelease = &genRelease
 		}
 
 		genReleases = append(genReleases, entry)
 	}
-
-	return gen.GetReleaseBindingK8sResourceTree200JSONResponse{
-		RenderedReleases: genReleases,
-	}, nil
+	return genReleases, nil
 }
 
 // GetReleaseBindingK8sResourceEvents returns Kubernetes events for a specific resource
