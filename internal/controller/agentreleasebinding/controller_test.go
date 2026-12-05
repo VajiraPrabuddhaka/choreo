@@ -75,10 +75,10 @@ func newRelease(name, project, agent string, entries openchoreov1alpha1.AgentRel
 				Endpoints: a2aEndpoints(),
 			},
 			Agent: entries,
-			Skills: []openchoreov1alpha1.AgentReleaseSkill{{
-				Name: "refund-policy", Ref: "registry.example/skills/refund-policy@sha256:2222",
-				Source: openchoreov1alpha1.AgentSkillSource{OCI: "registry.example/skills/refund-policy:2.0.1"},
-			}},
+			Workspace: openchoreov1alpha1.AgentWorkspace{Volumes: []openchoreov1alpha1.AgentWorkspaceVolume{{
+				Name: "refund-policy", Type: "skill",
+				Parameters: &runtime.RawExtension{Raw: []byte(`{"image":"registry.example/skills/refund-policy@sha256:2222"}`)},
+			}}},
 		},
 	}
 }
@@ -294,14 +294,14 @@ var _ = Describe("AgentReleaseBinding Controller", Ordered, func() {
 			},
 			Tools: openchoreov1alpha1.AgentTools{
 				MCP: []openchoreov1alpha1.AgentMCPTool{{
-					WorkloadConnection: openchoreov1alpha1.WorkloadConnection{
-						Project: "support-platform", Component: "zendesk-mcp", Name: "mcp", Visibility: "namespace",
-						EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Address: "ZENDESK_MCP_URL"},
+					Component: &openchoreov1alpha1.AgentMCPComponentTarget{
+						Project: "support-platform", Name: "zendesk-mcp", Endpoint: "mcp",
 					},
-					Tools: []string{"search_tickets", "get_ticket"}, OnBehalfOf: openchoreov1alpha1.OnBehalfOfCaller,
+					EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Address: "ZENDESK_MCP_URL"},
+					Tools:       []string{"search_tickets", "get_ticket"},
 				}},
 				A2A: []openchoreov1alpha1.AgentA2ATool{{
-					Project: "billing", Agent: "billing-agent", Name: "a2a", Visibility: "namespace",
+					Agent:       &openchoreov1alpha1.AgentA2AAgentTarget{Project: "billing", Name: "billing-agent", Endpoint: "a2a"},
 					EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Address: "BILLING_AGENT_URL"},
 				}},
 			},
@@ -344,12 +344,11 @@ var _ = Describe("AgentReleaseBinding Controller", Ordered, func() {
 		var credentials []map[string]any
 		Expect(json.Unmarshal([]byte(envs["AGENT_CREDENTIALS"]), &credentials)).To(Succeed())
 		Expect(credentials).To(HaveLen(3), "model endpoints, then MCP servers, then agents")
-		Expect(credentials[0]).To(HaveKeyWithValue("role", "model"))
+		Expect(credentials[0]).To(HaveKeyWithValue("kind", "model"))
 		Expect(credentials[0]).To(HaveKeyWithValue("audience", "default/ai-platform/claude-proxy@development"))
-		Expect(credentials[1]).To(HaveKeyWithValue("role", "mcp"))
-		Expect(credentials[1]).To(HaveKeyWithValue("onBehalfOf", "caller"))
+		Expect(credentials[1]).To(HaveKeyWithValue("kind", "mcp"))
 		Expect(credentials[1]["tools"]).To(ConsistOf("search_tickets", "get_ticket"))
-		Expect(credentials[2]).To(HaveKeyWithValue("role", "a2a"))
+		Expect(credentials[2]).To(HaveKeyWithValue("kind", "a2a"))
 		Expect(credentials[2]).To(HaveKeyWithValue("audience", "default/billing/billing-agent@development"))
 
 		var egress map[string]any
@@ -413,11 +412,11 @@ var _ = Describe("AgentReleaseBinding Controller", Ordered, func() {
 		Expect(k8sClient.Create(ctx, newRelease("lonely-r1", "customer-support", "lonely", openchoreov1alpha1.AgentReleaseEntries{
 			SystemPrompt: "Wait for the warehouse.",
 			Tools: openchoreov1alpha1.AgentTools{MCP: []openchoreov1alpha1.AgentMCPTool{{
-				WorkloadConnection: openchoreov1alpha1.WorkloadConnection{
-					Project: "data-platform", Component: "warehouse-mcp", Name: "mcp", Visibility: "namespace",
-					EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Address: "WAREHOUSE_MCP_URL"},
+				Component: &openchoreov1alpha1.AgentMCPComponentTarget{
+					Project: "data-platform", Name: "warehouse-mcp", Endpoint: "mcp",
 				},
-				Tools: []string{"run_query"},
+				EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Address: "WAREHOUSE_MCP_URL"},
+				Tools:       []string{"run_query"},
 			}}},
 		}))).To(Succeed())
 		Expect(k8sClient.Create(ctx, newBinding("lonely", "customer-support", "lonely-r1"))).To(Succeed())
@@ -435,7 +434,7 @@ var _ = Describe("AgentReleaseBinding Controller", Ordered, func() {
 		Expect(envs).NotTo(HaveKey("WAREHOUSE_MCP_URL"))
 		var credentials []map[string]any
 		Expect(json.Unmarshal([]byte(envs["AGENT_CREDENTIALS"]), &credentials)).To(Succeed())
-		Expect(credentials).To(HaveLen(1), "the unresolved dependency stays in the list")
+		Expect(credentials).To(HaveLen(1), "the unresolved MCP server stays in agent.tools.mcp")
 		Expect(credentials[0]["env"]).To(BeEmpty())
 	})
 
@@ -444,10 +443,10 @@ var _ = Describe("AgentReleaseBinding Controller", Ordered, func() {
 		Expect(k8sClient.Create(ctx, newRelease("no-tools-r1", "customer-support", "no-tools", openchoreov1alpha1.AgentReleaseEntries{
 			SystemPrompt: "Use a tool without naming its tools.",
 			Tools: openchoreov1alpha1.AgentTools{MCP: []openchoreov1alpha1.AgentMCPTool{{
-				WorkloadConnection: openchoreov1alpha1.WorkloadConnection{
-					Project: "support-platform", Component: "zendesk-mcp", Name: "mcp", Visibility: "namespace",
-					EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Address: "ZENDESK_MCP_URL"},
+				Component: &openchoreov1alpha1.AgentMCPComponentTarget{
+					Project: "support-platform", Name: "zendesk-mcp", Endpoint: "mcp",
 				},
+				EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Address: "ZENDESK_MCP_URL"},
 			}}},
 		}))).To(Succeed())
 		Expect(k8sClient.Create(ctx, newBinding("no-tools", "customer-support", "no-tools-r1"))).To(Succeed())

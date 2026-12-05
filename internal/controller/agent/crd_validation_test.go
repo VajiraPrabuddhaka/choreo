@@ -7,6 +7,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -33,27 +34,34 @@ func newValidAgent(name string) *openchoreov1alpha1.Agent {
 					Ref:         "llama-3-70b",
 					EnvBindings: map[string]string{"baseUrl": "OPENAI_BASE_URL"},
 				}},
+				Endpoints: []openchoreov1alpha1.AgentModelEndpoint{{
+					Ref: "claude-sonnet", Project: "ai-platform", Visibility: openchoreov1alpha1.EndpointVisibilityNamespace,
+					EnvBindings: map[string]string{
+						"provider": "MODEL_PROVIDER", "model": "MODEL_NAME", "baseUrl": "ANTHROPIC_BASE_URL",
+					},
+				}},
 			},
 			Tools: &openchoreov1alpha1.AgentTools{
 				MCP: []openchoreov1alpha1.AgentMCPTool{{
-					WorkloadConnection: openchoreov1alpha1.WorkloadConnection{
-						Project: "support-platform", Component: "zendesk-mcp", Name: "mcp", Visibility: "namespace",
-						EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Address: "ZENDESK_MCP_URL"},
+					Component: &openchoreov1alpha1.AgentMCPComponentTarget{
+						Project: "support-platform", Name: "zendesk-mcp", Endpoint: "mcp",
 					},
-					Tools:      []string{"search_tickets"},
-					OnBehalfOf: openchoreov1alpha1.OnBehalfOfCaller,
+					EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Address: "ZENDESK_MCP_URL"},
+					Tools:       []string{"search_tickets"},
 				}},
 				A2A: []openchoreov1alpha1.AgentA2ATool{{
-					Project: "billing", Agent: "billing-agent", Name: "a2a", Visibility: "namespace",
+					Agent:       &openchoreov1alpha1.AgentA2AAgentTarget{Project: "billing", Name: "billing-agent", Endpoint: "a2a"},
 					EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Address: "BILLING_AGENT_URL"},
 				}},
 			},
 			Workspace: &openchoreov1alpha1.AgentWorkspace{
-				Skills: []openchoreov1alpha1.AgentSkill{
-					{Name: "triage-rubric", Source: openchoreov1alpha1.AgentSkillSource{
-						Git: &openchoreov1alpha1.AgentSkillGitSource{URL: "https://github.com/acme/support-runbooks", Path: "skills/triage-rubric", Revision: "v1.0.0"},
+				Volumes: []openchoreov1alpha1.AgentWorkspaceVolume{
+					{Name: "support-runbooks", Type: "git", Parameters: &runtime.RawExtension{
+						Raw: []byte(`{"url":"https://github.com/acme/support-runbooks","revision":"v1.0.0"}`),
 					}},
-					{Name: "refund-policy", Source: openchoreov1alpha1.AgentSkillSource{OCI: "registry.example/skills/refund-policy:2.0.1"}},
+					{Name: "refund-policy", Type: "skill", Parameters: &runtime.RawExtension{
+						Raw: []byte(`{"image":"registry.example/skills/refund-policy:2.0.1"}`),
+					}},
 				},
 			},
 		},
@@ -73,11 +81,9 @@ func fromPromptFile() *openchoreov1alpha1.AgentSystemPrompt {
 }
 
 var _ = Describe("Agent CRD validation", func() {
-	It("accepts the design's Agent and defaults onBehalfOf to self", func() {
+	It("accepts the design's Agent", func() {
 		a := newValidAgent("crd-valid")
 		Expect(k8sClient.Create(ctx, a)).To(Succeed())
-		Expect(a.Spec.Tools.A2A[0].OnBehalfOf).To(Equal(openchoreov1alpha1.OnBehalfOfSelf))
-		Expect(a.Spec.Tools.MCP[0].OnBehalfOf).To(Equal(openchoreov1alpha1.OnBehalfOfCaller))
 		Expect(k8sClient.Delete(ctx, a)).To(Succeed())
 	})
 
@@ -128,36 +134,189 @@ var _ = Describe("Agent CRD validation", func() {
 		Expect(err.Error()).To(ContainSubstring("set exactly one of value and valueFrom"))
 	})
 
-	It("refuses a skill with two sources", func() {
-		a := newValidAgent("crd-skill-sources")
-		a.Spec.Workspace.Skills[1].Source.Git = &openchoreov1alpha1.AgentSkillGitSource{URL: "https://github.com/acme/skills"}
-		err := k8sClient.Create(ctx, a)
-		Expect(err).To(HaveOccurred())
-		Expect(err.Error()).To(ContainSubstring("set exactly one of git and oci"))
+	It("keeps a workspace volume as written", func() {
+		a := newValidAgent("crd-volume")
+		Expect(k8sClient.Create(ctx, a)).To(Succeed())
+
+		stored := &openchoreov1alpha1.Agent{}
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(a), stored)).To(Succeed())
+		Expect(stored.Spec.Workspace.Volumes).To(HaveLen(2))
+		Expect(stored.Spec.Workspace.Volumes[0].Type).To(Equal("git"))
+		Expect(string(stored.Spec.Workspace.Volumes[0].Parameters.Raw)).To(
+			MatchJSON(`{"url":"https://github.com/acme/support-runbooks","revision":"v1.0.0"}`),
+			"the parameters of a volume have no schema, and are kept as written")
+		Expect(stored.Spec.Workspace.Volumes[1].Type).To(Equal("skill"))
+		Expect(k8sClient.Delete(ctx, a)).To(Succeed())
 	})
 
-	It("refuses a skill without a source", func() {
-		a := newValidAgent("crd-skill-nosource")
-		a.Spec.Workspace.Skills[1].Source = openchoreov1alpha1.AgentSkillSource{}
-		err := k8sClient.Create(ctx, a)
-		Expect(err).To(HaveOccurred())
-		Expect(err.Error()).To(ContainSubstring("set exactly one of git and oci"))
+	It("accepts a workspace volume without parameters", func() {
+		a := newValidAgent("crd-volume-noparams")
+		a.Spec.Workspace.Volumes[1] = openchoreov1alpha1.AgentWorkspaceVolume{Name: "scratch", Type: "scratch"}
+		Expect(k8sClient.Create(ctx, a)).To(Succeed())
+		Expect(k8sClient.Delete(ctx, a)).To(Succeed())
 	})
 
-	It("refuses two skills with the same name", func() {
-		a := newValidAgent("crd-skill-dup")
-		a.Spec.Workspace.Skills[1].Name = "triage-rubric"
+	It("refuses a workspace volume without a type", func() {
+		a := newValidAgent("crd-volume-notype")
+		a.Spec.Workspace.Volumes[1].Type = ""
+		err := k8sClient.Create(ctx, a)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("spec.workspace.volumes[1].type"))
+	})
+
+	It("refuses parameters of a workspace volume that are not an object", func() {
+		a := newValidAgent("crd-volume-params")
+		a.Spec.Workspace.Volumes[1].Parameters = &runtime.RawExtension{Raw: []byte(`"registry.example/skills/refund-policy:2.0.1"`)}
+		err := k8sClient.Create(ctx, a)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("spec.workspace.volumes[1].parameters"))
+	})
+
+	It("refuses two workspace volumes with the same name", func() {
+		a := newValidAgent("crd-volume-dup")
+		a.Spec.Workspace.Volumes[1].Name = "support-runbooks"
 		err := k8sClient.Create(ctx, a)
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("Duplicate value"))
 	})
 
-	It("refuses an onBehalfOf value outside self and caller", func() {
-		a := newValidAgent("crd-obo")
-		a.Spec.Tools.MCP[0].OnBehalfOf = "anyone"
+	It("keeps the output bindings of a model Endpoint", func() {
+		a := newValidAgent("crd-model-endpoint")
+		Expect(k8sClient.Create(ctx, a)).To(Succeed())
+
+		stored := &openchoreov1alpha1.Agent{}
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(a), stored)).To(Succeed())
+		Expect(stored.Spec.Models.Endpoints).To(Equal([]openchoreov1alpha1.AgentModelEndpoint{{
+			Ref: "claude-sonnet", Project: "ai-platform", Visibility: openchoreov1alpha1.EndpointVisibilityNamespace,
+			EnvBindings: map[string]string{
+				"provider": "MODEL_PROVIDER", "model": "MODEL_NAME", "baseUrl": "ANTHROPIC_BASE_URL",
+			},
+		}}))
+		Expect(k8sClient.Delete(ctx, a)).To(Succeed())
+	})
+
+	It("refuses a model Endpoint without a ref", func() {
+		a := newValidAgent("crd-model-endpoint-noref")
+		a.Spec.Models.Endpoints[0].Ref = ""
 		err := k8sClient.Create(ctx, a)
 		Expect(err).To(HaveOccurred())
-		Expect(err.Error()).To(ContainSubstring("onBehalfOf"))
+		Expect(err.Error()).To(ContainSubstring("spec.models.endpoints[0].ref"))
+	})
+
+	It("refuses a model Endpoint that binds an output to an empty env name", func() {
+		a := newValidAgent("crd-model-endpoint-emptyenv")
+		a.Spec.Models.Endpoints[0].EnvBindings["baseUrl"] = ""
+		err := k8sClient.Create(ctx, a)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("envBindings keys (output names) and values (env var names) cannot be empty"))
+	})
+
+	It("refuses a model Endpoint without a visibility", func() {
+		a := newValidAgent("crd-model-endpoint-novis")
+		a.Spec.Models.Endpoints[0].Visibility = ""
+		err := k8sClient.Create(ctx, a)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("spec.models.endpoints[0].visibility"))
+	})
+
+	It("refuses two model Endpoints with the same ref", func() {
+		a := newValidAgent("crd-model-endpoint-dup")
+		a.Spec.Models.Endpoints = append(a.Spec.Models.Endpoints, openchoreov1alpha1.AgentModelEndpoint{
+			Ref: "claude-sonnet", Visibility: openchoreov1alpha1.EndpointVisibilityNamespace,
+		})
+		err := k8sClient.Create(ctx, a)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("Duplicate value"))
+	})
+
+	It("accepts an MCP server behind an Endpoint", func() {
+		a := newValidAgent("crd-mcp-endpoint")
+		a.Spec.Tools.MCP = append(a.Spec.Tools.MCP, openchoreov1alpha1.AgentMCPTool{
+			Endpoint: &openchoreov1alpha1.AgentToolEndpointTarget{
+				Project: "support-platform", Name: "support-tools", Visibility: openchoreov1alpha1.EndpointVisibilityInternal,
+			},
+			EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Address: "SUPPORT_TOOLS_MCP_URL"},
+			Tools:       []string{"search_tickets", "get_issue"},
+		})
+		Expect(k8sClient.Create(ctx, a)).To(Succeed())
+
+		stored := &openchoreov1alpha1.Agent{}
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(a), stored)).To(Succeed())
+		Expect(stored.Spec.Tools.MCP).To(HaveLen(2))
+		Expect(stored.Spec.Tools.MCP[0].Component).To(Equal(&openchoreov1alpha1.AgentMCPComponentTarget{
+			Project: "support-platform", Name: "zendesk-mcp", Endpoint: "mcp",
+		}))
+		Expect(stored.Spec.Tools.MCP[1].Endpoint).To(Equal(&openchoreov1alpha1.AgentToolEndpointTarget{
+			Project: "support-platform", Name: "support-tools", Visibility: openchoreov1alpha1.EndpointVisibilityInternal,
+		}))
+		Expect(k8sClient.Delete(ctx, a)).To(Succeed())
+	})
+
+	It("refuses an MCP server behind an Endpoint with a visibility outside the four levels", func() {
+		a := newValidAgent("crd-mcp-endpoint-vis")
+		a.Spec.Tools.MCP[0].Component = nil
+		a.Spec.Tools.MCP[0].Endpoint = &openchoreov1alpha1.AgentToolEndpointTarget{Name: "support-tools", Visibility: "cluster"}
+		err := k8sClient.Create(ctx, a)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("spec.tools.mcp[0].endpoint.visibility"))
+	})
+
+	It("refuses an MCP server with both a component and an endpoint", func() {
+		a := newValidAgent("crd-mcp-both")
+		a.Spec.Tools.MCP[0].Endpoint = &openchoreov1alpha1.AgentToolEndpointTarget{
+			Name: "support-tools", Visibility: openchoreov1alpha1.EndpointVisibilityNamespace,
+		}
+		err := k8sClient.Create(ctx, a)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("set exactly one of component and endpoint"))
+	})
+
+	It("refuses an MCP server with neither a component nor an endpoint", func() {
+		a := newValidAgent("crd-mcp-neither")
+		a.Spec.Tools.MCP[0].Component = nil
+		err := k8sClient.Create(ctx, a)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("set exactly one of component and endpoint"))
+	})
+
+	It("accepts another agent behind an Endpoint", func() {
+		a := newValidAgent("crd-a2a-endpoint")
+		a.Spec.Tools.A2A = append(a.Spec.Tools.A2A, openchoreov1alpha1.AgentA2ATool{
+			Endpoint: &openchoreov1alpha1.AgentToolEndpointTarget{
+				Project: "billing", Name: "billing-a2a", Visibility: openchoreov1alpha1.EndpointVisibilityNamespace,
+			},
+			EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Address: "BILLING_A2A_URL"},
+		})
+		Expect(k8sClient.Create(ctx, a)).To(Succeed())
+
+		stored := &openchoreov1alpha1.Agent{}
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(a), stored)).To(Succeed())
+		Expect(stored.Spec.Tools.A2A).To(HaveLen(2))
+		Expect(stored.Spec.Tools.A2A[0].Agent).To(Equal(&openchoreov1alpha1.AgentA2AAgentTarget{
+			Project: "billing", Name: "billing-agent", Endpoint: "a2a",
+		}))
+		Expect(stored.Spec.Tools.A2A[1].Endpoint).To(Equal(&openchoreov1alpha1.AgentToolEndpointTarget{
+			Project: "billing", Name: "billing-a2a", Visibility: openchoreov1alpha1.EndpointVisibilityNamespace,
+		}))
+		Expect(k8sClient.Delete(ctx, a)).To(Succeed())
+	})
+
+	It("refuses another agent with both an agent and an endpoint", func() {
+		a := newValidAgent("crd-a2a-both")
+		a.Spec.Tools.A2A[0].Endpoint = &openchoreov1alpha1.AgentToolEndpointTarget{
+			Name: "billing-a2a", Visibility: openchoreov1alpha1.EndpointVisibilityNamespace,
+		}
+		err := k8sClient.Create(ctx, a)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("set exactly one of agent and endpoint"))
+	})
+
+	It("refuses another agent with neither an agent nor an endpoint", func() {
+		a := newValidAgent("crd-a2a-neither")
+		a.Spec.Tools.A2A[0].Agent = nil
+		err := k8sClient.Create(ctx, a)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("set exactly one of agent and endpoint"))
 	})
 
 	It("refuses a change of agentType", func() {

@@ -32,7 +32,7 @@ func newAgentType(rule string) *openchoreov1alpha1.AgentType {
 func TestValidator(t *testing.T) {
 	v := &Validator{}
 
-	_, err := v.ValidateCreate(t.Context(), newAgentType(`${size(skills.items) <= 20 && agent.systemPrompt != ""}`))
+	_, err := v.ValidateCreate(t.Context(), newAgentType(`${size(workspace.volumes) <= 20 && agent.systemPrompt != ""}`))
 	require.NoError(t, err, "an AgentType that reads the agent context is admitted")
 
 	_, err = v.ValidateUpdate(t.Context(), newAgentType("${true}"), newAgentType(`${agent.unknown == ""}`))

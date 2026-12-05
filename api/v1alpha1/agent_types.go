@@ -34,19 +34,6 @@ type AgentTypeRef struct {
 	Name string `json:"name"`
 }
 
-// OnBehalfOf says in whose name an agent calls a tool or another agent.
-// +kubebuilder:validation:Enum=self;caller
-type OnBehalfOf string
-
-const (
-	// OnBehalfOfSelf calls as the agent itself.
-	OnBehalfOfSelf OnBehalfOf = "self"
-
-	// OnBehalfOfCaller calls in the name of the person who called the agent and,
-	// where the runtime can send both, as the agent as well.
-	OnBehalfOfCaller OnBehalfOf = "caller"
-)
-
 // AgentSpec defines the desired state of Agent.
 // +kubebuilder:validation:XValidation:rule="!(has(self.workload) && has(self.workflow))",message="spec.workload and spec.workflow cannot both be set; a build writes a Workload object"
 // +kubebuilder:validation:XValidation:rule="!has(self.autoBuild) || !self.autoBuild || has(self.workflow)",message="spec.autoBuild needs spec.workflow"
@@ -105,7 +92,8 @@ type AgentSpec struct {
 	// +optional
 	Tools *AgentTools `json:"tools,omitempty"`
 
-	// Workspace is the content that the agent works with. It holds the skills.
+	// Workspace is the content that the agent works with: its files and folders,
+	// such as its skills.
 	// +optional
 	Workspace *AgentWorkspace `json:"workspace,omitempty"`
 
@@ -163,11 +151,39 @@ type AgentModels struct {
 	// +kubebuilder:validation:MaxItems=20
 	Resources []WorkloadResourceDependency `json:"resources,omitempty"`
 
-	// Endpoints are models that another Component serves, such as a proxy in front of
-	// a hosted provider that holds the provider's key.
+	// Endpoints are models that Endpoints serve, such as a proxy in front of a hosted
+	// provider that holds the provider's key. The outputs of each Endpoint reach the
+	// agent under the env names in envBindings. An Endpoint does not publish outputs
+	// yet, so a model Endpoint has no effect for now.
 	// +optional
+	// +listType=map
+	// +listMapKey=ref
 	// +kubebuilder:validation:MaxItems=20
-	Endpoints []WorkloadConnection `json:"endpoints,omitempty"`
+	Endpoints []AgentModelEndpoint `json:"endpoints,omitempty"`
+}
+
+// AgentModelEndpoint is a model that an Endpoint serves.
+type AgentModelEndpoint struct {
+	// Ref is the name of the Endpoint.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	Ref string `json:"ref"`
+
+	// Project is the project of the Endpoint. If empty, it is the agent's project.
+	// +optional
+	Project string `json:"project,omitempty"`
+
+	// Visibility is the visibility level at which the agent consumes the Endpoint. An
+	// Endpoint has an address for each of its visibilities, and the agent gets the one
+	// of this level.
+	// +kubebuilder:validation:Required
+	Visibility EndpointVisibility `json:"visibility"`
+
+	// EnvBindings maps an output of the Endpoint to the name of an env var.
+	// +optional
+	// +kubebuilder:validation:MaxProperties=50
+	// +kubebuilder:validation:XValidation:rule="self.all(k, k.size() > 0 && self[k].size() > 0)",message="envBindings keys (output names) and values (env var names) cannot be empty"
+	EnvBindings map[string]string `json:"envBindings,omitempty"`
 }
 
 // AgentTools lists what the model of an agent can call.
@@ -183,11 +199,25 @@ type AgentTools struct {
 	A2A []AgentA2ATool `json:"a2a,omitempty"`
 }
 
-// AgentMCPTool is an MCP server that an agent calls. Each entry asks for a
-// credential for the server and a network path to it. The owners of the server
-// decide whether to accept the agent.
+// AgentMCPTool is an MCP server that an agent calls: an endpoint of a Component, or
+// an Endpoint, such as one that a gateway serves in front of several MCP servers.
+// Exactly one of component and endpoint is set. Each entry asks for a credential for
+// the server and a network path to it. The owners of the server decide whether to
+// accept the agent.
+// +kubebuilder:validation:XValidation:rule="has(self.component) != has(self.endpoint)",message="set exactly one of component and endpoint"
 type AgentMCPTool struct {
-	WorkloadConnection `json:",inline"`
+	// Component is an endpoint of a Component that serves the MCP server.
+	// +optional
+	Component *AgentMCPComponentTarget `json:"component,omitempty"`
+
+	// Endpoint is an Endpoint that serves the MCP server. An MCP server behind an
+	// Endpoint is not resolved yet, so the entry has no effect for now.
+	// +optional
+	Endpoint *AgentToolEndpointTarget `json:"endpoint,omitempty"`
+
+	// EnvBindings names the env vars that receive the resolved address.
+	// +kubebuilder:validation:Required
+	EnvBindings ConnectionEnvBindings `json:"envBindings"`
 
 	// Tools are the tools of the server that the agent uses. A type can require the
 	// list.
@@ -195,27 +225,20 @@ type AgentMCPTool struct {
 	// +listType=set
 	// +kubebuilder:validation:MaxItems=100
 	Tools []string `json:"tools,omitempty"`
-
-	// OnBehalfOf says in whose name the agent calls the server: self (the default)
-	// or caller.
-	// +optional
-	// +kubebuilder:default=self
-	OnBehalfOf OnBehalfOf `json:"onBehalfOf,omitempty"`
 }
 
-// AgentA2ATool is another agent that an agent calls over A2A.
-type AgentA2ATool struct {
-	// Project is the project of the target Agent. If empty, it is the calling
-	// agent's project.
+// AgentMCPComponentTarget is an endpoint of a Component that serves an MCP server.
+type AgentMCPComponentTarget struct {
+	// Project is the project of the Component. If empty, it is the agent's project.
 	// +optional
 	Project string `json:"project,omitempty"`
 
-	// Agent is the name of the target Agent.
+	// Name is the name of the Component.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1
-	Agent string `json:"agent"`
+	Name string `json:"name"`
 
-	// ReleaseLine is the target Agent's release line. Empty targets its main line.
+	// ReleaseLine is the Component's release line. Empty targets its main line.
 	// +optional
 	// +kubebuilder:validation:MaxLength=63
 	// +kubebuilder:validation:XValidation:rule="self != 'main'",message="main is the implicit line; omit releaseLine for it"
@@ -223,40 +246,81 @@ type AgentA2ATool struct {
 	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
 	ReleaseLine string `json:"releaseLine,omitempty"`
 
-	// Name is the name of the endpoint on the target Agent.
+	// Endpoint is the name of the endpoint on the Component.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	Endpoint string `json:"endpoint"`
+}
+
+// AgentToolEndpointTarget is an Endpoint that serves a tool of an agent: an MCP
+// server, or another agent.
+type AgentToolEndpointTarget struct {
+	// Project is the project of the Endpoint. If empty, it is the agent's project.
+	// +optional
+	Project string `json:"project,omitempty"`
+
+	// Name is the name of the Endpoint.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1
 	Name string `json:"name"`
 
-	// Visibility is the visibility level at which the agent consumes the endpoint.
+	// Visibility is the visibility level at which the agent consumes the Endpoint. An
+	// Endpoint has an address for each of its visibilities, and the agent gets the one
+	// of this level.
 	// +kubebuilder:validation:Required
-	// +kubebuilder:validation:Enum=project;namespace
-	Visibility string `json:"visibility"`
+	Visibility EndpointVisibility `json:"visibility"`
+}
+
+// AgentA2ATool is another agent that an agent calls over A2A: an endpoint of an
+// Agent, or an Endpoint that routes to one. Exactly one of agent and endpoint is set.
+// +kubebuilder:validation:XValidation:rule="has(self.agent) != has(self.endpoint)",message="set exactly one of agent and endpoint"
+type AgentA2ATool struct {
+	// Agent is an endpoint of the Agent to call.
+	// +optional
+	Agent *AgentA2AAgentTarget `json:"agent,omitempty"`
+
+	// Endpoint is an Endpoint that routes to the Agent to call. An agent behind an
+	// Endpoint is not resolved yet, so the entry has no effect for now.
+	// +optional
+	Endpoint *AgentToolEndpointTarget `json:"endpoint,omitempty"`
 
 	// EnvBindings names the env vars that receive the resolved address.
 	// +kubebuilder:validation:Required
 	EnvBindings ConnectionEnvBindings `json:"envBindings"`
+}
 
-	// OnBehalfOf says in whose name the agent calls the target: self (the default)
-	// or caller.
+// AgentA2AAgentTarget is an endpoint of an Agent that another agent calls.
+type AgentA2AAgentTarget struct {
+	// Project is the project of the Agent. If empty, it is the calling agent's
+	// project.
 	// +optional
-	// +kubebuilder:default=self
-	OnBehalfOf OnBehalfOf `json:"onBehalfOf,omitempty"`
+	Project string `json:"project,omitempty"`
+
+	// Name is the name of the Agent.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	Name string `json:"name"`
+
+	// Endpoint is the name of the endpoint on the Agent.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	Endpoint string `json:"endpoint"`
 }
 
 // AgentWorkspace is the content that an agent works with.
 type AgentWorkspace struct {
-	// Skills are the skills of the agent. The release pins each one as an image with
-	// a digest, and the type hands them to the runtime.
+	// Volumes are the files and folders that the agent works with, such as its
+	// skills. The AgentType decides how each one is fetched and mounted, and only
+	// the data plane fetches it.
 	// +optional
 	// +listType=map
 	// +listMapKey=name
 	// +kubebuilder:validation:MaxItems=50
-	Skills []AgentSkill `json:"skills,omitempty"`
+	Volumes []AgentWorkspaceVolume `json:"volumes,omitempty"`
 }
 
-// AgentSkill is a folder with a SKILL.md and files, which the agent follows.
-type AgentSkill struct {
+// AgentWorkspaceVolume is a file or a folder that an agent works with.
+type AgentWorkspaceVolume struct {
 	// Name is unique in the Agent.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1
@@ -264,40 +328,21 @@ type AgentSkill struct {
 	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
 	Name string `json:"name"`
 
-	// Source is where the skill comes from.
-	// +kubebuilder:validation:Required
-	Source AgentSkillSource `json:"source"`
-}
-
-// AgentSkillSource is where a skill comes from. Exactly one of git and oci is set.
-// +kubebuilder:validation:XValidation:rule="has(self.git) != has(self.oci)",message="set exactly one of git and oci"
-type AgentSkillSource struct {
-	// Git is a folder in a Git repository.
-	// +optional
-	Git *AgentSkillGitSource `json:"git,omitempty"`
-
-	// OCI is an image reference whose filesystem holds the skill's files. A tag is
-	// pinned to a digest when a release is cut.
-	// +optional
-	// +kubebuilder:validation:MinLength=1
-	OCI string `json:"oci,omitempty"`
-}
-
-// AgentSkillGitSource is a skill in a folder of a Git repository.
-type AgentSkillGitSource struct {
-	// URL is the URL of the repository.
+	// Type says what the volume is, such as skill or git. The AgentType gives each
+	// type its meaning, and a rule of the AgentType can refuse a type that it does
+	// not handle.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1
-	URL string `json:"url"`
+	// +kubebuilder:validation:MaxLength=63
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
+	Type string `json:"type"`
 
-	// Path is the folder of the skill in the repository.
+	// Parameters are the values that the AgentType reads for the volume, such as the
+	// image of a skill. They are kept as written.
 	// +optional
-	Path string `json:"path,omitempty"`
-
-	// Revision is a tag, a branch or a commit. A tag or a branch is frozen to a
-	// commit when a release is cut.
-	// +optional
-	Revision string `json:"revision,omitempty"`
+	// +kubebuilder:pruning:PreserveUnknownFields
+	// +kubebuilder:validation:Type=object
+	Parameters *runtime.RawExtension `json:"parameters,omitempty"`
 }
 
 // AgentStatus defines the observed state of Agent.
@@ -325,7 +370,7 @@ type AgentStatus struct {
 
 // Agent is the Schema for the agents API. A developer writes it to run an AI agent:
 // it names an AgentType and says what the agent is, with its system prompt, models,
-// tools and skills. The AgentType decides how the agent runs.
+// tools and workspace. The AgentType decides how the agent runs.
 type Agent struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`

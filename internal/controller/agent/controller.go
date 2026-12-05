@@ -5,11 +5,9 @@ package agent
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
-	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	apiequality "k8s.io/apimachinery/pkg/api/equality"
@@ -26,20 +24,10 @@ import (
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	"github.com/openchoreo/openchoreo/internal/agentrelease"
-	"github.com/openchoreo/openchoreo/internal/agentskill"
 	"github.com/openchoreo/openchoreo/internal/controller"
 	"github.com/openchoreo/openchoreo/internal/labels"
 	"github.com/openchoreo/openchoreo/internal/releaseline"
 	componentvalidation "github.com/openchoreo/openchoreo/internal/validation/component"
-)
-
-const (
-	// skillPinTimeout bounds the registry calls that pin the skills of one Agent.
-	skillPinTimeout = 30 * time.Second
-
-	// skillPinRetryInterval is how long to wait before pinning again after a registry
-	// failure, which may be passing.
-	skillPinRetryInterval = time.Minute
 )
 
 // Reconciler reconciles an Agent object. It checks the Agent against its type, and
@@ -48,14 +36,6 @@ type Reconciler struct {
 	client.Client
 	Scheme   *runtime.Scheme
 	Recorder record.EventRecorder
-
-	// SkillResolver pins the skills of an Agent. SetupWithManager defaults it to a
-	// registry resolver over SkillInsecureRegistries.
-	SkillResolver agentskill.Resolver
-
-	// SkillInsecureRegistries are the registries (host[:port]) that the default skill
-	// resolver may reach over plain HTTP, such as a local development registry.
-	SkillInsecureRegistries []string
 }
 
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=agents,verbs=get;list;watch;create;update;patch;delete
@@ -151,10 +131,6 @@ func (r *Reconciler) reconcileAgent(ctx context.Context, agent *openchoreov1alph
 	if err != nil || resourceTypes == nil {
 		return ctrl.Result{}, err
 	}
-	skills, retry, err := r.pinSkills(ctx, agent)
-	if err != nil || skills == nil {
-		return ctrl.Result{RequeueAfter: retry}, err
-	}
 	firstEnv, err := r.firstEnvironment(ctx, agent)
 	if err != nil || firstEnv == "" {
 		return ctrl.Result{}, err
@@ -165,7 +141,7 @@ func (r *Reconciler) reconcileAgent(ctx context.Context, agent *openchoreov1alph
 		return ctrl.Result{}, nil
 	}
 
-	latest, err := r.handleAutoDeploy(ctx, agent, built, agentType, traits, clusterTraits, resourceTypes, skills, firstEnv)
+	latest, err := r.handleAutoDeploy(ctx, agent, built, agentType, traits, clusterTraits, resourceTypes, firstEnv)
 	agent.Status.LatestRelease = latest
 	if err != nil {
 		msg := fmt.Sprintf("Failed to handle autoDeploy: %v", err)
@@ -439,67 +415,6 @@ func (r *Reconciler) resolveModelResources(ctx context.Context, agent *openchore
 	return typeNames, nil
 }
 
-// pinSkills pins each skill of the Agent as an image with a digest. A skill whose
-// source is the same as in the latest release keeps that release's pin, so a tag that
-// moves does not cut a release by itself. It returns nil with the condition set, and
-// a retry interval for a registry failure, when a skill cannot be pinned.
-func (r *Reconciler) pinSkills(ctx context.Context, agent *openchoreov1alpha1.Agent) ([]openchoreov1alpha1.AgentReleaseSkill, time.Duration, error) {
-	pinned := []openchoreov1alpha1.AgentReleaseSkill{}
-	if agent.Spec.Workspace == nil || len(agent.Spec.Workspace.Skills) == 0 {
-		return pinned, 0, nil
-	}
-
-	previous, err := r.latestReleaseSkills(ctx, agent)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	pinCtx, cancel := context.WithTimeout(ctx, skillPinTimeout)
-	defer cancel()
-	for _, skill := range agent.Spec.Workspace.Skills {
-		if p, ok := previous[skill.Name]; ok && apiequality.Semantic.DeepEqual(p.Source, skill.Source) {
-			pinned = append(pinned, p)
-			continue
-		}
-		pin, err := r.SkillResolver.Pin(pinCtx, skill.Source)
-		if err != nil {
-			controller.MarkFalseCondition(agent, ConditionReady, ReasonSkillNotPinned,
-				fmt.Sprintf("Skill %q could not be pinned: %v", skill.Name, err))
-			if errors.Is(err, agentskill.ErrSourceNotSupported) {
-				return nil, 0, nil
-			}
-			return nil, skillPinRetryInterval, nil
-		}
-		pinned = append(pinned, openchoreov1alpha1.AgentReleaseSkill{
-			Name:       skill.Name,
-			Ref:        pin.Ref,
-			HasScripts: pin.HasScripts,
-			Source:     *skill.Source.DeepCopy(),
-		})
-	}
-	return pinned, 0, nil
-}
-
-// latestReleaseSkills returns the pinned skills of the Agent's latest release by name.
-func (r *Reconciler) latestReleaseSkills(ctx context.Context, agent *openchoreov1alpha1.Agent) (map[string]openchoreov1alpha1.AgentReleaseSkill, error) {
-	out := map[string]openchoreov1alpha1.AgentReleaseSkill{}
-	if agent.Status.LatestRelease == nil {
-		return out, nil
-	}
-	release := &openchoreov1alpha1.AgentRelease{}
-	err := r.Get(ctx, types.NamespacedName{Name: agent.Status.LatestRelease.Name, Namespace: agent.Namespace}, release)
-	if apierrors.IsNotFound(err) {
-		return out, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("failed to get AgentRelease %q: %w", agent.Status.LatestRelease.Name, err)
-	}
-	for _, s := range release.Spec.Skills {
-		out[s.Name] = s
-	}
-	return out, nil
-}
-
 // firstEnvironment returns the root environment of the project's deployment pipeline,
 // or "" with the condition set when the project or the pipeline is not usable.
 func (r *Reconciler) firstEnvironment(ctx context.Context, agent *openchoreov1alpha1.Agent) (string, error) {
@@ -546,7 +461,6 @@ func (r *Reconciler) handleAutoDeploy(
 	traits map[string]openchoreov1alpha1.TraitSpec,
 	clusterTraits map[string]openchoreov1alpha1.ClusterTraitSpec,
 	resourceTypes map[string]string,
-	skills []openchoreov1alpha1.AgentReleaseSkill,
 	firstEnv string,
 ) (*openchoreov1alpha1.LatestRelease, error) {
 	spec, err := agentrelease.BuildSpec(agentrelease.BuildInput{
@@ -556,7 +470,6 @@ func (r *Reconciler) handleAutoDeploy(
 		Traits:             traits,
 		ClusterTraits:      clusterTraits,
 		ModelResourceTypes: resourceTypes,
-		Skills:             skills,
 	})
 	if err != nil {
 		return agent.Status.LatestRelease, fmt.Errorf("failed to build the AgentRelease: %w", err)
@@ -650,9 +563,6 @@ func (r *Reconciler) ensureAgentReleaseBinding(ctx context.Context, agent *openc
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	if r.Recorder == nil {
 		r.Recorder = mgr.GetEventRecorderFor("agent-controller")
-	}
-	if r.SkillResolver == nil {
-		r.SkillResolver = agentskill.NewRegistryResolver(r.SkillInsecureRegistries)
 	}
 	if err := r.setupIndexes(context.Background(), mgr); err != nil {
 		return fmt.Errorf("failed to setup Agent indexes: %w", err)

@@ -1,5 +1,7 @@
-# A cut-down agent-service type: one Deployment with a token per dependency, the
-# system prompt as a file, a Service, and an egress policy from the dependencies.
+# A cut-down agent-service type: one Deployment with a token per model, tool and
+# dependency, the system prompt as a file, a Service, and an egress policy to each of
+# them. An entry under agent holds its resolved address and audience, and dependencies
+# holds the workload's own.
 apiVersion: openchoreo.dev/v1alpha1
 kind: ClusterAgentType
 metadata:
@@ -50,18 +52,27 @@ spec:
               serviceAccountName: ${metadata.name}
               volumes: |
                 ${dyn([{"name": "system-prompt", "configMap": {"name": metadata.name + "-prompt"}}])
-                  + (size(dependencies.items) + size(dependencies.resources) > 0 ? [{"name": "agent-credentials", "projected": {"sources":
-                      dependencies.items.map(d, {"serviceAccountToken": {"audience": d.audience, "expirationSeconds": 600, "path": d.audience + "/token"}})
-                      + dependencies.resources.map(r, {"serviceAccountToken": {"audience": r.audience, "expirationSeconds": 600, "path": r.audience + "/token"}})}}] : [])}
+                  + [{"name": "agent-credentials", "projected": {"sources":
+                      (agent.models.endpoints.map(m, m.audience)
+                        + agent.tools.mcp.map(t, t.audience)
+                        + agent.tools.a2a.map(a, a.audience)
+                        + dependencies.items.map(d, d.audience)
+                        + agent.models.resources.filter(r, r.ready).map(r, r.audience)
+                        + dependencies.resources.map(r, r.audience))
+                      .map(audience, {"serviceAccountToken": {"audience": audience, "expirationSeconds": 600, "path": audience + "/token"}})}}]
+                    .filter(v, size(v.projected.sources) > 0)}
               containers:
                 - name: main
                   image: ${workload.container.image}
                   env: |
                     ${dyn(dependencies.toContainerEnvs()) + [
                       {"name": "AGENT_ID", "value": metadata.agentNamespace + "/" + metadata.projectName + "/" + metadata.agentName + "@" + metadata.environmentName},
-                      {"name": "AGENT_CREDENTIALS", "value": json.encode(dependencies.items.map(d, {
-                        "env": d.envVars.map(e, e.name), "onBehalfOf": d.onBehalfOf, "tools": d.tools, "role": d.role, "audience": d.audience}))},
-                      {"name": "AGENT_SKILLS", "value": skills.items.map(s, s.name + "=" + s.ref).join(",")},
+                      {"name": "AGENT_CREDENTIALS", "value": json.encode(
+                        agent.models.endpoints.map(m, {"kind": "model", "env": m.envVars.map(e, e.name), "audience": m.audience})
+                        + agent.tools.mcp.map(t, {"kind": "mcp", "env": t.envVars.map(e, e.name), "audience": t.audience, "tools": t.tools})
+                        + agent.tools.a2a.map(a, {"kind": "a2a", "env": a.envVars.map(e, e.name), "audience": a.audience})
+                        + dependencies.items.map(d, {"kind": "dependency", "env": d.envVars.map(e, e.name), "audience": d.audience}))},
+                      {"name": "AGENT_SKILLS", "value": workspace.volumes.filter(v, v.type == "skill").map(v, v.name + "=" + v.parameters.image).join(",")},
                       {"name": "AGENT_MAX_TURNS", "value": string(int(parameters.maxTurns))}]}
     - id: service
       template:
@@ -86,10 +97,22 @@ spec:
             matchLabels: ${metadata.podSelectors}
           policyTypes: [Egress]
           egress: |
-            ${dependencies.items.filter(d, has(d.targetPort)).map(d, {
+            ${(agent.models.endpoints.filter(m, has(m.targetPort)).map(m, {
+                  "namespace": m.namespace, "project": m.project, "port": m.targetPort,
+                  "pods": {"openchoreo.dev/component": m.component}})
+                + agent.tools.mcp.filter(t, has(t.targetPort)).map(t, {
+                  "namespace": t.namespace, "project": t.project, "port": t.targetPort,
+                  "pods": {"openchoreo.dev/component": t.component}})
+                + agent.tools.a2a.filter(a, has(a.targetPort)).map(a, {
+                  "namespace": a.namespace, "project": a.project, "port": a.targetPort,
+                  "pods": {"openchoreo.dev/agent": a.agent}})
+                + dependencies.items.filter(d, has(d.targetPort)).map(d, {
+                  "namespace": d.namespace, "project": d.project, "port": d.targetPort,
+                  "pods": {"openchoreo.dev/component": d.component}}))
+              .map(target, {
                 "to": [{"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name":
-                          oc_dns_label("dp", d.namespace, d.project, metadata.environmentName)}},
-                        "podSelector": {"matchLabels": has(d.agent)
-                          ? {"openchoreo.dev/agent": d.agent} : {"openchoreo.dev/component": d.component}}}],
-                "ports": [{"protocol": "TCP", "port": d.targetPort}]})
-              + dependencies.resources.map(r, {"to": [{"podSelector": {"matchLabels": {"openchoreo.dev/resource": r.ref}}}]})}
+                          oc_dns_label("dp", target.namespace, target.project, metadata.environmentName)}},
+                        "podSelector": {"matchLabels": target.pods}}],
+                "ports": [{"protocol": "TCP", "port": target.port}]})
+              + (agent.models.resources.filter(r, r.ready).map(r, r.ref) + dependencies.resources.map(r, r.ref))
+                .map(ref, {"to": [{"podSelector": {"matchLabels": {"openchoreo.dev/resource": ref}}}]})}

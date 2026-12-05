@@ -32,87 +32,123 @@ func TestMergeContext(t *testing.T) {
 	assert.Equal(t, "i", dst["workload"].(map[string]any)["container"].(map[string]any)["image"])
 }
 
-// TestAgentContextJSON pins the keys that templates read, which are the keys of the
-// design's AgentContext.
+// TestAgentContextJSON pins the keys that templates read.
 func TestAgentContextJSON(t *testing.T) {
+	resolved := ResolvedEndpoint{
+		Namespace: "acme", Audience: "acme/p/zendesk-mcp@development",
+		EnvVars:    []EnvVarEntry{{Name: "ZENDESK_MCP_URL", Value: "http://z:9000/mcp"}},
+		TargetPort: 9000, URL: &DependencyURL{Scheme: "http", Origin: "http://z:9000", Path: "/mcp"},
+	}
+	pending := ResolvedEndpoint{Namespace: "acme", Audience: "acme/billing/billing-agent@development", EnvVars: []EnvVarEntry{}}
 	ac := &AgentContext{
 		Metadata: AgentMetadata{AgentName: "support-triage", AgentNamespace: "acme"},
 		Agent: AgentData{
 			SystemPrompt: "p",
 			Models: AgentModelsData{
-				Resources: []AgentModelResourceData{{Ref: "llama", ResourceType: "self-hosted-llm"}},
-				Endpoints: []AgentModelEndpointData{{Project: "ai-platform", Component: "claude-proxy", Name: "anthropic", Visibility: "namespace",
-					EnvBindings: ConnectionEnvBindingsData{Address: "ANTHROPIC_BASE_URL"}}},
+				Resources: []AgentModelResourceData{{
+					Ref: "llama", ResourceType: "self-hosted-llm", Ready: true, Audience: "a",
+					Outputs: map[string]string{"baseUrl": "u"}, EnvVars: []EnvVarEntry{},
+					VolumeMounts: []VolumeMountEntry{}, Volumes: []VolumeEntry{},
+				}},
+				Endpoints: []AgentModelEndpointData{{Project: "ai-platform", Component: "claude-proxy", Endpoint: "anthropic", Visibility: "namespace",
+					EnvBindings: ConnectionEnvBindingsData{Address: "ANTHROPIC_BASE_URL"}, ResolvedEndpoint: pending}},
 			},
 			Tools: AgentToolsData{
-				MCP: []AgentMCPToolData{{Project: "p", Component: "zendesk-mcp", Name: "mcp", Visibility: "namespace", Tools: []string{"t"}, OnBehalfOf: "caller"}},
-				A2A: []AgentA2AToolData{{Project: "billing", Agent: "billing-agent", Name: "a2a", Visibility: "namespace", OnBehalfOf: "self"}},
+				MCP: []AgentMCPToolData{{Project: "p", Component: "zendesk-mcp", Endpoint: "mcp", Visibility: "namespace",
+					Tools: []string{"t"}, ResolvedEndpoint: resolved}},
+				A2A: []AgentA2AToolData{{Project: "billing", Agent: "billing-agent", Endpoint: "a2a", Visibility: "namespace",
+					ResolvedEndpoint: pending}},
 			},
 		},
-		Skills: SkillsData{Items: []SkillData{{Name: "s", Ref: "r@sha256:1", HasScripts: true}}},
+		Workspace: WorkspaceData{Volumes: []WorkspaceVolumeData{{
+			Name: "s", Type: "skill", Parameters: map[string]any{"image": "r@sha256:1"},
+		}}},
 		Dependencies: AgentDependencies{
-			Items: []AgentDependencyItem{
-				{Namespace: "acme", Project: "billing", Agent: "billing-agent", Endpoint: "a2a", Visibility: "namespace",
-					EnvVars: []EnvVarEntry{}, Role: DependencyRoleA2A, Audience: "acme/billing/billing-agent@development",
-					OnBehalfOf: "self", Tools: []string{}},
-			},
+			Items: []AgentDependencyItem{{Project: "p", Component: "db-proxy", Endpoint: "sql", Visibility: "project",
+				ResolvedEndpoint: pending}},
 			Resources: []AgentResourceDependencyItem{{
-				ResourceDependencyItem: ResourceDependencyItem{Ref: "llama"},
-				Role:                   DependencyRoleModel, Audience: "a", Outputs: map[string]string{"baseUrl": "u"},
+				ResourceDependencyItem: ResourceDependencyItem{Ref: "cache"},
+				Audience:               "a", Outputs: map[string]string{"dsn": "u"},
 			}},
 		},
 	}
 	m := ac.ToMap()
+	agent := m["agent"].(map[string]any)
+	models := agent["models"].(map[string]any)
+	tools := agent["tools"].(map[string]any)
 
-	item := m["dependencies"].(map[string]any)["items"].([]any)[0].(map[string]any)
-	assert.Equal(t, "billing-agent", item["agent"])
-	assert.NotContains(t, item, "component", "an agent target has agent in place of component")
-	assert.NotContains(t, item, "targetPort", "an unresolved item has no targetPort")
-	assert.NotContains(t, item, "url", "an unresolved item has no url")
-	for _, k := range []string{"namespace", "project", "endpoint", "visibility", "envVars", "role", "audience", "onBehalfOf", "tools"} {
-		assert.Contains(t, item, k)
+	// An entry holds what the Agent wrote and what the binding resolved, side by side.
+	mcp := tools["mcp"].([]any)[0].(map[string]any)
+	for _, k := range []string{"project", "component", "endpoint", "visibility", "envBindings", "tools",
+		"namespace", "audience", "envVars", "targetPort", "url"} {
+		assert.Contains(t, mcp, k)
+	}
+	assert.Equal(t, []any{"t"}, mcp["tools"])
+	assert.Equal(t, "http://z:9000", mcp["url"].(map[string]any)["origin"])
+	assert.NotContains(t, mcp, "name", "the endpoint of the target is in endpoint")
+	assert.NotContains(t, mcp, "role", "the list an entry is in says what it is")
+
+	a2a := tools["a2a"].([]any)[0].(map[string]any)
+	assert.Equal(t, "billing-agent", a2a["agent"])
+	assert.NotContains(t, a2a, "component", "an agent target has agent in place of component")
+	assert.NotContains(t, a2a, "targetPort", "an entry that is not resolved has no targetPort")
+	assert.NotContains(t, a2a, "url", "an entry that is not resolved has no url")
+	for _, k := range []string{"project", "endpoint", "visibility", "envBindings", "namespace", "audience", "envVars"} {
+		assert.Contains(t, a2a, k)
 	}
 
+	endpoint := models["endpoints"].([]any)[0].(map[string]any)
+	for _, k := range []string{"project", "component", "endpoint", "visibility", "envBindings", "namespace", "audience", "envVars"} {
+		assert.Contains(t, endpoint, k)
+	}
+
+	model := models["resources"].([]any)[0].(map[string]any)
+	assert.Equal(t, "self-hosted-llm", model["resourceType"])
+	assert.Equal(t, true, model["ready"])
+	for _, k := range []string{"ref", "resourceType", "ready", "audience", "outputs", "envVars", "volumeMounts", "volumes"} {
+		assert.Contains(t, model, k)
+	}
+
+	// dependencies holds the workload's own, with the fields of a component's.
+	item := m["dependencies"].(map[string]any)["items"].([]any)[0].(map[string]any)
+	for name := range jsonFieldNames(reflect.TypeFor[ConnectionItem]()) {
+		assert.Contains(t, item, name, "an item keeps the fields of a component's item")
+	}
+	assert.Contains(t, item, "audience")
+	assert.NotContains(t, item, "role")
 	resource := m["dependencies"].(map[string]any)["resources"].([]any)[0].(map[string]any)
-	for _, k := range []string{"ref", "envVars", "volumeMounts", "volumes", "role", "audience", "outputs"} {
+	for _, k := range []string{"ref", "envVars", "volumeMounts", "volumes", "audience", "outputs"} {
 		assert.Contains(t, resource, k, "the fields of ResourceDependencyItem are promoted")
 	}
+	assert.NotContains(t, resource, "role")
 
-	agent := m["agent"].(map[string]any)
-	assert.Equal(t, "self-hosted-llm", agent["models"].(map[string]any)["resources"].([]any)[0].(map[string]any)["resourceType"])
-	mcp := agent["tools"].(map[string]any)["mcp"].([]any)[0].(map[string]any)
-	assert.Equal(t, "caller", mcp["onBehalfOf"])
-	assert.Equal(t, []any{"t"}, mcp["tools"])
-	assert.Equal(t, true, m["skills"].(map[string]any)["items"].([]any)[0].(map[string]any)["hasScripts"])
+	volume := m["workspace"].(map[string]any)["volumes"].([]any)[0].(map[string]any)
+	assert.Equal(t, "skill", volume["type"])
+	assert.Equal(t, "r@sha256:1", volume["parameters"].(map[string]any)["image"])
 
 	assert.Equal(t, map[string]any{"metadata": map[string]any{"agentName": "support-triage", "agentNamespace": "acme"}}, ac.MetadataMap())
 }
 
-func TestAgentDependencyItem_ConnectionItem(t *testing.T) {
-	a := AgentDependencyItem{Namespace: "acme", Project: "billing", Agent: "billing-agent", Endpoint: "a2a", Visibility: "namespace",
-		EnvVars: []EnvVarEntry{{Name: "BILLING_AGENT_URL", Value: "http://b"}}}
-	c := a.ConnectionItem()
-	assert.Equal(t, "billing-agent", c.Component, "an agent target is named in component for the merged lists")
-	assert.Equal(t, a.EnvVars, c.EnvVars)
+// jsonFieldNames returns the JSON names of the fields of a struct.
+func jsonFieldNames(typ reflect.Type) map[string]bool {
+	names := map[string]bool{}
+	for i := 0; i < typ.NumField(); i++ {
+		name, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
+		names[name] = true
+	}
+	return names
 }
 
 // TestAgentTypeContextCoversComponentContext keeps the admission view of an agent
 // type in step with the component context: every field a ComponentType can read, an
 // AgentType can read too.
 func TestAgentTypeContextCoversComponentContext(t *testing.T) {
-	jsonNames := func(typ reflect.Type) map[string]bool {
-		names := map[string]bool{}
-		for i := 0; i < typ.NumField(); i++ {
-			name, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
-			names[name] = true
-		}
-		return names
-	}
+	jsonNames := jsonFieldNames
 	agentFields := jsonNames(reflect.TypeFor[AgentTypeContext]())
 	for name := range jsonNames(reflect.TypeFor[ComponentContext]()) {
 		assert.True(t, agentFields[name], "AgentTypeContext is missing %q of ComponentContext", name)
 	}
-	for _, name := range []string{"agent", "skills"} {
+	for _, name := range []string{"agent", "workspace"} {
 		assert.True(t, agentFields[name], "AgentTypeContext is missing %q", name)
 	}
 

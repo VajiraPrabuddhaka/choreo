@@ -21,14 +21,39 @@ import (
 	pipelinecontext "github.com/openchoreo/openchoreo/internal/pipeline/component/context"
 )
 
-// dependency is one endpoint dependency of an agent, in the order of the render
-// context: model endpoints, MCP servers, other agents, then the workload's own.
+// dependencyKind says which list of the release an endpoint dependency comes from,
+// which is the list of the render context that holds it.
+type dependencyKind int
+
+const (
+	// dependencyKindWorkload is a dependency of the workload: dependencies.items.
+	dependencyKindWorkload dependencyKind = iota
+
+	// dependencyKindModel is a model endpoint: agent.models.endpoints.
+	dependencyKindModel
+
+	// dependencyKindMCP is an MCP server: agent.tools.mcp.
+	dependencyKindMCP
+
+	// dependencyKindA2A is another agent: agent.tools.a2a.
+	dependencyKindA2A
+)
+
+// dependency is one endpoint dependency of an agent. They are resolved in the order
+// model endpoints, MCP servers, other agents, then the workload's own, which is the
+// order of the env vars that they give.
 type dependency struct {
 	target      openchoreov1alpha1.AgentConnectionTarget
 	envBindings openchoreov1alpha1.ConnectionEnvBindings
-	role        string
-	onBehalfOf  string
+	kind        dependencyKind
 	tools       []string
+}
+
+// resolvedDependency is an endpoint dependency with what the binding resolved for it.
+// A dependency that does not resolve yet has no env vars, no targetPort and no url.
+type resolvedDependency struct {
+	dependency
+	endpoint pipelinecontext.ResolvedEndpoint
 }
 
 // name returns the name of the target, a Component or an Agent.
@@ -69,49 +94,57 @@ func collectDependencies(binding *openchoreov1alpha1.AgentReleaseBinding, releas
 		deps = append(deps, dependency{
 			target:      target(m.Project, m.Component, "", m.ReleaseLine, m.Name, m.Visibility),
 			envBindings: m.EnvBindings,
-			role:        pipelinecontext.DependencyRoleModel,
-			onBehalfOf:  string(openchoreov1alpha1.OnBehalfOfSelf),
+			kind:        dependencyKindModel,
 		})
 	}
 	for _, t := range entries.Tools.MCP {
+		c := t.Component
+		if c == nil {
+			// An MCP server behind an Endpoint is not resolved yet.
+			continue
+		}
 		deps = append(deps, dependency{
-			target:      target(t.Project, t.Component, "", t.ReleaseLine, t.Name, t.Visibility),
+			target:      target(c.Project, c.Name, "", c.ReleaseLine, c.Endpoint, consumedVisibility(c.Project, project)),
 			envBindings: t.EnvBindings,
-			role:        pipelinecontext.DependencyRoleMCP,
-			onBehalfOf:  onBehalfOf(t.OnBehalfOf),
+			kind:        dependencyKindMCP,
 			tools:       t.Tools,
 		})
 	}
 	for _, a := range entries.Tools.A2A {
+		t := a.Agent
+		if t == nil {
+			// An agent behind an Endpoint is not resolved yet.
+			continue
+		}
 		deps = append(deps, dependency{
-			target:      target(a.Project, "", a.Agent, a.ReleaseLine, a.Name, a.Visibility),
+			target:      target(t.Project, "", t.Name, "", t.Endpoint, consumedVisibility(t.Project, project)),
 			envBindings: a.EnvBindings,
-			role:        pipelinecontext.DependencyRoleA2A,
-			onBehalfOf:  onBehalfOf(a.OnBehalfOf),
+			kind:        dependencyKindA2A,
 		})
 	}
 	for _, c := range workloadDeps {
 		deps = append(deps, dependency{
 			target:      target(c.Project, c.Component, "", c.ReleaseLine, c.Name, c.Visibility),
 			envBindings: c.EnvBindings,
-			onBehalfOf:  string(openchoreov1alpha1.OnBehalfOfSelf),
+			kind:        dependencyKindWorkload,
 		})
 	}
 	return deps
 }
 
 // resolveDependencies resolves the endpoint dependencies of the release. It records
-// them in the binding's status, and returns them as the render context's items: a
-// dependency that does not resolve yet stays in the list without env vars, targetPort
-// and url. It returns an error only for a failure to read from the API server.
+// them in the binding's status, and returns every one of them with what it resolved
+// to: a dependency that does not resolve yet stays in the list without env vars,
+// targetPort and url. It returns an error only for a failure to read from the API
+// server.
 func (r *Reconciler) resolveDependencies(ctx context.Context, binding *openchoreov1alpha1.AgentReleaseBinding,
-	release *openchoreov1alpha1.AgentRelease) ([]pipelinecontext.AgentDependencyItem, error) {
+	release *openchoreov1alpha1.AgentRelease) ([]resolvedDependency, error) {
 	deps := collectDependencies(binding, release)
 
 	targets := make([]openchoreov1alpha1.AgentConnectionTarget, 0, len(deps))
 	var resolved []openchoreov1alpha1.AgentResolvedConnection
 	var pending []openchoreov1alpha1.AgentPendingConnection
-	items := make([]pipelinecontext.AgentDependencyItem, 0, len(deps))
+	out := make([]resolvedDependency, 0, len(deps))
 
 	for i := range deps {
 		dep := &deps[i]
@@ -121,18 +154,10 @@ func (r *Reconciler) resolveDependencies(ctx context.Context, binding *openchore
 			return nil, err
 		}
 
-		item := pipelinecontext.AgentDependencyItem{
-			Namespace:  dep.target.Namespace,
-			Project:    dep.target.Project,
-			Component:  dep.target.Component,
-			Agent:      dep.target.Agent,
-			Endpoint:   dep.target.Endpoint,
-			Visibility: string(dep.target.Visibility),
-			EnvVars:    []pipelinecontext.EnvVarEntry{},
-			Role:       dep.role,
-			Audience:   agentID(dep.target.Namespace, dep.target.Project, dep.name(), dep.target.Environment),
-			OnBehalfOf: dep.onBehalfOf,
-			Tools:      nonNil(dep.tools),
+		endpoint := pipelinecontext.ResolvedEndpoint{
+			Namespace: dep.target.Namespace,
+			Audience:  agentID(dep.target.Namespace, dep.target.Project, dep.name(), dep.target.Environment),
+			EnvVars:   []pipelinecontext.EnvVarEntry{},
 		}
 
 		if res == nil {
@@ -141,7 +166,7 @@ func (r *Reconciler) resolveDependencies(ctx context.Context, binding *openchore
 				Component: dep.target.Component, Agent: dep.target.Agent, ReleaseLine: dep.target.ReleaseLine,
 				Endpoint: dep.target.Endpoint, Reason: reason,
 			})
-			items = append(items, item)
+			out = append(out, resolvedDependency{dependency: *dep, endpoint: endpoint})
 			continue
 		}
 
@@ -151,16 +176,16 @@ func (r *Reconciler) resolveDependencies(ctx context.Context, binding *openchore
 			Endpoint: dep.target.Endpoint, Visibility: dep.target.Visibility,
 			URL: res.url, TargetPort: res.targetPort,
 		})
-		item.EnvVars = releasebinding.ConnectionEnvVars(dep.envBindings, res.url)
-		item.TargetPort = res.targetPort
-		item.URL = &pipelinecontext.DependencyURL{Scheme: res.url.Scheme, Origin: origin(res.url), Path: res.url.Path}
-		items = append(items, item)
+		endpoint.EnvVars = releasebinding.ConnectionEnvVars(dep.envBindings, res.url)
+		endpoint.TargetPort = res.targetPort
+		endpoint.URL = &pipelinecontext.DependencyURL{Scheme: res.url.Scheme, Origin: origin(res.url), Path: res.url.Path}
+		out = append(out, resolvedDependency{dependency: *dep, endpoint: endpoint})
 	}
 
 	binding.Status.ConnectionTargets = nilIfEmpty(targets)
 	binding.Status.ResolvedConnections = resolved
 	binding.Status.PendingConnections = pending
-	return items, nil
+	return out, nil
 }
 
 // origin returns scheme://host:port of an address.
@@ -221,9 +246,6 @@ func (r *Reconciler) resolveComponentDependency(ctx context.Context, dep *depend
 
 func (r *Reconciler) resolveAgentDependency(ctx context.Context, dep *dependency) (*resolution, string, error) {
 	t := dep.target
-	if t.ReleaseLine != "" {
-		return nil, "an Agent has no release lines; leave releaseLine out", nil
-	}
 	bindings := &openchoreov1alpha1.AgentReleaseBindingList{}
 	if err := r.List(ctx, bindings, client.InNamespace(t.Namespace), client.MatchingFields{
 		controller.IndexKeyAgentReleaseBindingOwnerEnv: controller.MakeAgentReleaseBindingOwnerEnvKey(t.Project, t.Agent, t.Environment),
@@ -282,22 +304,40 @@ func targetPort(workload openchoreov1alpha1.WorkloadTemplateSpec, endpoint strin
 	return ep.Port
 }
 
-// resourceDependency is one Resource dependency of an agent.
+// resourceDependency is one Resource dependency of an agent: a model Resource, or a
+// Resource dependency of the workload.
 type resourceDependency struct {
-	dep  openchoreov1alpha1.WorkloadResourceDependency
-	role string
+	dep openchoreov1alpha1.WorkloadResourceDependency
+
+	// model says that the Resource is under models.resources: agent.models.resources
+	// holds it, and dependencies.resources holds any other. resourceType is the type of
+	// a model Resource.
+	model        bool
+	resourceType string
+}
+
+// resolvedResource is a Resource dependency with what the binding resolved for it.
+type resolvedResource struct {
+	resourceDependency
+
+	// audience is the Resource's own ID.
+	audience string
+
+	// item holds the env vars, the mounts, the volumes and the outputs of the Resource.
+	// It is nil while the Resource is not ready.
+	item *pipelinecontext.AgentResourceDependencyItem
 }
 
 // resolveResourceDependencies resolves the model Resources and the workload's own
 // Resource dependencies from their ResourceReleaseBindings in the agent's environment.
-// It records them in the binding's status, and returns the ready ones. A Resource that
-// is not ready is left out.
+// It records them in the binding's status, and returns every one of them, model
+// Resources first: a Resource that is not ready stays in the list without an item.
 func (r *Reconciler) resolveResourceDependencies(ctx context.Context, binding *openchoreov1alpha1.AgentReleaseBinding,
-	release *openchoreov1alpha1.AgentRelease) ([]pipelinecontext.AgentResourceDependencyItem, error) {
+	release *openchoreov1alpha1.AgentRelease) ([]resolvedResource, error) {
 	workloadResources := release.Spec.Workload.GetDependencyResources()
 	deps := make([]resourceDependency, 0, len(release.Spec.Agent.Models.Resources)+len(workloadResources))
 	for _, m := range release.Spec.Agent.Models.Resources {
-		deps = append(deps, resourceDependency{dep: m.WorkloadResourceDependency, role: pipelinecontext.DependencyRoleModel})
+		deps = append(deps, resourceDependency{dep: m.WorkloadResourceDependency, model: true, resourceType: m.ResourceType})
 	}
 	for _, d := range workloadResources {
 		deps = append(deps, resourceDependency{dep: d})
@@ -306,7 +346,7 @@ func (r *Reconciler) resolveResourceDependencies(ctx context.Context, binding *o
 	project, env := binding.Spec.Owner.ProjectName, binding.Spec.Environment
 	targets := make([]openchoreov1alpha1.ResourceDependencyTarget, 0, len(deps))
 	var pending []openchoreov1alpha1.PendingResourceDependency
-	items := make([]pipelinecontext.AgentResourceDependencyItem, 0, len(deps))
+	out := make([]resolvedResource, 0, len(deps))
 
 	for _, d := range deps {
 		targets = append(targets, openchoreov1alpha1.ResourceDependencyTarget{
@@ -316,20 +356,21 @@ func (r *Reconciler) resolveResourceDependencies(ctx context.Context, binding *o
 		if err != nil {
 			return nil, err
 		}
+		res := resolvedResource{resourceDependency: d, audience: agentID(binding.Namespace, project, d.dep.Ref, env)}
 		if item == nil {
 			pending = append(pending, openchoreov1alpha1.PendingResourceDependency{
 				Namespace: binding.Namespace, Project: project, ResourceName: d.dep.Ref, Reason: reason,
 			})
-			continue
+		} else {
+			item.Audience = res.audience
+			res.item = item
 		}
-		item.Role = d.role
-		item.Audience = agentID(binding.Namespace, project, d.dep.Ref, env)
-		items = append(items, *item)
+		out = append(out, res)
 	}
 
 	binding.Status.ResourceDependencyTargets = nilIfEmpty(targets)
 	binding.Status.PendingResourceDependencies = pending
-	return items, nil
+	return out, nil
 }
 
 func (r *Reconciler) resolveResourceDependency(ctx context.Context, binding *openchoreov1alpha1.AgentReleaseBinding,
@@ -416,22 +457,35 @@ func setResourceDependenciesCondition(binding *openchoreov1alpha1.AgentReleaseBi
 	return false
 }
 
-// connectionItems returns the endpoint dependencies as the component context holds
-// them, which is what the pipeline merges dependencies.envVars from.
-func connectionItems(items []pipelinecontext.AgentDependencyItem) []pipelinecontext.ConnectionItem {
-	out := make([]pipelinecontext.ConnectionItem, 0, len(items))
-	for i := range items {
-		out = append(out, items[i].ConnectionItem())
+// connectionItems returns every endpoint dependency as the component context holds
+// it, which is what the pipeline merges dependencies.envVars from. The models and the
+// tools of the agent are among them, so dependencies.toContainerEnvs() gives the env
+// vars of every dependency. An agent target is named in component.
+func connectionItems(deps []resolvedDependency) []pipelinecontext.ConnectionItem {
+	out := make([]pipelinecontext.ConnectionItem, 0, len(deps))
+	for i := range deps {
+		d := &deps[i]
+		out = append(out, pipelinecontext.ConnectionItem{
+			Namespace:  d.target.Namespace,
+			Project:    d.target.Project,
+			Component:  d.name(),
+			Endpoint:   d.target.Endpoint,
+			Visibility: string(d.target.Visibility),
+			EnvVars:    d.endpoint.EnvVars,
+		})
 	}
 	return out
 }
 
-// resourceItems returns the Resource dependencies as the component context holds
-// them, which is what the pipeline merges the env vars, mounts and volumes from.
-func resourceItems(items []pipelinecontext.AgentResourceDependencyItem) []pipelinecontext.ResourceDependencyItem {
-	out := make([]pipelinecontext.ResourceDependencyItem, 0, len(items))
-	for i := range items {
-		out = append(out, items[i].ResourceDependencyItem)
+// resourceItems returns every ready Resource dependency as the component context
+// holds it, which is what the pipeline merges the env vars, mounts and volumes from.
+// The model Resources are among them.
+func resourceItems(resources []resolvedResource) []pipelinecontext.ResourceDependencyItem {
+	out := make([]pipelinecontext.ResourceDependencyItem, 0, len(resources))
+	for i := range resources {
+		if item := resources[i].item; item != nil {
+			out = append(out, item.ResourceDependencyItem)
+		}
 	}
 	return out
 }

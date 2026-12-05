@@ -4,7 +4,10 @@
 package agentreleasebinding
 
 import (
+	"encoding/json"
+
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
 	"github.com/openchoreo/openchoreo/internal/controller"
@@ -72,88 +75,138 @@ func agentID(namespace, project, name, environment string) string {
 }
 
 // buildAgentContext builds the context that the Agent adds, from its release and its
-// resolved dependencies. Every list is non-nil, so a template can take its size.
+// resolved dependencies. An entry under agent holds what the developer wrote and what
+// the binding resolved for it, and dependencies holds the dependencies of the workload
+// alone. Every list is non-nil, so a template can take its size.
 func buildAgentContext(
 	release *openchoreov1alpha1.AgentRelease,
-	items []pipelinecontext.AgentDependencyItem,
-	resources []pipelinecontext.AgentResourceDependencyItem,
+	deps []resolvedDependency,
+	resources []resolvedResource,
 ) *pipelinecontext.AgentContext {
-	project := release.Spec.Owner.ProjectName
-	entries := release.Spec.Agent
-
 	data := pipelinecontext.AgentData{
-		SystemPrompt: entries.SystemPrompt,
+		SystemPrompt: release.Spec.Agent.SystemPrompt,
 		Models: pipelinecontext.AgentModelsData{
-			Resources: make([]pipelinecontext.AgentModelResourceData, 0, len(entries.Models.Resources)),
-			Endpoints: make([]pipelinecontext.AgentModelEndpointData, 0, len(entries.Models.Endpoints)),
+			Resources: []pipelinecontext.AgentModelResourceData{},
+			Endpoints: []pipelinecontext.AgentModelEndpointData{},
 		},
 		Tools: pipelinecontext.AgentToolsData{
-			MCP: make([]pipelinecontext.AgentMCPToolData, 0, len(entries.Tools.MCP)),
-			A2A: make([]pipelinecontext.AgentA2AToolData, 0, len(entries.Tools.A2A)),
+			MCP: []pipelinecontext.AgentMCPToolData{},
+			A2A: []pipelinecontext.AgentA2AToolData{},
 		},
 	}
-	for _, r := range entries.Models.Resources {
-		data.Models.Resources = append(data.Models.Resources, pipelinecontext.AgentModelResourceData{
-			Ref:          r.Ref,
-			EnvBindings:  r.EnvBindings,
-			FileBindings: r.FileBindings,
-			ResourceType: r.ResourceType,
-		})
+	dependencies := pipelinecontext.AgentDependencies{
+		Items:     []pipelinecontext.AgentDependencyItem{},
+		Resources: []pipelinecontext.AgentResourceDependencyItem{},
 	}
-	for _, e := range entries.Models.Endpoints {
-		data.Models.Endpoints = append(data.Models.Endpoints, pipelinecontext.AgentModelEndpointData{
-			Project:     orDefault(e.Project, project),
-			Component:   e.Component,
-			ReleaseLine: e.ReleaseLine,
-			Name:        e.Name,
-			Visibility:  e.Visibility,
-			EnvBindings: envBindingsData(e.EnvBindings),
-		})
+
+	// An MCP server or an agent behind an Endpoint is not resolved yet, so it is not
+	// among the dependencies, and has no entry.
+	for i := range deps {
+		d := &deps[i]
+		t := d.target
+		switch d.kind {
+		case dependencyKindModel:
+			data.Models.Endpoints = append(data.Models.Endpoints, pipelinecontext.AgentModelEndpointData{
+				Project:          t.Project,
+				Component:        t.Component,
+				ReleaseLine:      t.ReleaseLine,
+				Endpoint:         t.Endpoint,
+				Visibility:       string(t.Visibility),
+				EnvBindings:      envBindingsData(d.envBindings),
+				ResolvedEndpoint: d.endpoint,
+			})
+		case dependencyKindMCP:
+			data.Tools.MCP = append(data.Tools.MCP, pipelinecontext.AgentMCPToolData{
+				Project:          t.Project,
+				Component:        t.Component,
+				ReleaseLine:      t.ReleaseLine,
+				Endpoint:         t.Endpoint,
+				Visibility:       string(t.Visibility),
+				EnvBindings:      envBindingsData(d.envBindings),
+				Tools:            nonNil(d.tools),
+				ResolvedEndpoint: d.endpoint,
+			})
+		case dependencyKindA2A:
+			data.Tools.A2A = append(data.Tools.A2A, pipelinecontext.AgentA2AToolData{
+				Project:          t.Project,
+				Agent:            t.Agent,
+				Endpoint:         t.Endpoint,
+				Visibility:       string(t.Visibility),
+				EnvBindings:      envBindingsData(d.envBindings),
+				ResolvedEndpoint: d.endpoint,
+			})
+		case dependencyKindWorkload:
+			dependencies.Items = append(dependencies.Items, pipelinecontext.AgentDependencyItem{
+				Project:          t.Project,
+				Component:        t.Component,
+				Endpoint:         t.Endpoint,
+				Visibility:       string(t.Visibility),
+				ResolvedEndpoint: d.endpoint,
+			})
+		}
 	}
-	for _, t := range entries.Tools.MCP {
-		data.Tools.MCP = append(data.Tools.MCP, pipelinecontext.AgentMCPToolData{
-			Project:     orDefault(t.Project, project),
-			Component:   t.Component,
-			ReleaseLine: t.ReleaseLine,
-			Name:        t.Name,
-			Visibility:  t.Visibility,
-			EnvBindings: envBindingsData(t.EnvBindings),
-			Tools:       nonNil(t.Tools),
-			OnBehalfOf:  onBehalfOf(t.OnBehalfOf),
-		})
+
+	for i := range resources {
+		r := &resources[i]
+		if !r.model {
+			// A Resource of the workload is in the list once it is ready, as it is for a
+			// component.
+			if r.item != nil {
+				dependencies.Resources = append(dependencies.Resources, *r.item)
+			}
+			continue
+		}
+		model := pipelinecontext.AgentModelResourceData{
+			Ref:          r.dep.Ref,
+			EnvBindings:  r.dep.EnvBindings,
+			FileBindings: r.dep.FileBindings,
+			ResourceType: r.resourceType,
+			Audience:     r.audience,
+			Outputs:      map[string]string{},
+			EnvVars:      []pipelinecontext.EnvVarEntry{},
+			VolumeMounts: []pipelinecontext.VolumeMountEntry{},
+			Volumes:      []pipelinecontext.VolumeEntry{},
+		}
+		if r.item != nil {
+			model.Ready = true
+			model.Outputs = r.item.Outputs
+			model.EnvVars = nonNil(r.item.EnvVars)
+			model.VolumeMounts = nonNil(r.item.VolumeMounts)
+			model.Volumes = nonNil(r.item.Volumes)
+		}
+		data.Models.Resources = append(data.Models.Resources, model)
 	}
-	for _, a := range entries.Tools.A2A {
-		data.Tools.A2A = append(data.Tools.A2A, pipelinecontext.AgentA2AToolData{
-			Project:     orDefault(a.Project, project),
-			Agent:       a.Agent,
-			ReleaseLine: a.ReleaseLine,
-			Name:        a.Name,
-			Visibility:  a.Visibility,
-			EnvBindings: envBindingsData(a.EnvBindings),
-			OnBehalfOf:  onBehalfOf(a.OnBehalfOf),
+
+	volumes := make([]pipelinecontext.WorkspaceVolumeData, 0, len(release.Spec.Workspace.Volumes))
+	for _, v := range release.Spec.Workspace.Volumes {
+		volumes = append(volumes, pipelinecontext.WorkspaceVolumeData{
+			Name: v.Name, Type: v.Type, Parameters: volumeParameters(v.Parameters),
 		})
 	}
 
-	skills := make([]pipelinecontext.SkillData, 0, len(release.Spec.Skills))
-	for _, s := range release.Spec.Skills {
-		skills = append(skills, pipelinecontext.SkillData{Name: s.Name, Ref: s.Ref, HasScripts: s.HasScripts})
-	}
-
-	if items == nil {
-		items = []pipelinecontext.AgentDependencyItem{}
-	}
-	if resources == nil {
-		resources = []pipelinecontext.AgentResourceDependencyItem{}
-	}
 	return &pipelinecontext.AgentContext{
 		Metadata: pipelinecontext.AgentMetadata{
 			AgentName:      release.Spec.Owner.AgentName,
 			AgentNamespace: release.Namespace,
 		},
 		Agent:        data,
-		Skills:       pipelinecontext.SkillsData{Items: skills},
-		Dependencies: pipelinecontext.AgentDependencies{Items: items, Resources: resources},
+		Workspace:    pipelinecontext.WorkspaceData{Volumes: volumes},
+		Dependencies: dependencies,
 	}
+}
+
+// volumeParameters returns the parameters of a workspace volume as a map, so a
+// template can read a value with has(). It is empty when the Agent set none. The CRD
+// admits an object only, so a stored value always decodes.
+func volumeParameters(raw *runtime.RawExtension) map[string]any {
+	if raw == nil || len(raw.Raw) == 0 {
+		return map[string]any{}
+	}
+	var out map[string]any
+	if err := json.Unmarshal(raw.Raw, &out); err != nil || out == nil {
+		return map[string]any{}
+	}
+	return out
 }
 
 // renderObjects returns the Component, the ComponentType, the traits and the Workload
@@ -221,16 +274,19 @@ func orDefault(value, fallback string) string {
 	return value
 }
 
-func nonNil(list []string) []string {
-	if list == nil {
-		return []string{}
+// consumedVisibility returns the visibility level at which an agent of project
+// consumes an endpoint of targetProject: project for its own project, which an empty
+// targetProject also means, and namespace for another project.
+func consumedVisibility(targetProject, project string) string {
+	if targetProject == "" || targetProject == project {
+		return string(openchoreov1alpha1.EndpointVisibilityProject)
 	}
-	return list
+	return string(openchoreov1alpha1.EndpointVisibilityNamespace)
 }
 
-func onBehalfOf(v openchoreov1alpha1.OnBehalfOf) string {
-	if v == "" {
-		return string(openchoreov1alpha1.OnBehalfOfSelf)
+func nonNil[T any](list []T) []T {
+	if list == nil {
+		return []T{}
 	}
-	return string(v)
+	return list
 }

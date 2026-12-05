@@ -54,10 +54,6 @@ const (
 	// ReasonResourceNotFound indicates a model Resource does not exist.
 	ReasonResourceNotFound controller.ConditionReason = "ResourceNotFound"
 
-	// ReasonSkillNotPinned indicates a skill could not be pinned as an image with a
-	// digest.
-	ReasonSkillNotPinned controller.ConditionReason = "SkillNotPinned"
-
 	// ReasonProjectNotFound indicates the Project does not exist.
 	ReasonProjectNotFound controller.ConditionReason = "ProjectNotFound"
 

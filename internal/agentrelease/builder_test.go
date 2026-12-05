@@ -33,8 +33,14 @@ func newInput() BuildInput {
 				Resources: []openchoreov1alpha1.WorkloadResourceDependency{{Ref: "llama-3-70b", EnvBindings: map[string]string{"baseUrl": "OPENAI_BASE_URL"}}},
 			},
 			Tools: &openchoreov1alpha1.AgentTools{
-				A2A: []openchoreov1alpha1.AgentA2ATool{{Project: "billing", Agent: "billing-agent", Name: "a2a", Visibility: "namespace"}},
+				A2A: []openchoreov1alpha1.AgentA2ATool{{
+					Agent: &openchoreov1alpha1.AgentA2AAgentTarget{Project: "billing", Name: "billing-agent", Endpoint: "a2a"},
+				}},
 			},
+			Workspace: &openchoreov1alpha1.AgentWorkspace{Volumes: []openchoreov1alpha1.AgentWorkspaceVolume{{
+				Name: "refund-policy", Type: "skill",
+				Parameters: &runtime.RawExtension{Raw: []byte(`{"image":"acmecr.azurecr.io/skills/refund-policy@sha256:2222"}`)},
+			}}},
 		},
 	}
 	return BuildInput{
@@ -53,10 +59,6 @@ func newInput() BuildInput {
 			"caller-grants": {}, "hpa": {},
 		},
 		ModelResourceTypes: map[string]string{"llama-3-70b": "self-hosted-llm"},
-		Skills: []openchoreov1alpha1.AgentReleaseSkill{{
-			Name: "refund-policy", Ref: "acmecr.azurecr.io/skills/refund-policy@sha256:2222",
-			Source: openchoreov1alpha1.AgentSkillSource{OCI: "acmecr.azurecr.io/skills/refund-policy:2.0.1"},
-		}},
 	}
 }
 
@@ -68,12 +70,14 @@ func TestBuildSpec(t *testing.T) {
 	assert.Equal(t, "Triage incoming support tickets.", spec.Agent.SystemPrompt)
 	require.Len(t, spec.Agent.Models.Resources, 1)
 	assert.Equal(t, "self-hosted-llm", spec.Agent.Models.Resources[0].ResourceType, "a model Resource carries its type")
-	assert.Equal(t, "billing-agent", spec.Agent.Tools.A2A[0].Agent)
+	assert.Equal(t, "billing-agent", spec.Agent.Tools.A2A[0].Agent.Name)
 	assert.Len(t, spec.Traits, 2, "embedded and attached traits are frozen")
 	require.NotNil(t, spec.AgentProfile)
 	assert.JSONEq(t, `{"maxTurns":15}`, string(spec.AgentProfile.Parameters.Raw))
 	assert.Equal(t, "scale", spec.AgentProfile.Traits[0].InstanceName)
-	assert.Equal(t, "acmecr.azurecr.io/skills/refund-policy@sha256:2222", spec.Skills[0].Ref)
+	require.Len(t, spec.Workspace.Volumes, 1, "the workspace is frozen as the Agent wrote it")
+	assert.Equal(t, "skill", spec.Workspace.Volumes[0].Type)
+	assert.JSONEq(t, `{"image":"acmecr.azurecr.io/skills/refund-policy@sha256:2222"}`, string(spec.Workspace.Volumes[0].Parameters.Raw))
 }
 
 func TestBuildSpec_MissingInputs(t *testing.T) {
@@ -176,8 +180,10 @@ func TestComputeHash(t *testing.T) {
 
 	for name, change := range map[string]func(*BuildInput){
 		"system prompt": func(in *BuildInput) { in.Agent.Spec.SystemPrompt.Value = "Something else." },
-		"tool":          func(in *BuildInput) { in.Agent.Spec.Tools.A2A[0].OnBehalfOf = openchoreov1alpha1.OnBehalfOfCaller },
-		"skill pin":     func(in *BuildInput) { in.Skills[0].Ref = "acmecr.azurecr.io/skills/refund-policy@sha256:3333" },
+		"tool":          func(in *BuildInput) { in.Agent.Spec.Tools.A2A[0].Agent.Endpoint = "a2a-v2" },
+		"workspace volume": func(in *BuildInput) {
+			in.Agent.Spec.Workspace.Volumes[0].Parameters.Raw = []byte(`{"image":"acmecr.azurecr.io/skills/refund-policy@sha256:3333"}`)
+		},
 		"resource type": func(in *BuildInput) { in.ModelResourceTypes["llama-3-70b"] = "llm-model" },
 		"type": func(in *BuildInput) {
 			in.AgentType.Spec.WorkloadType = openchoreov1alpha1.AgentWorkloadTypeAgentSandbox
@@ -198,8 +204,8 @@ func TestComputeHash(t *testing.T) {
 // as the spec that was built, including lists that JSON leaves out when empty.
 func TestComputeHash_AsStored(t *testing.T) {
 	in := newInput()
-	in.Agent.Spec.Traits = nil // parameters without traits
-	in.Skills = []openchoreov1alpha1.AgentReleaseSkill{}
+	in.Agent.Spec.Traits = nil    // parameters without traits
+	in.Agent.Spec.Workspace = nil // no workspace
 	spec, err := BuildSpec(in)
 	require.NoError(t, err)
 

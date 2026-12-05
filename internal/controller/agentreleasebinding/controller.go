@@ -184,7 +184,7 @@ func (r *Reconciler) reconcileRelease(ctx context.Context, binding *openchoreov1
 		release: in.release, agent: in.agent, project: in.project, dataPlane: dataPlane, environment: in.environment,
 	})
 
-	items, err := r.resolveDependencies(ctx, binding, in.release)
+	deps, err := r.resolveDependencies(ctx, binding, in.release)
 	if err != nil {
 		return ctrl.Result{}, fmt.Errorf("failed to resolve dependencies: %w", err)
 	}
@@ -203,7 +203,7 @@ func (r *Reconciler) reconcileRelease(ctx context.Context, binding *openchoreov1
 
 	renderInput := buildRenderInput(renderSource{
 		binding: binding, release: in.release, environment: in.environment, dataPlane: dataPlane,
-		metadata: metadata, items: items, resources: resources, secretRefs: secretRefs,
+		metadata: metadata, deps: deps, resources: resources, secretRefs: secretRefs,
 	})
 	ctx = template.WithReconcileBudget(ctx, r.CELCostLimit)
 	output, err := r.Pipeline.Render(ctx, renderInput)
@@ -284,8 +284,8 @@ type renderSource struct {
 	environment *openchoreov1alpha1.Environment
 	dataPlane   *openchoreov1alpha1.DataPlane
 	metadata    pipelinecontext.MetadataContext
-	items       []pipelinecontext.AgentDependencyItem
-	resources   []pipelinecontext.AgentResourceDependencyItem
+	deps        []resolvedDependency
+	resources   []resolvedResource
 	secretRefs  map[string]*openchoreov1alpha1.SecretReference
 }
 
@@ -304,9 +304,9 @@ func buildRenderInput(in renderSource) *componentpipeline.RenderInput {
 		DataPlane:               in.dataPlane,
 		SecretReferences:        in.secretRefs,
 		Metadata:                in.metadata,
-		DependencyItems:         connectionItems(in.items),
+		DependencyItems:         connectionItems(in.deps),
 		ResourceDependencyItems: resourceItems(in.resources),
-		AgentContext:            buildAgentContext(in.release, in.items, in.resources),
+		AgentContext:            buildAgentContext(in.release, in.deps, in.resources),
 	}
 }
 
