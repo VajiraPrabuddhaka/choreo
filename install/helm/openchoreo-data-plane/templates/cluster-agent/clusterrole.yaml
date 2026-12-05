@@ -49,6 +49,12 @@ rules:
   resources:
   - pods/exec
   verbs: ["create", "get"]
+# Service proxy (required for openchoreo-api to read the agent card of an agent and
+# send it A2A requests, with GET and POST through the API server)
+- apiGroups: [""]
+  resources:
+  - services/proxy
+  verbs: ["get", "create"]
 # Batch jobs
 - apiGroups: ["batch"]
   resources:
