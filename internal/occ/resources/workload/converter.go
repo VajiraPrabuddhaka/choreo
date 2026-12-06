@@ -45,7 +45,8 @@ type WorkloadDescriptorEndpoint struct {
 
 // WorkloadDescriptorDependencies represents the dependencies section in workload.yaml
 type WorkloadDescriptorDependencies struct {
-	// Endpoints define how this workload consumes endpoints from other components.
+	// Endpoints define how this workload consumes endpoints of other components and of
+	// agents.
 	Endpoints []WorkloadDescriptorConnection `yaml:"endpoints,omitempty"`
 	// Resources define how this workload consumes outputs from project-bound Resources.
 	Resources []WorkloadDescriptorResourceDependency `yaml:"resources,omitempty"`
@@ -64,12 +65,17 @@ type WorkloadDescriptorResourceDependency struct {
 	FileBindings map[string]string `yaml:"fileBindings,omitempty"`
 }
 
+// WorkloadDescriptorConnection is a dependency on an endpoint of a component or of an
+// agent. Exactly one of component and agent is set.
 type WorkloadDescriptorConnection struct {
-	// Project is the target component's project name (optional, defaults to same project).
+	// Project is the project of the target component or agent (optional, defaults to
+	// the same project).
 	Project string `yaml:"project,omitempty"`
-	// Component is the target component name.
-	Component string `yaml:"component"`
-	// Name is the target endpoint name.
+	// Component is the name of the target component.
+	Component string `yaml:"component,omitempty"`
+	// Agent is the name of the target agent.
+	Agent string `yaml:"agent,omitempty"`
+	// Name is the name of the endpoint on the target, such as a2a for an agent.
 	Name string `yaml:"name"`
 	// Visibility is the visibility level for the connection.
 	Visibility string `yaml:"visibility"`
@@ -449,23 +455,32 @@ func buildEndpointConnections(entries []WorkloadDescriptorConnection) ([]opencho
 	}
 	connections := make([]openchoreov1alpha1.WorkloadConnection, 0, len(entries))
 	for i, dc := range entries {
-		if dc.Component == "" {
-			return nil, fmt.Errorf("dependency endpoint[%d]: component is required", i)
+		var target string
+		switch {
+		case dc.Component == "" && dc.Agent == "":
+			return nil, fmt.Errorf("dependency endpoint[%d]: component or agent is required", i)
+		case dc.Component != "" && dc.Agent != "":
+			return nil, fmt.Errorf("dependency endpoint[%d]: set either component %q or agent %q, not both", i, dc.Component, dc.Agent)
+		case dc.Agent != "":
+			target = fmt.Sprintf("agent %q", dc.Agent)
+		default:
+			target = fmt.Sprintf("component %q", dc.Component)
 		}
 		if dc.Name == "" {
-			return nil, fmt.Errorf("dependency endpoint[%d] (component %q): name is required", i, dc.Component)
+			return nil, fmt.Errorf("dependency endpoint[%d] (%s): name is required", i, target)
 		}
 		if dc.Visibility == "" {
-			return nil, fmt.Errorf("dependency endpoint[%d] (component %q): visibility is required", i, dc.Component)
+			return nil, fmt.Errorf("dependency endpoint[%d] (%s): visibility is required", i, target)
 		}
 		visibility := openchoreov1alpha1.EndpointVisibility(dc.Visibility)
 		if !validDependencyVisibilities[visibility] {
-			return nil, fmt.Errorf("invalid dependency endpoint visibility %q for component %q endpoint %q: must be one of [project, namespace]",
-				dc.Visibility, dc.Component, dc.Name)
+			return nil, fmt.Errorf("invalid dependency endpoint visibility %q for %s endpoint %q: must be one of [project, namespace]",
+				dc.Visibility, target, dc.Name)
 		}
 		connections = append(connections, openchoreov1alpha1.WorkloadConnection{
 			Project:    dc.Project,
 			Component:  dc.Component,
+			Agent:      dc.Agent,
 			Name:       dc.Name,
 			Visibility: string(visibility),
 			EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{

@@ -314,7 +314,7 @@ func TestAddDependenciesFromDescriptor(t *testing.T) {
 			wantErr: "invalid dependency endpoint visibility",
 		},
 		{
-			name: "missing component returns error",
+			name: "missing component and agent returns error",
 			descriptor: &WorkloadDescriptor{
 				Dependencies: &WorkloadDescriptorDependencies{
 					Endpoints: []WorkloadDescriptorConnection{
@@ -328,7 +328,41 @@ func TestAddDependenciesFromDescriptor(t *testing.T) {
 					},
 				},
 			},
-			wantErr: "component is required",
+			wantErr: "component or agent is required",
+		},
+		{
+			name: "both component and agent returns error",
+			descriptor: &WorkloadDescriptor{
+				Dependencies: &WorkloadDescriptorDependencies{
+					Endpoints: []WorkloadDescriptorConnection{
+						{
+							Component:  "svc-a",
+							Agent:      "support-triage",
+							Name:       "a2a",
+							Visibility: "project",
+							EnvBindings: WorkloadDescriptorConnectionEnvBindings{
+								Address: "URL",
+							},
+						},
+					},
+				},
+			},
+			wantErr: `set either component "svc-a" or agent "support-triage", not both`,
+		},
+		{
+			name: "agent with invalid visibility names the agent",
+			descriptor: &WorkloadDescriptor{
+				Dependencies: &WorkloadDescriptorDependencies{
+					Endpoints: []WorkloadDescriptorConnection{
+						{
+							Agent:      "support-triage",
+							Name:       "a2a",
+							Visibility: "external",
+						},
+					},
+				},
+			},
+			wantErr: `invalid dependency endpoint visibility "external" for agent "support-triage" endpoint "a2a"`,
 		},
 		{
 			name: "missing name returns error",
@@ -404,6 +438,49 @@ func TestAddDependenciesFromDescriptor(t *testing.T) {
 		})
 	}
 }
+
+// A dependency on an agent's endpoint names the agent in place of a component, and
+// reaches the Workload as it is.
+func TestAddDependenciesFromDescriptor_Agent(t *testing.T) {
+	w := &openchoreov1alpha1.Workload{}
+	err := addDependenciesFromDescriptor(w, &WorkloadDescriptor{
+		Dependencies: &WorkloadDescriptorDependencies{
+			Endpoints: []WorkloadDescriptorConnection{
+				{
+					Agent:       "support-triage",
+					Name:        "a2a",
+					Visibility:  "project",
+					EnvBindings: WorkloadDescriptorConnectionEnvBindings{Address: "TRIAGE_AGENT_URL"},
+				},
+				{
+					Project:     "support-desk",
+					Component:   "gitea",
+					Name:        "http",
+					Visibility:  "project",
+					EnvBindings: WorkloadDescriptorConnectionEnvBindings{Address: "GITEA_URL"},
+				},
+			},
+		},
+	})
+	require.NoError(t, err)
+	require.NotNil(t, w.Spec.Dependencies)
+	assert.Equal(t, []openchoreov1alpha1.WorkloadConnection{
+		{
+			Agent:       "support-triage",
+			Name:        "a2a",
+			Visibility:  "project",
+			EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Address: "TRIAGE_AGENT_URL"},
+		},
+		{
+			Project:     "support-desk",
+			Component:   "gitea",
+			Name:        "http",
+			Visibility:  "project",
+			EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Address: "GITEA_URL"},
+		},
+	}, w.Spec.Dependencies.Endpoints)
+}
+
 func TestAddDependenciesFromDescriptor_Resources(t *testing.T) {
 	baseWorkload := func() *openchoreov1alpha1.Workload {
 		return &openchoreov1alpha1.Workload{
@@ -1229,6 +1306,53 @@ spec:
 `
 		testutil.AssertYAMLEquals(t, wantYAML, string(yamlBytes))
 	})
+	// The build of a component runs occ workload create on the descriptor of its
+	// repository, and sends the Workload it prints to openchoreo-api.
+	t.Run("dependency on an agent", func(t *testing.T) {
+		agentDir := t.TempDir()
+		testutil.WriteYAML(t, agentDir, "workload.yaml", `apiVersion: openchoreo.dev/v1alpha1
+metadata:
+  name: desk-console
+endpoints:
+  - name: http
+    port: 8080
+    type: HTTP
+dependencies:
+  endpoints:
+    - agent: support-triage
+      name: a2a
+      visibility: project
+      envBindings:
+        address: TRIAGE_AGENT_URL
+`)
+		w, err := ConvertWorkloadDescriptorToWorkloadCR(filepath.Join(agentDir, "workload.yaml"), params)
+		require.NoError(t, err)
+		yamlBytes, err := ConvertWorkloadCRToYAML(w)
+		require.NoError(t, err)
+		testutil.AssertYAMLEquals(t, `apiVersion: openchoreo.dev/v1alpha1
+kind: Workload
+metadata:
+  name: test-comp-workload
+  namespace: test-ns
+spec:
+  owner:
+    projectName: test-project
+    componentName: test-comp
+  container:
+    image: gcr.io/img:v1
+  endpoints:
+    http:
+      port: 8080
+      type: HTTP
+  dependencies:
+    endpoints:
+      - agent: support-triage
+        name: a2a
+        visibility: project
+        envBindings:
+          address: TRIAGE_AGENT_URL
+`, string(yamlBytes))
+	})
 	t.Run("invalid params", func(t *testing.T) {
 		_, err := ConvertWorkloadDescriptorToWorkloadCR(descriptorPath, CreateWorkloadParams{})
 		require.Error(t, err)
@@ -1271,7 +1395,7 @@ dependencies:
 		testutil.WriteYAML(t, badDir, "workload.yaml", badContent)
 		_, err := ConvertWorkloadDescriptorToWorkloadCR(filepath.Join(badDir, "workload.yaml"), params)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "component is required")
+		assert.Contains(t, err.Error(), "component or agent is required")
 	})
 	t.Run("descriptor with missing config file propagates error", func(t *testing.T) {
 		badDir := t.TempDir()
