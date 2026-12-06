@@ -4,6 +4,7 @@
 package agentreleasebinding
 
 import (
+	"context"
 	"os"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/validation/field"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/yaml"
 
 	openchoreov1alpha1 "github.com/openchoreo/openchoreo/api/v1alpha1"
@@ -78,6 +80,82 @@ func TestCollectDependencies(t *testing.T) {
 	assert.Equal(t, "billing-agent", deps[2].target.Agent)
 	assert.Empty(t, deps[2].target.Component)
 	assert.Equal(t, "development", deps[0].target.Environment)
+}
+
+// A dependency of an agent's workload can target another agent, as a component's can.
+func TestCollectDependencies_WorkloadDependencyOnAgent(t *testing.T) {
+	binding := &openchoreov1alpha1.AgentReleaseBinding{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "acme"},
+		Spec: openchoreov1alpha1.AgentReleaseBindingSpec{
+			Owner:       openchoreov1alpha1.AgentReleaseBindingOwner{ProjectName: "customer-support", AgentName: "support-triage"},
+			Environment: "development",
+		},
+	}
+	release := &openchoreov1alpha1.AgentRelease{Spec: openchoreov1alpha1.AgentReleaseSpec{
+		Workload: openchoreov1alpha1.WorkloadTemplateSpec{Dependencies: &openchoreov1alpha1.WorkloadDependencies{
+			Endpoints: []openchoreov1alpha1.WorkloadConnection{{
+				Agent: "billing-agent", Name: "a2a", Visibility: "project",
+				EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Address: "BILLING_AGENT_URL"},
+			}},
+		}},
+	}}
+
+	deps := collectDependencies(binding, release)
+	require.Len(t, deps, 1)
+	assert.Equal(t, dependencyKindWorkload, deps[0].kind)
+	assert.Equal(t, "billing-agent", deps[0].target.Agent)
+	assert.Empty(t, deps[0].target.Component)
+	assert.Equal(t, "customer-support", deps[0].target.Project)
+
+	agentCtx := buildAgentContext(release, []resolvedDependency{{dependency: deps[0]}}, nil)
+	require.Len(t, agentCtx.Dependencies.Items, 1)
+	assert.Equal(t, "billing-agent", agentCtx.Dependencies.Items[0].Component,
+		"a dependency on an agent is named in component, as in a component's dependencies")
+	assert.Equal(t, "billing-agent", connectionItems([]resolvedDependency{{dependency: deps[0]}})[0].Component)
+}
+
+func TestResolveAgentDependency(t *testing.T) {
+	scheme := runtime.NewScheme()
+	require.NoError(t, openchoreov1alpha1.AddToScheme(scheme))
+	binding := &openchoreov1alpha1.AgentReleaseBinding{
+		ObjectMeta: metav1.ObjectMeta{Name: "billing-agent-development", Namespace: "acme"},
+		Spec: openchoreov1alpha1.AgentReleaseBindingSpec{
+			Owner:       openchoreov1alpha1.AgentReleaseBindingOwner{ProjectName: "billing", AgentName: "billing-agent"},
+			Environment: "development",
+			ReleaseName: "billing-agent-r1",
+		},
+		Status: openchoreov1alpha1.AgentReleaseBindingStatus{Endpoints: []openchoreov1alpha1.EndpointURLStatus{{
+			Name:       "a2a",
+			ServiceURL: &openchoreov1alpha1.EndpointURL{Scheme: "http", Host: "billing-agent.dp.svc.cluster.local", Port: 8080},
+		}}},
+	}
+	release := &openchoreov1alpha1.AgentRelease{
+		ObjectMeta: metav1.ObjectMeta{Name: "billing-agent-r1", Namespace: "acme"},
+		Spec: openchoreov1alpha1.AgentReleaseSpec{Workload: openchoreov1alpha1.WorkloadTemplateSpec{
+			Endpoints: map[string]openchoreov1alpha1.WorkloadEndpoint{"a2a": {Port: 8080, TargetPort: 9090}},
+		}},
+	}
+	r := &Reconciler{Client: fake.NewClientBuilder().WithScheme(scheme).WithObjects(binding, release).
+		WithIndex(&openchoreov1alpha1.AgentReleaseBinding{}, controller.IndexKeyAgentReleaseBindingOwnerEnv,
+			controller.IndexAgentReleaseBindingOwnerEnv).
+		Build()}
+	dependOn := func(agent string) *dependency {
+		return &dependency{target: openchoreov1alpha1.AgentConnectionTarget{
+			Namespace: "acme", Project: "billing", Agent: agent, Endpoint: "a2a",
+			Visibility: openchoreov1alpha1.EndpointVisibilityNamespace, Environment: "development",
+		}}
+	}
+
+	res, reason, err := r.resolveDependency(context.Background(), dependOn("billing-agent"))
+	require.NoError(t, err)
+	require.NotNil(t, res, reason)
+	assert.Equal(t, "billing-agent.dp.svc.cluster.local", res.url.Host)
+	assert.Equal(t, int32(9090), res.targetPort, "the pod port behind the agent's Service")
+
+	res, reason, err = r.resolveDependency(context.Background(), dependOn("ghost"))
+	require.NoError(t, err)
+	assert.Nil(t, res)
+	assert.Equal(t, "AgentReleaseBinding not found for agent billing/ghost in environment development", reason)
 }
 
 func TestOrigin(t *testing.T) {

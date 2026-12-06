@@ -46,6 +46,36 @@ func setProviderEndpoints(rb *openchoreov1alpha1.ReleaseBinding, endpoints []ope
 	Expect(k8sClient.Status().Update(ctx, fetched)).To(Succeed())
 }
 
+// agentBindingFixture builds the AgentReleaseBinding of an agent, which a component's
+// dependency on the agent finds through the owner/env field index. Like the provider
+// ReleaseBindings, it carries no finalizer, as nothing reconciles it in this suite.
+func agentBindingFixture(name, project, agent, envName string) *openchoreov1alpha1.AgentReleaseBinding {
+	return &openchoreov1alpha1.AgentReleaseBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name,
+			Namespace: ns,
+		},
+		Spec: openchoreov1alpha1.AgentReleaseBindingSpec{
+			Owner: openchoreov1alpha1.AgentReleaseBindingOwner{
+				ProjectName: project,
+				AgentName:   agent,
+			},
+			Environment: envName,
+			ReleaseName: name + "-release",
+		},
+	}
+}
+
+// setAgentEndpoints writes the agent binding's status.endpoints, which stand in for
+// what the AgentReleaseBinding controller publishes.
+func setAgentEndpoints(name string, endpoints []openchoreov1alpha1.EndpointURLStatus) {
+	GinkgoHelper()
+	fetched := &openchoreov1alpha1.AgentReleaseBinding{}
+	Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: name}, fetched)).To(Succeed())
+	fetched.Status.Endpoints = endpoints
+	Expect(k8sClient.Status().Update(ctx, fetched)).To(Succeed())
+}
+
 // hasPendingReason reports whether any of the RB's PendingConnections carries a
 // Reason containing substr. Used to wait for an EXPECTED terminal pending shape
 // rather than any transient pending state surfaced by the cached client.
@@ -952,6 +982,128 @@ var _ = Describe("ReleaseBinding connection resolution", func() {
 			Expect(cond).NotTo(BeNil())
 			Expect(cond.Status).To(Equal(metav1.ConditionFalse))
 			Expect(cond.Reason).To(Equal(string(ReasonConnectionsPending)))
+		})
+	})
+
+	// S9: the dependency targets an agent. The consumer finds the agent's AgentReleaseBinding
+	// in its environment through the owner+env index of agent bindings, so the connection stays
+	// pending while the agent has no binding there, then resolves to the address the binding
+	// publishes for the endpoint, which reaches the container env like a component's address.
+	Context("S9: when the dependency targets an agent", func() {
+		const (
+			rbName    = "rb-conn-s9"
+			crName    = "cr-conn-s9"
+			envName   = "env-conn-s9"
+			dpName    = "dp-conn-s9"
+			compName  = "comp-conn-s9"
+			projName  = "proj-conn-s9"
+			agentName = "agent-s9"
+			agentRB   = "agent-s9-binding"
+			svcHost   = "agent-s9.dp-default-proj-conn-s9.svc.cluster.local"
+		)
+
+		AfterEach(func() {
+			forceDelete(rbName)
+			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.AgentReleaseBinding{
+				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: agentRB},
+			})
+			forceDeleteRelease(compName + "-" + envName)
+			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.ComponentRelease{
+				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: crName},
+			})
+			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Environment{
+				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: envName},
+			})
+			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.DataPlane{
+				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: dpName},
+			})
+			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Component{
+				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: compName},
+			})
+			_ = k8sClient.Delete(ctx, &openchoreov1alpha1.Project{
+				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: projName},
+			})
+		})
+
+		It("stays pending until the agent publishes the endpoint, then wires its address into container.env", func() {
+			By("Creating fixtures")
+			Expect(k8sClient.Create(ctx, projectFixture(projName))).To(Succeed())
+			Expect(k8sClient.Create(ctx, dpFixture(dpName))).To(Succeed())
+			Expect(k8sClient.Create(ctx, envFixture(envName, dpName))).To(Succeed())
+			Expect(k8sClient.Create(ctx, componentFixture(compName, projName))).To(Succeed())
+
+			By("Creating ComponentRelease with a dependency on the agent's a2a endpoint")
+			cr := crFixture(crName, projName, compName)
+			cr.Spec.ComponentType.Spec.Resources[0].Template = depEnvTemplate
+			cr.Spec.Workload.Dependencies = &openchoreov1alpha1.WorkloadDependencies{
+				Endpoints: []openchoreov1alpha1.WorkloadConnection{
+					{
+						Agent:       agentName,
+						Name:        "a2a",
+						Visibility:  string(openchoreov1alpha1.EndpointVisibilityProject),
+						EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Address: "AGENT_URL"},
+					},
+				},
+			}
+			Expect(k8sClient.Create(ctx, cr)).To(Succeed())
+
+			By("Creating consumer ReleaseBinding")
+			Expect(k8sClient.Create(ctx,
+				rbFixture(rbName, projName, compName, envName, crName, true),
+			)).To(Succeed())
+
+			By("Reconciling until the agent's missing binding is surfaced as pending")
+			r := testReconcilerWithCachedClient()
+			rb := reconcileUntil(r, rbName, func(rb *openchoreov1alpha1.ReleaseBinding) bool {
+				return hasPendingReason(rb, "AgentReleaseBinding not found for agent "+projName+"/"+agentName)
+			})
+			Expect(rb.Status.ConnectionTargets).To(HaveLen(1))
+			Expect(rb.Status.ConnectionTargets[0].Agent).To(Equal(agentName))
+			Expect(rb.Status.ConnectionTargets[0].Component).To(BeEmpty())
+			Expect(rb.Status.ConnectionTargets[0].Project).To(Equal(projName))
+			Expect(rb.Status.PendingConnections).To(HaveLen(1))
+			Expect(rb.Status.PendingConnections[0].Agent).To(Equal(agentName))
+			cond := conditionFor(rb, string(ConditionConnectionsResolved))
+			Expect(cond).NotTo(BeNil())
+			Expect(cond.Status).To(Equal(metav1.ConditionFalse))
+			Expect(cond.Reason).To(Equal(string(ReasonConnectionsPending)))
+
+			By("Creating the agent's binding, which has not published the endpoint yet")
+			Expect(k8sClient.Create(ctx, agentBindingFixture(agentRB, projName, agentName, envName))).To(Succeed())
+			reconcileUntil(r, rbName, func(rb *openchoreov1alpha1.ReleaseBinding) bool {
+				return hasPendingReason(rb, `endpoint "a2a" not yet resolved`)
+			})
+
+			By("Publishing the agent's a2a endpoint")
+			setAgentEndpoints(agentRB, []openchoreov1alpha1.EndpointURLStatus{{
+				Name:       "a2a",
+				Type:       openchoreov1alpha1.EndpointProtocolA2A,
+				ServiceURL: &openchoreov1alpha1.EndpointURL{Scheme: "http", Host: svcHost, Port: 8001},
+			}})
+
+			By("Reconciling until ConnectionsResolved=True")
+			rb = reconcileUntil(r, rbName, func(rb *openchoreov1alpha1.ReleaseBinding) bool {
+				cond := conditionFor(rb, string(ConditionConnectionsResolved))
+				return cond != nil && cond.Status == metav1.ConditionTrue
+			})
+			Expect(rb.Status.PendingConnections).To(BeEmpty())
+			Expect(rb.Status.ResolvedConnections).To(HaveLen(1))
+			Expect(rb.Status.ResolvedConnections[0].Agent).To(Equal(agentName))
+			Expect(rb.Status.ResolvedConnections[0].Component).To(BeEmpty())
+			Expect(rb.Status.ResolvedConnections[0].URL.Host).To(Equal(svcHost))
+
+			By("The rendered Deployment gets AGENT_URL with the agent's address")
+			rendered := &openchoreov1alpha1.RenderedRelease{}
+			Expect(k8sClient.Get(ctx,
+				types.NamespacedName{Namespace: ns, Name: compName + "-" + envName},
+				rendered,
+			)).To(Succeed())
+			deploy := findDeploymentManifest(rendered)
+			Expect(deploy.Spec.Template.Spec.Containers).To(HaveLen(1))
+			Expect(deploy.Spec.Template.Spec.Containers[0].Env).To(ContainElement(corev1.EnvVar{
+				Name:  "AGENT_URL",
+				Value: "http://" + svcHost + ":8001",
+			}))
 		})
 	})
 })

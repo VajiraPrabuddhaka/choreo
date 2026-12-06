@@ -107,6 +107,7 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=releasebindings/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=releasebindings/finalizers,verbs=update
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=componentreleases,verbs=get;list;watch
+// +kubebuilder:rbac:groups=openchoreo.dev,resources=agentreleasebindings,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=releaselines,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=components,verbs=get;list;watch
 // +kubebuilder:rbac:groups=openchoreo.dev,resources=projects,verbs=get;list;watch
@@ -1759,6 +1760,11 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		return fmt.Errorf("failed to setup connection targets index: %w", err)
 	}
 
+	// Setup field index for the agents among the connection targets
+	if err := r.setupAgentConnectionTargetsIndex(ctx, mgr); err != nil {
+		return fmt.Errorf("failed to setup agent connection targets index: %w", err)
+	}
+
 	// Setup field index for resource dependency targets (reads from status.resourceDependencyTargets)
 	if err := r.setupResourceDependencyTargetsIndex(ctx, mgr); err != nil {
 		return fmt.Errorf("failed to setup resource dependency targets index: %w", err)
@@ -1790,6 +1796,13 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 			&openchoreov1alpha1.ReleaseBinding{},
 			handler.EnqueueRequestsFromMapFunc(r.findConsumerReleaseBindings),
 			builder.WithPredicates(endpointStatusChangedPredicate()),
+		).
+		// A component that depends on an agent reads the agent's endpoints from its
+		// AgentReleaseBinding, so a change to them re-resolves the component.
+		Watches(
+			&openchoreov1alpha1.AgentReleaseBinding{},
+			handler.EnqueueRequestsFromMapFunc(r.findConsumerReleaseBindingsForAgent),
+			builder.WithPredicates(agentEndpointsChangedPredicate()),
 		).
 		// The two consumer-side watches do not form a cycle: the endpoint watch enqueues
 		// on Status.Endpoints changes, while the resource-dep watch enqueues on a

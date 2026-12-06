@@ -15,15 +15,8 @@ import (
 // The functions in this file give the AgentReleaseBinding controller the endpoint,
 // manifest and readiness logic of a ReleaseBinding, so an agent resolves its
 // dependencies, publishes its endpoints and reports readiness the way a component does.
-
-// ResolveURLForVisibility returns the address of an endpoint for the visibility at
-// which a dependency consumes it, or nil when the endpoint has none.
-func ResolveURLForVisibility(
-	ep openchoreov1alpha1.EndpointURLStatus,
-	visibility openchoreov1alpha1.EndpointVisibility,
-) *openchoreov1alpha1.EndpointURL {
-	return resolveURLForVisibility(ep, visibility)
-}
+// It resolves an endpoint of a component or of another agent through
+// EndpointURLForVisibility and ResolveAgentEndpoint, as a ReleaseBinding does.
 
 // ConnectionEnvVars returns the env vars that envBindings names for a resolved
 // address.

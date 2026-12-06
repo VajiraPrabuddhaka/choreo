@@ -31,6 +31,11 @@ const (
 	// dependency ReleaseBinding's endpoints change.
 	connectionTargetsIndex = "status.connectionTargets"
 
+	// agentConnectionTargetsIndex indexes ReleaseBindings by the agents among their
+	// connection targets (namespace/project/agent/environment), so a change to the
+	// endpoints of an agent's AgentReleaseBinding reaches the components that call it.
+	agentConnectionTargetsIndex = "status.connectionTargets.agent"
+
 	// resourceDependencyTargetsIndex indexes ReleaseBindings by their resource dependency
 	// targets (namespace/project/resourceName/environment) for efficient reverse lookup
 	// when a provider ResourceReleaseBinding's outputs or Ready condition change.
@@ -132,21 +137,59 @@ func (r *Reconciler) findReleaseBindingsForEnvironment(ctx context.Context, obj 
 func (r *Reconciler) setupConnectionTargetsIndex(ctx context.Context, mgr ctrl.Manager) error {
 	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ReleaseBinding{},
 		connectionTargetsIndex, func(obj client.Object) []string {
-			rb := obj.(*openchoreov1alpha1.ReleaseBinding)
-			if len(rb.Status.ConnectionTargets) == 0 {
-				return nil
-			}
-			seen := make(map[string]struct{})
-			var keys []string
-			for _, conn := range rb.Status.ConnectionTargets {
-				key := makeConnectionTargetKey(conn.Namespace, conn.Project, conn.Component, conn.Environment)
-				if _, ok := seen[key]; !ok {
-					seen[key] = struct{}{}
-					keys = append(keys, key)
-				}
-			}
-			return keys
+			return indexConnectionTargets(obj.(*openchoreov1alpha1.ReleaseBinding))
 		})
+}
+
+// setupAgentConnectionTargetsIndex registers a field index that extracts unique
+// namespace/project/agent/environment keys from the agents among each ReleaseBinding's
+// status.connectionTargets.
+func (r *Reconciler) setupAgentConnectionTargetsIndex(ctx context.Context, mgr ctrl.Manager) error {
+	return mgr.GetFieldIndexer().IndexField(ctx, &openchoreov1alpha1.ReleaseBinding{},
+		agentConnectionTargetsIndex, func(obj client.Object) []string {
+			return indexAgentConnectionTargets(obj.(*openchoreov1alpha1.ReleaseBinding))
+		})
+}
+
+// indexConnectionTargets is the field-indexer function for connectionTargetsIndex. It
+// keys the component targets only; indexAgentConnectionTargets keys the agents.
+func indexConnectionTargets(rb *openchoreov1alpha1.ReleaseBinding) []string {
+	return uniqueConnectionTargetKeys(rb, func(t openchoreov1alpha1.ConnectionTarget) string {
+		if t.Agent != "" {
+			return ""
+		}
+		return t.Component
+	})
+}
+
+// indexAgentConnectionTargets is the field-indexer function for agentConnectionTargetsIndex.
+func indexAgentConnectionTargets(rb *openchoreov1alpha1.ReleaseBinding) []string {
+	return uniqueConnectionTargetKeys(rb, func(t openchoreov1alpha1.ConnectionTarget) string {
+		return t.Agent
+	})
+}
+
+// uniqueConnectionTargetKeys returns the unique namespace/project/name/environment keys of
+// the connection targets that name returns a name for.
+func uniqueConnectionTargetKeys(rb *openchoreov1alpha1.ReleaseBinding,
+	name func(openchoreov1alpha1.ConnectionTarget) string) []string {
+	if len(rb.Status.ConnectionTargets) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{})
+	var keys []string
+	for _, conn := range rb.Status.ConnectionTargets {
+		n := name(conn)
+		if n == "" {
+			continue
+		}
+		key := makeConnectionTargetKey(conn.Namespace, conn.Project, n, conn.Environment)
+		if _, ok := seen[key]; !ok {
+			seen[key] = struct{}{}
+			keys = append(keys, key)
+		}
+	}
+	return keys
 }
 
 // endpointStatusChangedPredicate returns a predicate that only passes when
@@ -205,6 +248,68 @@ func (r *Reconciler) findConsumerReleaseBindings(ctx context.Context, obj client
 				Name:      consumer.Name,
 				Namespace: consumer.Namespace,
 			},
+		})
+	}
+	return requests
+}
+
+// agentEndpointsChangedPredicate passes a create or a delete of an AgentReleaseBinding,
+// and an update that changes its state or its status.endpoints, which is what a
+// component that calls the agent reads from it. Other status changes, such as the
+// agent's own conditions, do not reach its consumers.
+func agentEndpointsChangedPredicate() predicate.Predicate {
+	return predicate.Funcs{
+		CreateFunc: func(_ event.CreateEvent) bool {
+			return true
+		},
+		UpdateFunc: func(e event.UpdateEvent) bool {
+			oldB, ok := e.ObjectOld.(*openchoreov1alpha1.AgentReleaseBinding)
+			if !ok {
+				return false
+			}
+			newB, ok := e.ObjectNew.(*openchoreov1alpha1.AgentReleaseBinding)
+			if !ok {
+				return false
+			}
+			if oldB.Spec.State != newB.Spec.State {
+				return true
+			}
+			return !apiequality.Semantic.DeepEqual(oldB.Status.Endpoints, newB.Status.Endpoints)
+		},
+		DeleteFunc: func(_ event.DeleteEvent) bool {
+			return true
+		},
+		GenericFunc: func(_ event.GenericEvent) bool {
+			return false
+		},
+	}
+}
+
+// findConsumerReleaseBindingsForAgent returns reconcile requests for all ReleaseBindings
+// that depend on an endpoint of the agent whose AgentReleaseBinding changed.
+func (r *Reconciler) findConsumerReleaseBindingsForAgent(ctx context.Context, obj client.Object) []reconcile.Request {
+	b, ok := obj.(*openchoreov1alpha1.AgentReleaseBinding)
+	if !ok {
+		return nil
+	}
+	if b.Spec.Owner.ProjectName == "" || b.Spec.Owner.AgentName == "" || b.Spec.Environment == "" {
+		return nil
+	}
+
+	targetKey := makeConnectionTargetKey(b.Namespace, b.Spec.Owner.ProjectName, b.Spec.Owner.AgentName, b.Spec.Environment)
+
+	var consumers openchoreov1alpha1.ReleaseBindingList
+	if err := r.List(ctx, &consumers,
+		client.MatchingFields{agentConnectionTargetsIndex: targetKey}); err != nil {
+		log.FromContext(ctx).Error(err, "Failed to list consumer ReleaseBindings of an agent",
+			"agentReleaseBinding", b.Name)
+		return nil
+	}
+
+	requests := make([]reconcile.Request, 0, len(consumers.Items))
+	for _, consumer := range consumers.Items {
+		requests = append(requests, reconcile.Request{
+			NamespacedName: types.NamespacedName{Name: consumer.Name, Namespace: consumer.Namespace},
 		})
 	}
 	return requests

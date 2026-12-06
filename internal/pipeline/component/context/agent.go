@@ -222,7 +222,8 @@ type AgentDependencyItem struct {
 	// Project is the project of the target.
 	Project string `json:"project"`
 
-	// Component is the target Component.
+	// Component is the target Component, or the target Agent of a dependency on an
+	// agent.
 	Component string `json:"component"`
 
 	// Endpoint is the name of the endpoint on the target.

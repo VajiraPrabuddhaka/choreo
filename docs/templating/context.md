@@ -563,7 +563,7 @@ dependencies: # ${dependencies}
   items: # ${dependencies.items} - endpoint connections
     - namespace: "ns1"                        # ${dependencies.items[0].namespace} - target component's namespace
       project: "proj1"                        # ${dependencies.items[0].project} - target project name
-      component: "svc-a"                      # ${dependencies.items[0].component} - target component name
+      component: "svc-a"                      # ${dependencies.items[0].component} - target component name, or the agent's name for a dependency on an agent
       endpoint: "http"                        # ${dependencies.items[0].endpoint} - target endpoint name
       visibility: "project"                   # ${dependencies.items[0].visibility} - resolved visibility level
       envVars: # ${dependencies.items[0].envVars} - per-connection env vars

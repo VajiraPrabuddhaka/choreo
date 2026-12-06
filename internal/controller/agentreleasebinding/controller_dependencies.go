@@ -124,7 +124,7 @@ func collectDependencies(binding *openchoreov1alpha1.AgentReleaseBinding, releas
 	}
 	for _, c := range workloadDeps {
 		deps = append(deps, dependency{
-			target:      target(c.Project, c.Component, "", c.ReleaseLine, c.Name, c.Visibility),
+			target:      target(c.Project, c.Component, c.Agent, c.ReleaseLine, c.Name, c.Visibility),
 			envBindings: c.EnvBindings,
 			kind:        dependencyKindWorkload,
 		})
@@ -229,7 +229,7 @@ func (r *Reconciler) resolveComponentDependency(ctx context.Context, dep *depend
 	if rb.Spec.State == openchoreov1alpha1.ReleaseStateUndeploy {
 		return nil, "component is undeployed", nil
 	}
-	url, reason := endpointURL(rb.Status.Endpoints, t)
+	url, reason := releasebinding.EndpointURLForVisibility(rb.Status.Endpoints, t.Endpoint, t.Visibility)
 	if url == nil {
 		return nil, reason, nil
 	}
@@ -244,27 +244,20 @@ func (r *Reconciler) resolveComponentDependency(ctx context.Context, dep *depend
 	return &resolution{url: *url, targetPort: targetPort(release.Spec.Workload, t.Endpoint)}, "", nil
 }
 
+// resolveAgentDependency resolves another agent the way a component that depends on an
+// agent does, and reads the pod port behind the endpoint from the agent's release.
 func (r *Reconciler) resolveAgentDependency(ctx context.Context, dep *dependency) (*resolution, string, error) {
 	t := dep.target
-	bindings := &openchoreov1alpha1.AgentReleaseBindingList{}
-	if err := r.List(ctx, bindings, client.InNamespace(t.Namespace), client.MatchingFields{
-		controller.IndexKeyAgentReleaseBindingOwnerEnv: controller.MakeAgentReleaseBindingOwnerEnvKey(t.Project, t.Agent, t.Environment),
-	}); err != nil {
-		return nil, "", fmt.Errorf("failed to list AgentReleaseBindings of agent %s/%s: %w", t.Project, t.Agent, err)
-	}
-	switch {
-	case len(bindings.Items) == 0:
-		return nil, fmt.Sprintf("AgentReleaseBinding not found for agent %s/%s in environment %s", t.Project, t.Agent, t.Environment), nil
-	case len(bindings.Items) > 1:
-		return nil, fmt.Sprintf("multiple AgentReleaseBindings found for agent %s/%s in environment %s", t.Project, t.Agent, t.Environment), nil
-	}
-	b := &bindings.Items[0]
-	if b.Spec.State == openchoreov1alpha1.ReleaseStateUndeploy {
-		return nil, "agent is undeployed", nil
-	}
-	url, reason := endpointURL(b.Status.Endpoints, t)
-	if url == nil {
-		return nil, reason, nil
+	b, url, reason, err := releasebinding.ResolveAgentEndpoint(ctx, r.Client, releasebinding.AgentEndpoint{
+		Namespace:   t.Namespace,
+		Project:     t.Project,
+		Agent:       t.Agent,
+		Environment: t.Environment,
+		Endpoint:    t.Endpoint,
+		Visibility:  t.Visibility,
+	})
+	if err != nil || url == nil {
+		return nil, reason, err
 	}
 
 	release := &openchoreov1alpha1.AgentRelease{}
@@ -275,21 +268,6 @@ func (r *Reconciler) resolveAgentDependency(ctx context.Context, dep *dependency
 		return nil, "", fmt.Errorf("failed to get AgentRelease %q: %w", b.Spec.ReleaseName, err)
 	}
 	return &resolution{url: *url, targetPort: targetPort(release.Spec.Workload, t.Endpoint)}, "", nil
-}
-
-// endpointURL returns the address of the target's endpoint for the visibility the
-// agent consumes it at, or the reason it has none yet.
-func endpointURL(endpoints []openchoreov1alpha1.EndpointURLStatus, t openchoreov1alpha1.AgentConnectionTarget) (*openchoreov1alpha1.EndpointURL, string) {
-	for _, ep := range endpoints {
-		if ep.Name != t.Endpoint {
-			continue
-		}
-		if url := releasebinding.ResolveURLForVisibility(ep, t.Visibility); url != nil {
-			return url, ""
-		}
-		return nil, fmt.Sprintf("endpoint %q has no URL for visibility %s", t.Endpoint, t.Visibility)
-	}
-	return nil, fmt.Sprintf("endpoint %q not yet resolved", t.Endpoint)
 }
 
 // targetPort returns the pod port of an endpoint: its targetPort, or its port.

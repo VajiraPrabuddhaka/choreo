@@ -136,9 +136,11 @@ func buildAgentContext(
 				ResolvedEndpoint: d.endpoint,
 			})
 		case dependencyKindWorkload:
+			// A dependency on another agent is named in component, as an item of a
+			// component's dependencies is.
 			dependencies.Items = append(dependencies.Items, pipelinecontext.AgentDependencyItem{
 				Project:          t.Project,
-				Component:        t.Component,
+				Component:        d.name(),
 				Endpoint:         t.Endpoint,
 				Visibility:       string(t.Visibility),
 				ResolvedEndpoint: d.endpoint,

@@ -35,6 +35,7 @@ func buildConnectionTargets(
 			Namespace:   releaseBinding.Namespace,
 			Project:     project,
 			Component:   conn.Component,
+			Agent:       conn.Agent,
 			ReleaseLine: conn.ReleaseLine,
 			Endpoint:    conn.Name,
 			Visibility:  openchoreov1alpha1.EndpointVisibility(conn.Visibility),
@@ -45,7 +46,8 @@ func buildConnectionTargets(
 }
 
 // resolveConnections resolves all connection targets by looking up dependency
-// ReleaseBindings and extracting endpoint URLs from their status.
+// ReleaseBindings, or the AgentReleaseBindings of target agents, and extracting
+// endpoint URLs from their status.
 func (r *Reconciler) resolveConnections(
 	ctx context.Context,
 	targets []openchoreov1alpha1.ConnectionTarget,
@@ -73,12 +75,17 @@ func (r *Reconciler) resolveConnections(
 }
 
 // resolveConnection attempts to resolve a single connection target by looking up the
-// dependency ReleaseBinding and extracting the endpoint URL from its status.
+// dependency ReleaseBinding and extracting the endpoint URL from its status. A target
+// that is an agent resolves from the agent's AgentReleaseBinding instead.
 // It returns a non-nil error only for transient API failures that should trigger a requeue.
 func (r *Reconciler) resolveConnection(
 	ctx context.Context,
 	conn openchoreov1alpha1.ConnectionTarget,
 ) (*openchoreov1alpha1.ResolvedConnection, *openchoreov1alpha1.PendingConnection, error) {
+	if conn.Agent != "" {
+		return r.resolveAgentConnection(ctx, conn)
+	}
+
 	indexKey := controller.MakeReleaseBindingOwnerEnvKey(conn.Project, conn.Component, conn.Environment)
 
 	var rbList openchoreov1alpha1.ReleaseBindingList
@@ -128,40 +135,26 @@ func (r *Reconciler) resolveConnection(
 		}, nil
 	}
 
-	for _, ep := range rb.Status.Endpoints {
-		if ep.Name != conn.Endpoint {
-			continue
-		}
-		url := resolveURLForVisibility(ep, conn.Visibility)
-		if url == nil {
-			return nil, &openchoreov1alpha1.PendingConnection{
-				Namespace:   conn.Namespace,
-				Project:     conn.Project,
-				Component:   conn.Component,
-				ReleaseLine: conn.ReleaseLine,
-				Endpoint:    conn.Endpoint,
-				Reason:      fmt.Sprintf("endpoint %q has no URL for visibility %s", conn.Endpoint, conn.Visibility),
-			}, nil
-		}
-		return &openchoreov1alpha1.ResolvedConnection{
+	url, reason := EndpointURLForVisibility(rb.Status.Endpoints, conn.Endpoint, conn.Visibility)
+	if url == nil {
+		return nil, &openchoreov1alpha1.PendingConnection{
 			Namespace:   conn.Namespace,
 			Project:     conn.Project,
 			Component:   conn.Component,
 			ReleaseLine: conn.ReleaseLine,
 			Endpoint:    conn.Endpoint,
-			Visibility:  conn.Visibility,
-			URL:         *url,
-		}, nil, nil
+			Reason:      reason,
+		}, nil
 	}
-
-	return nil, &openchoreov1alpha1.PendingConnection{
+	return &openchoreov1alpha1.ResolvedConnection{
 		Namespace:   conn.Namespace,
 		Project:     conn.Project,
 		Component:   conn.Component,
 		ReleaseLine: conn.ReleaseLine,
 		Endpoint:    conn.Endpoint,
-		Reason:      fmt.Sprintf("endpoint %q not yet resolved", conn.Endpoint),
-	}, nil
+		Visibility:  conn.Visibility,
+		URL:         *url,
+	}, nil, nil
 }
 
 // missingBindingReason explains why no ReleaseBinding matches the target.
@@ -211,10 +204,10 @@ func buildConnectionItems(
 		return nil
 	}
 
-	// Build lookup: "namespace/project/component/releaseLine/endpoint/visibility" → ResolvedConnection
+	// Build lookup: "namespace/project/component/agent/releaseLine/endpoint/visibility" → ResolvedConnection
 	resolved := make(map[string]openchoreov1alpha1.ResolvedConnection, len(releaseBinding.Status.ResolvedConnections))
 	for _, rc := range releaseBinding.Status.ResolvedConnections {
-		resolved[connectionKey(rc.Namespace, rc.Project, rc.Component, rc.ReleaseLine, rc.Endpoint, string(rc.Visibility))] = rc
+		resolved[connectionKey(rc.Namespace, rc.Project, rc.Component, rc.Agent, rc.ReleaseLine, rc.Endpoint, string(rc.Visibility))] = rc
 	}
 
 	items := make([]pipelinecontext.ConnectionItem, 0, len(connections))
@@ -224,15 +217,20 @@ func buildConnectionItems(
 			project = releaseBinding.Spec.Owner.ProjectName
 		}
 
+		// An agent target is named in component, as it is in the dependencies of an agent.
+		target := conn.Component
+		if conn.Agent != "" {
+			target = conn.Agent
+		}
 		item := pipelinecontext.ConnectionItem{
 			Namespace:  releaseBinding.Namespace,
 			Project:    project,
-			Component:  conn.Component,
+			Component:  target,
 			Endpoint:   conn.Name,
 			Visibility: conn.Visibility,
 		}
 
-		key := connectionKey(releaseBinding.Namespace, project, conn.Component, conn.ReleaseLine, conn.Name, conn.Visibility)
+		key := connectionKey(releaseBinding.Namespace, project, conn.Component, conn.Agent, conn.ReleaseLine, conn.Name, conn.Visibility)
 		if rc, ok := resolved[key]; ok {
 			item.EnvVars = buildEnvVarsForConnection(conn, rc)
 		}
@@ -333,23 +331,25 @@ func allConnectionsResolved(
 	}
 	resolved := make(map[string]struct{}, len(releaseBinding.Status.ResolvedConnections))
 	for _, rc := range releaseBinding.Status.ResolvedConnections {
-		resolved[connectionKey(rc.Namespace, rc.Project, rc.Component, rc.ReleaseLine, rc.Endpoint, string(rc.Visibility))] = struct{}{}
+		resolved[connectionKey(rc.Namespace, rc.Project, rc.Component, rc.Agent, rc.ReleaseLine, rc.Endpoint, string(rc.Visibility))] = struct{}{}
 	}
 	for _, conn := range connections {
 		project := conn.Project
 		if project == "" {
 			project = releaseBinding.Spec.Owner.ProjectName
 		}
-		if _, ok := resolved[connectionKey(releaseBinding.Namespace, project, conn.Component, conn.ReleaseLine, conn.Name, conn.Visibility)]; !ok {
+		if _, ok := resolved[connectionKey(releaseBinding.Namespace, project, conn.Component, conn.Agent, conn.ReleaseLine, conn.Name, conn.Visibility)]; !ok {
 			return false
 		}
 	}
 	return true
 }
 
-// connectionKey builds a lookup key for a connection target. Each line of a component is its own target.
-func connectionKey(namespace, project, component, releaseLine, endpoint, visibility string) string {
-	return namespace + "/" + project + "/" + component + "/" + releaseLine + "/" + endpoint + "/" + visibility
+// connectionKey builds a lookup key for a connection target: a component, or an agent.
+// Exactly one of component and agent is set, so a component and an agent of the same
+// name are different targets. Each line of a component is its own target.
+func connectionKey(namespace, project, component, agent, releaseLine, endpoint, visibility string) string {
+	return namespace + "/" + project + "/" + component + "/" + agent + "/" + releaseLine + "/" + endpoint + "/" + visibility
 }
 
 // setConnectionsCondition sets the ConnectionsResolved condition on the ReleaseBinding.
