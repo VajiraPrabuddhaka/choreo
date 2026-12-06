@@ -188,21 +188,30 @@ type Schema struct {
 	Content string `json:"content,omitempty"`
 }
 
-// WorkloadConnection represents a connection to another component's endpoint.
+// WorkloadConnection is a dependency of a workload on an endpoint of a Component or
+// of an Agent. Exactly one of component and agent is set.
+// +kubebuilder:validation:XValidation:rule="has(self.component) != has(self.agent)",message="set exactly one of component and agent"
+// +kubebuilder:validation:XValidation:rule="!has(self.releaseLine) || has(self.component)",message="releaseLine is supported only with component; an Agent has only its main line"
 type WorkloadConnection struct {
-	// Project is the target component's project name.
-	// If empty, defaults to the same project as the consumer.
-	// Required when namespace is specified.
+	// Project is the project of the target Component or Agent.
+	// If empty, it is the consumer's own project.
 	// +optional
 	Project string `json:"project,omitempty"`
 
-	// Component is the target component name.
-	// +kubebuilder:validation:Required
+	// Component is the name of the target Component. Set exactly one of component
+	// and agent.
+	// +optional
 	// +kubebuilder:validation:MinLength=1
-	Component string `json:"component"`
+	Component string `json:"component,omitempty"`
 
-	// ReleaseLine is the target component's release line. Empty targets its main line.
-	// It never follows the consumer's own line.
+	// Agent is the name of the target Agent. Set exactly one of component and agent.
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	Agent string `json:"agent,omitempty"`
+
+	// ReleaseLine is the release line of the target Component. Empty targets its main
+	// line. It never follows the consumer's own line. A dependency on an Agent has no
+	// release line, as an Agent has only its main line.
 	// +optional
 	// +kubebuilder:validation:MaxLength=63
 	// +kubebuilder:validation:XValidation:rule="self != 'main'",message="main is the implicit line; omit releaseLine for it"
@@ -210,7 +219,8 @@ type WorkloadConnection struct {
 	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
 	ReleaseLine string `json:"releaseLine,omitempty"`
 
-	// Name is the target endpoint name on the target component.
+	// Name is the name of the endpoint on the target, such as a2a for the A2A
+	// endpoint of an Agent.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1
 	Name string `json:"name"`
@@ -246,10 +256,11 @@ type ConnectionEnvBindings struct {
 	BasePath string `json:"basePath,omitempty"`
 }
 
-// WorkloadDependencies defines the dependencies of a workload on other components' endpoints
-// and on project-bound Resources.
+// WorkloadDependencies defines the dependencies of a workload on the endpoints of other
+// Components and of Agents, and on project-bound Resources.
 type WorkloadDependencies struct {
-	// Endpoints define how this workload consumes endpoints from other components.
+	// Endpoints define how this workload consumes endpoints of other Components and
+	// of Agents.
 	// +optional
 	// +kubebuilder:validation:MaxItems=50
 	Endpoints []WorkloadConnection `json:"endpoints,omitempty"`
@@ -344,7 +355,8 @@ type WorkloadTemplateSpec struct {
 	// +optional
 	Endpoints map[string]WorkloadEndpoint `json:"endpoints,omitempty"`
 
-	// Dependencies define the dependencies of this workload on other components.
+	// Dependencies define the dependencies of this workload on the endpoints of other
+	// Components and of Agents, and on Resources.
 	// +optional
 	Dependencies *WorkloadDependencies `json:"dependencies,omitempty"`
 

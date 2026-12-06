@@ -223,7 +223,7 @@ Resources are organized under Kubernetes namespaces which serve as organizationa
 | `container.env[]` | EnvVar[] | No | Environment variables (key/value or secretKeyRef) |
 | `container.files[]` | FileVar[] | No | Mounted files (key/mountPath/value or secretKeyRef) |
 | `endpoints` | map[string]WorkloadEndpoint | No | Named endpoints with type, port, visibility, basePath |
-| `dependencies.endpoints[]` | WorkloadConnection[] | No | Dependencies on other components' endpoints |
+| `dependencies.endpoints[]` | WorkloadConnection[] | No | Dependencies on the endpoints of other components and of agents |
 | `dependencies.resources[]` | WorkloadResourceDependency[] | No | Dependencies on project-bound Resources (ref + envBindings + fileBindings) |
 
 **Endpoint Fields:**
@@ -244,6 +244,12 @@ each to the other, rejects them when they differ, and warns on any use of a depr
 `A2A` is the Agent2Agent protocol, which an agent serves for other agents to call. It runs over
 HTTP, so an A2A endpoint is routed and addressed the same way as an HTTP endpoint. A type can tell
 such an endpoint apart by its protocol (e.g., `ep.protocol == "A2A"`), whatever its name is.
+
+A dependency in `dependencies.endpoints[]` names its target in `component` or in `agent`, and
+exactly one of the two is set. A dependency on an agent names one of the agent's endpoints in
+`name` (e.g., `a2a`), and its address comes from the agent's AgentReleaseBinding in the consumer's
+environment, so `envBindings` receive the agent's URL as they do a component's. It cannot set
+`releaseLine`, as an Agent has only its main line.
 
 **Relationships:**
 - Owner: Component (via `spec.owner.componentName`)

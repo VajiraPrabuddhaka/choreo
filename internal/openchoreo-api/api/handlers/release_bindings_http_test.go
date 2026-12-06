@@ -154,6 +154,39 @@ func TestReleaseBindingHTTPGet(t *testing.T) {
 	assertConformsToSpec(t, req, rec.Code, rec.Result().Header, bodyBytes)
 }
 
+// The connections of a binding to an agent name the agent in place of a component.
+func TestReleaseBindingHTTPGetWithAgentConnections(t *testing.T) {
+	rb := seedReleaseBinding("rb-1")
+	rb.Status.ResolvedConnections = []openchoreov1alpha1.ResolvedConnection{{
+		Namespace: testNS, Project: "test-proj", Agent: "support-triage", Endpoint: "a2a",
+		Visibility: openchoreov1alpha1.EndpointVisibilityProject,
+		URL:        openchoreov1alpha1.EndpointURL{Scheme: "http", Host: "support-triage.dp.svc.cluster.local", Port: 8001},
+	}}
+	rb.Status.PendingConnections = []openchoreov1alpha1.PendingConnection{{
+		Namespace: testNS, Project: "test-proj", Agent: "billing-agent", Endpoint: "a2a",
+		Reason: "AgentReleaseBinding not found for agent test-proj/billing-agent in environment dev",
+	}}
+	bundle := newRBBundle(t, []client.Object{rb}, &allowAllPDP{})
+
+	req, rec := doRequest(t, bundle.handler, http.MethodGet,
+		"/api/v1/namespaces/"+testNS+"/releasebindings/rb-1", nil)
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	bodyBytes := rec.Body.Bytes()
+	var resp gen.ReleaseBinding
+	require.NoError(t, json.Unmarshal(bodyBytes, &resp))
+	require.NotNil(t, resp.Status)
+	require.NotNil(t, resp.Status.ResolvedConnections)
+	require.Len(t, *resp.Status.ResolvedConnections, 1)
+	assert.Equal(t, new("support-triage"), (*resp.Status.ResolvedConnections)[0].Agent)
+	assert.Nil(t, (*resp.Status.ResolvedConnections)[0].Component)
+	require.NotNil(t, resp.Status.PendingConnections)
+	require.Len(t, *resp.Status.PendingConnections, 1)
+	assert.Equal(t, new("billing-agent"), (*resp.Status.PendingConnections)[0].Agent)
+
+	assertConformsToSpec(t, req, rec.Code, rec.Result().Header, bodyBytes)
+}
+
 func TestReleaseBindingHTTPGetNotFound(t *testing.T) {
 	bundle := newRBBundle(t, nil, &allowAllPDP{})
 

@@ -8,28 +8,32 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-// ConnectionTarget identifies a specific endpoint on a target component to resolve.
+// ConnectionTarget identifies a specific endpoint on a target component or agent to
+// resolve.
 type ConnectionTarget struct {
-	// Namespace is the control plane namespace of the target component.
+	// Namespace is the control plane namespace of the target.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1
 	Namespace string `json:"namespace"`
 
-	// Project is the name of the project that owns the target component.
+	// Project is the name of the project that owns the target.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1
 	Project string `json:"project"`
 
-	// Component is the name of the target component.
-	// +kubebuilder:validation:Required
-	// +kubebuilder:validation:MinLength=1
-	Component string `json:"component"`
+	// Component is the name of the target component. Empty when the target is an agent.
+	// +optional
+	Component string `json:"component,omitempty"`
+
+	// Agent is the name of the target agent. Empty when the target is a component.
+	// +optional
+	Agent string `json:"agent,omitempty"`
 
 	// ReleaseLine is the target component's release line. Empty for its main line.
 	// +optional
 	ReleaseLine string `json:"releaseLine,omitempty"`
 
-	// Endpoint is the name of the endpoint on the target component.
+	// Endpoint is the name of the endpoint on the target.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1
 	Endpoint string `json:"endpoint"`
@@ -46,23 +50,27 @@ type ConnectionTarget struct {
 
 // ResolvedConnection holds the resolved URL for a single connection.
 type ResolvedConnection struct {
-	// Namespace is the control plane namespace of the target component.
+	// Namespace is the control plane namespace of the target.
 	// +kubebuilder:validation:MinLength=1
 	Namespace string `json:"namespace"`
 
-	// Project is the name of the project that owns the target component.
+	// Project is the name of the project that owns the target.
 	// +kubebuilder:validation:MinLength=1
 	Project string `json:"project"`
 
-	// Component is the name of the target component.
-	// +kubebuilder:validation:MinLength=1
-	Component string `json:"component"`
+	// Component is the name of the target component. Empty when the target is an agent.
+	// +optional
+	Component string `json:"component,omitempty"`
+
+	// Agent is the name of the target agent. Empty when the target is a component.
+	// +optional
+	Agent string `json:"agent,omitempty"`
 
 	// ReleaseLine is the target component's release line. Empty for its main line.
 	// +optional
 	ReleaseLine string `json:"releaseLine,omitempty"`
 
-	// Endpoint is the name of the endpoint on the target component.
+	// Endpoint is the name of the endpoint on the target.
 	// +kubebuilder:validation:MinLength=1
 	Endpoint string `json:"endpoint"`
 
@@ -75,23 +83,27 @@ type ResolvedConnection struct {
 
 // PendingConnection represents a connection that could not be resolved.
 type PendingConnection struct {
-	// Namespace is the control plane namespace of the target component.
+	// Namespace is the control plane namespace of the target.
 	// +kubebuilder:validation:MinLength=1
 	Namespace string `json:"namespace"`
 
-	// Project is the name of the project that owns the target component.
+	// Project is the name of the project that owns the target.
 	// +kubebuilder:validation:MinLength=1
 	Project string `json:"project"`
 
-	// Component is the name of the target component.
-	// +kubebuilder:validation:MinLength=1
-	Component string `json:"component"`
+	// Component is the name of the target component. Empty when the target is an agent.
+	// +optional
+	Component string `json:"component,omitempty"`
+
+	// Agent is the name of the target agent. Empty when the target is a component.
+	// +optional
+	Agent string `json:"agent,omitempty"`
 
 	// ReleaseLine is the target component's release line. Empty for its main line.
 	// +optional
 	ReleaseLine string `json:"releaseLine,omitempty"`
 
-	// Endpoint is the name of the endpoint on the target component.
+	// Endpoint is the name of the endpoint on the target.
 	// +kubebuilder:validation:MinLength=1
 	Endpoint string `json:"endpoint"`
 

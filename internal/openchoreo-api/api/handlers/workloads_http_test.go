@@ -187,6 +187,52 @@ func TestWorkloadHTTPCreate(t *testing.T) {
 	assertConformsToSpec(t, req, rec.Code, rec.Result().Header, bodyBytes)
 }
 
+// A dependency on an agent's endpoint names the agent in place of a component, and
+// the API keeps it through to the stored Workload and in the response. This is the
+// request that the build of a component sends after occ workload create.
+func TestWorkloadHTTPCreateWithAgentDependency(t *testing.T) {
+	seedComponent := &openchoreov1alpha1.Component{
+		ObjectMeta: metav1.ObjectMeta{Name: "test-comp", Namespace: testNS},
+	}
+	bundle := newWLBundle(t, []client.Object{seedComponent}, &allowAllPDP{})
+
+	body := []byte(`{
+		"metadata": {"name": "wl-1"},
+		"spec": {
+			"owner": {"projectName": "test-proj", "componentName": "test-comp"},
+			"container": {"image": "registry.example/desk-console:v1"},
+			"dependencies": {"endpoints": [{
+				"agent": "support-triage", "name": "a2a", "visibility": "project",
+				"envBindings": {"address": "TRIAGE_AGENT_URL"}
+			}]}
+		}
+	}`)
+	req, rec := doRequest(t, bundle.handler, http.MethodPost,
+		"/api/v1/namespaces/"+testNS+"/workloads", body)
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+
+	var k8sWL openchoreov1alpha1.Workload
+	require.NoError(t, bundle.fakeClient.Get(context.Background(),
+		types.NamespacedName{Name: "wl-1", Namespace: testNS}, &k8sWL))
+	require.Len(t, k8sWL.Spec.GetDependencyEndpoints(), 1)
+	dep := k8sWL.Spec.GetDependencyEndpoints()[0]
+	assert.Equal(t, "support-triage", dep.Agent)
+	assert.Empty(t, dep.Component)
+	assert.Equal(t, "a2a", dep.Name)
+	assert.Equal(t, "TRIAGE_AGENT_URL", dep.EnvBindings.Address)
+
+	bodyBytes := rec.Body.Bytes()
+	var resp gen.Workload
+	require.NoError(t, json.Unmarshal(bodyBytes, &resp))
+	require.NotNil(t, resp.Spec.Dependencies)
+	require.NotNil(t, resp.Spec.Dependencies.Endpoints)
+	require.Len(t, *resp.Spec.Dependencies.Endpoints, 1)
+	assert.Equal(t, new("support-triage"), (*resp.Spec.Dependencies.Endpoints)[0].Agent)
+	assert.Nil(t, (*resp.Spec.Dependencies.Endpoints)[0].Component)
+
+	assertConformsToSpec(t, req, rec.Code, rec.Result().Header, bodyBytes)
+}
+
 func TestWorkloadHTTPCreateComponentNotFound(t *testing.T) {
 	// No component seeded — the service should return a 400.
 	bundle := newWLBundle(t, nil, &allowAllPDP{})

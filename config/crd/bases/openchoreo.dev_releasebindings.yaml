@@ -347,16 +347,20 @@ spec:
                   ConnectionTargets lists the connection targets derived from the workload connections.
                   Used as an index source for finding consumer ReleaseBindings when a provider's endpoints change.
                 items:
-                  description: ConnectionTarget identifies a specific endpoint on
-                    a target component to resolve.
+                  description: |-
+                    ConnectionTarget identifies a specific endpoint on a target component or agent to
+                    resolve.
                   properties:
+                    agent:
+                      description: Agent is the name of the target agent. Empty when
+                        the target is a component.
+                      type: string
                     component:
                       description: Component is the name of the target component.
-                      minLength: 1
+                        Empty when the target is an agent.
                       type: string
                     endpoint:
-                      description: Endpoint is the name of the endpoint on the target
-                        component.
+                      description: Endpoint is the name of the endpoint on the target.
                       minLength: 1
                       type: string
                     environment:
@@ -366,12 +370,12 @@ spec:
                       type: string
                     namespace:
                       description: Namespace is the control plane namespace of the
-                        target component.
+                        target.
                       minLength: 1
                       type: string
                     project:
                       description: Project is the name of the project that owns the
-                        target component.
+                        target.
                       minLength: 1
                       type: string
                     releaseLine:
@@ -388,7 +392,6 @@ spec:
                       - external
                       type: string
                   required:
-                  - component
                   - endpoint
                   - namespace
                   - project
@@ -671,23 +674,26 @@ spec:
                   description: PendingConnection represents a connection that could
                     not be resolved.
                   properties:
+                    agent:
+                      description: Agent is the name of the target agent. Empty when
+                        the target is a component.
+                      type: string
                     component:
                       description: Component is the name of the target component.
-                      minLength: 1
+                        Empty when the target is an agent.
                       type: string
                     endpoint:
-                      description: Endpoint is the name of the endpoint on the target
-                        component.
+                      description: Endpoint is the name of the endpoint on the target.
                       minLength: 1
                       type: string
                     namespace:
                       description: Namespace is the control plane namespace of the
-                        target component.
+                        target.
                       minLength: 1
                       type: string
                     project:
                       description: Project is the name of the project that owns the
-                        target component.
+                        target.
                       minLength: 1
                       type: string
                     reason:
@@ -699,7 +705,6 @@ spec:
                         Empty for its main line.
                       type: string
                   required:
-                  - component
                   - endpoint
                   - namespace
                   - project
@@ -748,23 +753,26 @@ spec:
                   description: ResolvedConnection holds the resolved URL for a single
                     connection.
                   properties:
+                    agent:
+                      description: Agent is the name of the target agent. Empty when
+                        the target is a component.
+                      type: string
                     component:
                       description: Component is the name of the target component.
-                      minLength: 1
+                        Empty when the target is an agent.
                       type: string
                     endpoint:
-                      description: Endpoint is the name of the endpoint on the target
-                        component.
+                      description: Endpoint is the name of the endpoint on the target.
                       minLength: 1
                       type: string
                     namespace:
                       description: Namespace is the control plane namespace of the
-                        target component.
+                        target.
                       minLength: 1
                       type: string
                     project:
                       description: Project is the name of the project that owns the
-                        target component.
+                        target.
                       minLength: 1
                       type: string
                     releaseLine:
@@ -802,7 +810,6 @@ spec:
                       - external
                       type: string
                   required:
-                  - component
                   - endpoint
                   - namespace
                   - project

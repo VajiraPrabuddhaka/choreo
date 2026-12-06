@@ -335,10 +335,17 @@ func TestGetWorkloadSchema(t *testing.T) {
 		require.True(t, ok, "schema must define dependencies")
 		assert.Equal(t, "object", deps.Type)
 
-		// Endpoint dependencies on other components.
+		// Endpoint dependencies on other components and on agents.
 		endpoints, ok := deps.Properties["endpoints"]
 		require.True(t, ok, "dependencies must define endpoints")
 		assert.Equal(t, "array", endpoints.Type)
+		require.NotNil(t, endpoints.Items)
+		require.NotNil(t, endpoints.Items.Schema)
+		conn := endpoints.Items.Schema
+		assert.Contains(t, conn.Properties, "component")
+		assert.Contains(t, conn.Properties, "agent")
+		assert.NotContains(t, conn.Required, "component", "a dependency on an agent names no component")
+		assert.ElementsMatch(t, []string{"name", "visibility"}, conn.Required)
 
 		// Resource dependencies on project-bound Resources.
 		resources, ok := deps.Properties["resources"]

@@ -419,3 +419,72 @@ var _ = Describe("Workload endpoint protocol CRD validation", func() {
 		Expect(err.Error()).To(ContainSubstring(`Unsupported value: "a2a"`))
 	})
 })
+
+// newWorkloadDependingOn returns a component's Workload with one endpoint dependency.
+func newWorkloadDependingOn(name string, dep openchoreov1alpha1.WorkloadConnection) *openchoreov1alpha1.Workload {
+	return &openchoreov1alpha1.Workload{
+		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default"},
+		Spec: openchoreov1alpha1.WorkloadSpec{
+			Owner: openchoreov1alpha1.WorkloadOwner{ProjectName: "customer-support", ComponentName: "desk-console"},
+			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
+				Container: openchoreov1alpha1.Container{Image: "registry.example/desk-console@sha256:0123"},
+				Dependencies: &openchoreov1alpha1.WorkloadDependencies{
+					Endpoints: []openchoreov1alpha1.WorkloadConnection{dep},
+				},
+			},
+		},
+	}
+}
+
+var _ = Describe("Workload dependency target CRD validation", func() {
+	agentDep := func() openchoreov1alpha1.WorkloadConnection {
+		return openchoreov1alpha1.WorkloadConnection{
+			Agent: "support-triage", Name: "a2a", Visibility: "project",
+			EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Address: "TRIAGE_AGENT_URL"},
+		}
+	}
+
+	It("accepts a dependency on an agent's endpoint", func() {
+		w := newWorkloadDependingOn("crd-dep-agent", agentDep())
+		Expect(k8sClient.Create(ctx, w)).To(Succeed())
+		stored := &openchoreov1alpha1.Workload{}
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(w), stored)).To(Succeed())
+		Expect(stored.Spec.GetDependencyEndpoints()).To(HaveLen(1))
+		Expect(stored.Spec.GetDependencyEndpoints()[0].Agent).To(Equal("support-triage"))
+		Expect(stored.Spec.GetDependencyEndpoints()[0].Component).To(BeEmpty())
+		Expect(k8sClient.Delete(ctx, w)).To(Succeed())
+	})
+
+	It("accepts a dependency on a component's release line", func() {
+		w := newWorkloadDependingOn("crd-dep-component-line", openchoreov1alpha1.WorkloadConnection{
+			Component: "orders", ReleaseLine: "canary", Name: "http", Visibility: "project",
+			EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{Address: "ORDERS_URL"},
+		})
+		Expect(k8sClient.Create(ctx, w)).To(Succeed())
+		Expect(k8sClient.Delete(ctx, w)).To(Succeed())
+	})
+
+	It("refuses a dependency that names both a component and an agent", func() {
+		dep := agentDep()
+		dep.Component = "orders"
+		err := k8sClient.Create(ctx, newWorkloadDependingOn("crd-dep-both", dep))
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("set exactly one of component and agent"))
+	})
+
+	It("refuses a dependency that names neither a component nor an agent", func() {
+		dep := agentDep()
+		dep.Agent = ""
+		err := k8sClient.Create(ctx, newWorkloadDependingOn("crd-dep-neither", dep))
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("set exactly one of component and agent"))
+	})
+
+	It("refuses a release line on a dependency on an agent", func() {
+		dep := agentDep()
+		dep.ReleaseLine = "canary"
+		err := k8sClient.Create(ctx, newWorkloadDependingOn("crd-dep-agent-line", dep))
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("releaseLine is supported only with component"))
+	})
+})

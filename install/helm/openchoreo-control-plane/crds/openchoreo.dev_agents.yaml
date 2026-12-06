@@ -632,18 +632,28 @@ spec:
                     - image
                     type: object
                   dependencies:
-                    description: Dependencies define the dependencies of this workload
-                      on other components.
+                    description: |-
+                      Dependencies define the dependencies of this workload on the endpoints of other
+                      Components and of Agents, and on Resources.
                     properties:
                       endpoints:
-                        description: Endpoints define how this workload consumes endpoints
-                          from other components.
+                        description: |-
+                          Endpoints define how this workload consumes endpoints of other Components and
+                          of Agents.
                         items:
-                          description: WorkloadConnection represents a connection
-                            to another component's endpoint.
+                          description: |-
+                            WorkloadConnection is a dependency of a workload on an endpoint of a Component or
+                            of an Agent. Exactly one of component and agent is set.
                           properties:
+                            agent:
+                              description: Agent is the name of the target Agent.
+                                Set exactly one of component and agent.
+                              minLength: 1
+                              type: string
                             component:
-                              description: Component is the target component name.
+                              description: |-
+                                Component is the name of the target Component. Set exactly one of component
+                                and agent.
                               minLength: 1
                               type: string
                             envBindings:
@@ -670,20 +680,21 @@ spec:
                                   type: string
                               type: object
                             name:
-                              description: Name is the target endpoint name on the
-                                target component.
+                              description: |-
+                                Name is the name of the endpoint on the target, such as a2a for the A2A
+                                endpoint of an Agent.
                               minLength: 1
                               type: string
                             project:
                               description: |-
-                                Project is the target component's project name.
-                                If empty, defaults to the same project as the consumer.
-                                Required when namespace is specified.
+                                Project is the project of the target Component or Agent.
+                                If empty, it is the consumer's own project.
                               type: string
                             releaseLine:
                               description: |-
-                                ReleaseLine is the target component's release line. Empty targets its main line.
-                                It never follows the consumer's own line.
+                                ReleaseLine is the release line of the target Component. Empty targets its main
+                                line. It never follows the consumer's own line. A dependency on an Agent has no
+                                release line, as an Agent has only its main line.
                               maxLength: 63
                               pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
                               type: string
@@ -702,11 +713,16 @@ spec:
                               - namespace
                               type: string
                           required:
-                          - component
                           - envBindings
                           - name
                           - visibility
                           type: object
+                          x-kubernetes-validations:
+                          - message: set exactly one of component and agent
+                            rule: has(self.component) != has(self.agent)
+                          - message: releaseLine is supported only with component;
+                              an Agent has only its main line
+                            rule: '!has(self.releaseLine) || has(self.component)'
                         maxItems: 50
                         type: array
                       resources:

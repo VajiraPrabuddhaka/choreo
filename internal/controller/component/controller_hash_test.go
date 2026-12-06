@@ -411,6 +411,34 @@ func TestReleaseHash_DependencyWithoutReleaseLineKeepsItsHash(t *testing.T) {
 	}
 }
 
+func TestReleaseHash_DependencyOnComponentKeepsItsHash(t *testing.T) {
+	withDependency := func(conn openchoreov1alpha1.WorkloadConnection) *ReleaseSpec {
+		conn.Name, conn.Visibility = "http", "project"
+		conn.EnvBindings = openchoreov1alpha1.ConnectionEnvBindings{Address: "ORDERS_URL"}
+		return &ReleaseSpec{
+			ComponentType: makeCTSnapshot(),
+			Workload: openchoreov1alpha1.WorkloadTemplateSpec{
+				Container: openchoreov1alpha1.Container{Image: "nginx:1.21"},
+				Dependencies: &openchoreov1alpha1.WorkloadDependencies{
+					Endpoints: []openchoreov1alpha1.WorkloadConnection{conn},
+				},
+			},
+		}
+	}
+
+	// The hash the same spec had before a dependency could name an agent.
+	onLine := withDependency(openchoreov1alpha1.WorkloadConnection{Project: "shop", Component: "orders", ReleaseLine: "next"})
+	if got := ComputeReleaseHash(onLine, nil); got != "6465699486" {
+		t.Fatalf("release hash of a dependency on a component's release line = %s, want 6465699486", got)
+	}
+
+	onComponent := withDependency(openchoreov1alpha1.WorkloadConnection{Project: "shop", Component: "orders"})
+	onAgent := withDependency(openchoreov1alpha1.WorkloadConnection{Project: "shop", Agent: "orders"})
+	if ComputeReleaseHash(onAgent, nil) == ComputeReleaseHash(onComponent, nil) {
+		t.Fatalf("expected a dependency on an agent to hash apart from one on a component of the same name")
+	}
+}
+
 func TestReleaseHash_EndpointWithoutNewFieldsKeepsItsHash(t *testing.T) {
 	withEndpoint := func(protocol openchoreov1alpha1.EndpointProtocol) *ReleaseSpec {
 		return &ReleaseSpec{

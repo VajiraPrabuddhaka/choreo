@@ -12029,26 +12029,27 @@ components:
       required:
         - namespace
         - project
-        - component
         - endpoint
         - visibility
         - url
       properties:
         namespace:
           type: string
-          description: Control plane namespace of the target component
+          description: Control plane namespace of the target
           minLength: 1
         project:
           type: string
-          description: Name of the project that owns the target component
+          description: Name of the project that owns the target
           minLength: 1
         component:
           type: string
-          description: Name of the target component
-          minLength: 1
+          description: Name of the target component. Empty when the target is an agent.
+        agent:
+          type: string
+          description: Name of the target agent. Empty when the target is a component.
         endpoint:
           type: string
-          description: Name of the endpoint on the target component
+          description: Name of the endpoint on the target
           minLength: 1
         visibility:
           type: string
@@ -12063,25 +12064,26 @@ components:
       required:
         - namespace
         - project
-        - component
         - endpoint
         - reason
       properties:
         namespace:
           type: string
-          description: Control plane namespace of the target component
+          description: Control plane namespace of the target
           minLength: 1
         project:
           type: string
-          description: Name of the project that owns the target component
+          description: Name of the project that owns the target
           minLength: 1
         component:
           type: string
-          description: Name of the target component
-          minLength: 1
+          description: Name of the target component. Empty when the target is an agent.
+        agent:
+          type: string
+          description: Name of the target agent. Empty when the target is a component.
         endpoint:
           type: string
-          description: Name of the endpoint on the target component
+          description: Name of the endpoint on the target
           minLength: 1
         reason:
           type: string
@@ -14756,11 +14758,11 @@ components:
             $ref: '#/components/schemas/WorkloadEndpoint'
         dependencies:
           type: object
-          description: Dependencies on other components' endpoints and on Resources
+          description: Dependencies on the endpoints of other components and of agents, and on Resources
           properties:
             endpoints:
               type: array
-              description: Endpoint connections to other components
+              description: Endpoint connections to other components and to agents
               items:
                 $ref: '#/components/schemas/WorkloadConnection'
             resources:
@@ -16719,11 +16721,11 @@ components:
             $ref: '#/components/schemas/WorkloadEndpoint'
         dependencies:
           type: object
-          description: Dependencies on other components' endpoints and on Resources
+          description: Dependencies on the endpoints of other components and of agents, and on Resources
           properties:
             endpoints:
               type: array
-              description: Endpoint connections to other components
+              description: Endpoint connections to other components and to agents
               items:
                 $ref: '#/components/schemas/WorkloadConnection'
             resources:
@@ -16869,26 +16871,33 @@ components:
 
     WorkloadConnection:
       type: object
-      description: A connection to another component's endpoint
+      description: >-
+        A dependency on an endpoint of a component or of an agent. Exactly one of component and
+        agent is set.
       required:
-        - component
         - name
         - visibility
         - envBindings
       properties:
         project:
           type: string
-          description: Target component's project name. If empty, defaults to the same project as the consumer.
+          description: Project of the target component or agent. If empty, it is the consumer's own project.
         component:
           type: string
-          description: Target component name
+          description: Name of the target component. Set exactly one of component and agent.
+          minLength: 1
+        agent:
+          type: string
+          description: Name of the target agent. Set exactly one of component and agent.
           minLength: 1
         releaseLine:
           type: string
-          description: Target component's release line. Omitted targets its main line.
+          description: >-
+            Release line of the target component. Omitted targets its main line. A dependency on an
+            agent has no release line, as an agent has only its main line.
         name:
           type: string
-          description: Target endpoint name on the target component
+          description: Name of the endpoint on the target, such as a2a for the A2A endpoint of an agent
           minLength: 1
         visibility:
           type: string

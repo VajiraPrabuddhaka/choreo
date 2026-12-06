@@ -4241,16 +4241,19 @@ type PatchProjectRequest struct {
 
 // PendingConnection Represents a connection that could not be resolved
 type PendingConnection struct {
-	// Component Name of the target component
-	Component string `json:"component"`
+	// Agent Name of the target agent. Empty when the target is a component.
+	Agent *string `json:"agent,omitempty"`
 
-	// Endpoint Name of the endpoint on the target component
+	// Component Name of the target component. Empty when the target is an agent.
+	Component *string `json:"component,omitempty"`
+
+	// Endpoint Name of the endpoint on the target
 	Endpoint string `json:"endpoint"`
 
-	// Namespace Control plane namespace of the target component
+	// Namespace Control plane namespace of the target
 	Namespace string `json:"namespace"`
 
-	// Project Name of the project that owns the target component
+	// Project Name of the project that owns the target
 	Project string `json:"project"`
 
 	// Reason Describes why the connection could not be resolved
@@ -4921,16 +4924,19 @@ type RenderedReleaseStatusResourcesHealthStatus string
 
 // ResolvedConnection Holds the resolved URL for a single connection
 type ResolvedConnection struct {
-	// Component Name of the target component
-	Component string `json:"component"`
+	// Agent Name of the target agent. Empty when the target is a component.
+	Agent *string `json:"agent,omitempty"`
 
-	// Endpoint Name of the endpoint on the target component
+	// Component Name of the target component. Empty when the target is an agent.
+	Component *string `json:"component,omitempty"`
+
+	// Endpoint Name of the endpoint on the target
 	Endpoint string `json:"endpoint"`
 
-	// Namespace Control plane namespace of the target component
+	// Namespace Control plane namespace of the target
 	Namespace string `json:"namespace"`
 
-	// Project Name of the project that owns the target component
+	// Project Name of the project that owns the target
 	Project string `json:"project"`
 
 	// Url Structured URL with its components
@@ -6186,21 +6192,24 @@ type Workload struct {
 	Status *WorkloadStatus `json:"status,omitempty"`
 }
 
-// WorkloadConnection A connection to another component's endpoint
+// WorkloadConnection A dependency on an endpoint of a component or of an agent. Exactly one of component and agent is set.
 type WorkloadConnection struct {
-	// Component Target component name
-	Component string `json:"component"`
+	// Agent Name of the target agent. Set exactly one of component and agent.
+	Agent *string `json:"agent,omitempty"`
+
+	// Component Name of the target component. Set exactly one of component and agent.
+	Component *string `json:"component,omitempty"`
 
 	// EnvBindings Maps resolved connection address components to environment variable names
 	EnvBindings ConnectionEnvBindings `json:"envBindings"`
 
-	// Name Target endpoint name on the target component
+	// Name Name of the endpoint on the target, such as a2a for the A2A endpoint of an agent
 	Name string `json:"name"`
 
-	// Project Target component's project name. If empty, defaults to the same project as the consumer.
+	// Project Project of the target component or agent. If empty, it is the consumer's own project.
 	Project *string `json:"project,omitempty"`
 
-	// ReleaseLine Target component's release line. Omitted targets its main line.
+	// ReleaseLine Release line of the target component. Omitted targets its main line. A dependency on an agent has no release line, as an agent has only its main line.
 	ReleaseLine *string `json:"releaseLine,omitempty"`
 
 	// Visibility Visibility level at which this connection consumes the endpoint
@@ -6327,9 +6336,9 @@ type WorkloadSpec struct {
 	// Container Container specification
 	Container *WorkloadContainer `json:"container,omitempty"`
 
-	// Dependencies Dependencies on other components' endpoints and on Resources
+	// Dependencies Dependencies on the endpoints of other components and of agents, and on Resources
 	Dependencies *struct {
-		// Endpoints Endpoint connections to other components
+		// Endpoints Endpoint connections to other components and to agents
 		Endpoints *[]WorkloadConnection `json:"endpoints,omitempty"`
 
 		// Resources Resource dependencies. Each entry references a Resource by name and wires named
@@ -6372,9 +6381,9 @@ type WorkloadTemplateSpec struct {
 	// Container Container specification
 	Container WorkloadContainer `json:"container"`
 
-	// Dependencies Dependencies on other components' endpoints and on Resources
+	// Dependencies Dependencies on the endpoints of other components and of agents, and on Resources
 	Dependencies *struct {
-		// Endpoints Endpoint connections to other components
+		// Endpoints Endpoint connections to other components and to agents
 		Endpoints *[]WorkloadConnection `json:"endpoints,omitempty"`
 
 		// Resources Resource dependencies, each wiring outputs of a Resource into the container

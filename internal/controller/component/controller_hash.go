@@ -39,20 +39,29 @@ type ReleaseSpec struct {
 func ComputeReleaseHash(template *ReleaseSpec, collisionCount *int32) string {
 	// Fields added since a release could first be cut are hashed as they were before they existed
 	// while they are unset, so upgrading doesn't change the release hash of an unchanged component.
-	return hash.ComputeHashOfString(hashCompatible.Replace(dump.ForHash(*template)), collisionCount)
+	dumped := dump.ForHash(*template)
+	for _, rewrite := range hashCompatible {
+		dumped = rewrite.Replace(dumped)
+	}
+	return hash.ComputeHashOfString(dumped, collisionCount)
 }
 
 // hashCompatible rewrites dump.ForHash output to what it was before these fields existed. Each
-// pattern is anchored on the field after it, so it can't match anywhere else.
-var hashCompatible = strings.NewReplacer(
-	// An endpoint dependency without a release line.
-	"ReleaseLine:(string) Name:(string)", "Name:(string)",
-	// A ComponentType without allowedEndpoints.
-	"AllowedEndpoints:([]v1alpha1.AllowedEndpointType)<nil> Validations:", "Validations:",
-	// A workload endpoint without protocol, whose type was named EndpointType before the
-	// protocol enum was renamed to EndpointProtocol.
-	"Protocol:(v1alpha1.EndpointProtocol) Type:(v1alpha1.EndpointProtocol)", "Type:(v1alpha1.EndpointType)",
-)
+// pattern is anchored on the field after it, so it can't match anywhere else. The rewrites run in
+// order, the newest field first, so each one sees the output as it was when its own field was added.
+var hashCompatible = []*strings.Replacer{
+	// An endpoint dependency on a component, which names no agent.
+	strings.NewReplacer("Agent:(string) ReleaseLine:(string)", "ReleaseLine:(string)"),
+	strings.NewReplacer(
+		// An endpoint dependency without a release line.
+		"ReleaseLine:(string) Name:(string)", "Name:(string)",
+		// A ComponentType without allowedEndpoints.
+		"AllowedEndpoints:([]v1alpha1.AllowedEndpointType)<nil> Validations:", "Validations:",
+		// A workload endpoint without protocol, whose type was named EndpointType before the
+		// protocol enum was renamed to EndpointProtocol.
+		"Protocol:(v1alpha1.EndpointProtocol) Type:(v1alpha1.EndpointProtocol)", "Type:(v1alpha1.EndpointType)",
+	),
+}
 
 // EqualReleaseTemplate returns true if lhs and rhs have the same hash.
 // This is used to determine if two release specs are semantically equivalent.

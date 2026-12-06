@@ -383,16 +383,20 @@ func workloadSpecSchema() *extv1.JSONSchemaProps {
 
 	connectionSchema := extv1.JSONSchemaProps{
 		Type:        objectType,
-		Description: "Connection to another component's endpoint.",
-		Required:    []string{"component", "name", "visibility"},
+		Description: "Dependency on an endpoint of a component or of an agent. Set exactly one of component and agent.",
+		Required:    []string{"name", "visibility"},
 		Properties: map[string]extv1.JSONSchemaProps{
 			"component": {
 				Type:        stringType,
-				Description: "Target component name.",
+				Description: "Name of the target component. Set exactly one of component and agent.",
+			},
+			"agent": {
+				Type:        stringType,
+				Description: "Name of the target agent. Set exactly one of component and agent.",
 			},
 			"name": {
 				Type:        stringType,
-				Description: "Target endpoint name on the target component.",
+				Description: "Name of the endpoint on the target, such as a2a for the A2A endpoint of an agent.",
 			},
 			"visibility": {
 				Type:        stringType,
@@ -401,7 +405,7 @@ func workloadSpecSchema() *extv1.JSONSchemaProps {
 			},
 			"project": {
 				Type:        stringType,
-				Description: "Target component's project name. If empty, defaults to the same project as the consumer.",
+				Description: "Project of the target component or agent. If empty, it is the consumer's own project.",
 			},
 			"envBindings": {
 				Type:        objectType,
@@ -521,11 +525,11 @@ func workloadSpecSchema() *extv1.JSONSchemaProps {
 			},
 			"dependencies": {
 				Type:        objectType,
-				Description: "Dependencies on other components' endpoints and on project-bound Resources.",
+				Description: "Dependencies on the endpoints of other components and of agents, and on project-bound Resources.",
 				Properties: map[string]extv1.JSONSchemaProps{
 					"endpoints": {
 						Type:        "array",
-						Description: "Endpoint connections to other components.",
+						Description: "Endpoint connections to other components and to agents.",
 						Items:       &extv1.JSONSchemaPropsOrArray{Schema: &connectionSchema},
 					},
 					"resources": {
