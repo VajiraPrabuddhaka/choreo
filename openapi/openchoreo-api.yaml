@@ -7410,10 +7410,27 @@ paths:
         params.configuration.returnImmediately to true on SendMessage, and the agent answers at once with
         a Task. Poll the task with tasks/get or GetTask until it reaches a terminal state (completed,
         failed, canceled, rejected) or needs input.
+
+
+        A W3C traceparent header, with its tracestate, goes on to the agent, so that the agent's spans
+        join the caller's trace. The API drops a malformed traceparent.
       tags: [AgentReleaseBindings]
       parameters:
         - $ref: '#/components/parameters/NamespaceNameParam'
         - $ref: '#/components/parameters/AgentReleaseBindingNameParam'
+        - name: traceparent
+          in: header
+          required: false
+          description: The W3C trace context of the caller, which the API passes on to the agent.
+          schema:
+            type: string
+            example: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+        - name: tracestate
+          in: header
+          required: false
+          description: The W3C tracestate that goes with traceparent.
+          schema:
+            type: string
       requestBody:
         required: true
         content:

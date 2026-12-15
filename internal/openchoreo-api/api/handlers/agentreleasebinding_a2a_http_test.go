@@ -24,10 +24,12 @@ import (
 )
 
 // newA2AHTTPHandler serves the API with an agent behind a fake cluster gateway: the
-// agent card of an A2A 1.0 agent, and a JSON-RPC answer to every request.
-func newA2AHTTPHandler(t *testing.T, auditSink io.Writer) (http.Handler, *[]map[string]any) {
+// agent card of an A2A 1.0 agent, and a JSON-RPC answer to every request. It records the
+// bodies and the headers of the requests that reach the agent.
+func newA2AHTTPHandler(t *testing.T, auditSink io.Writer) (http.Handler, *[]map[string]any, *[]http.Header) {
 	t.Helper()
 	var forwarded []map[string]any
+	var forwardedHeaders []http.Header
 	agent := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/proxy/.well-known/agent-card.json") {
 			_, _ = io.WriteString(w, `{"name":"triage","supportedInterfaces":[`+
@@ -37,6 +39,7 @@ func newA2AHTTPHandler(t *testing.T, auditSink io.Writer) (http.Handler, *[]map[
 		var request map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&request)
 		forwarded = append(forwarded, request)
+		forwardedHeaders = append(forwardedHeaders, r.Header.Clone())
 		_, _ = io.WriteString(w, `{"jsonrpc":"2.0","id":"1","result":{"task":{"id":"t-1","status":{"state":"TASK_STATE_SUBMITTED"}}}}`)
 	}))
 	t.Cleanup(agent.Close)
@@ -54,7 +57,7 @@ func newA2AHTTPHandler(t *testing.T, auditSink io.Writer) (http.Handler, *[]map[
 	services := &handlerservices.Services{
 		AgentA2AService: agenta2asvc.NewServiceWithAuthz(fc, gc, &allowAllPDP{}, logger),
 	}
-	return newTestHTTPHandlerWithLogger(t, services, logger, auditSink), &forwarded
+	return newTestHTTPHandlerWithLogger(t, services, logger, auditSink), &forwarded, &forwardedHeaders
 }
 
 func TestInvokeAgentReleaseBindingHTTP(t *testing.T) {
@@ -62,7 +65,7 @@ func TestInvokeAgentReleaseBindingHTTP(t *testing.T) {
 
 	t.Run("a message is forwarded without blocking and audited without its text", func(t *testing.T) {
 		var buf bytes.Buffer
-		h, forwarded := newA2AHTTPHandler(t, &buf)
+		h, forwarded, _ := newA2AHTTPHandler(t, &buf)
 		requireRouteInSpec(t, http.MethodPost, path)
 
 		body := []byte(`{"jsonrpc":"2.0","id":"1","method":"SendMessage","params":{"message":` +
@@ -88,8 +91,28 @@ func TestInvokeAgentReleaseBindingHTTP(t *testing.T) {
 		assert.NotContains(t, buf.String(), "what can you help with?")
 	})
 
+	t.Run("the caller's traceparent goes on to the agent", func(t *testing.T) {
+		const traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+		h, _, headers := newA2AHTTPHandler(t, io.Discard)
+
+		body := []byte(`{"jsonrpc":"2.0","id":"1","method":"SendMessage","params":{"message":` +
+			`{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"hi"}]}}}`)
+		req := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("traceparent", traceparent)
+		req.Header.Set("tracestate", "vendor=a1")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		assertConformsToSpec(t, req, rec.Code, rec.Result().Header, rec.Body.Bytes())
+		require.Len(t, *headers, 1)
+		assert.Equal(t, traceparent, (*headers)[0].Get("traceparent"))
+		assert.Equal(t, "vendor=a1", (*headers)[0].Get("tracestate"))
+	})
+
 	t.Run("a method that is not allowed returns 400", func(t *testing.T) {
-		h, forwarded := newA2AHTTPHandler(t, io.Discard)
+		h, forwarded, _ := newA2AHTTPHandler(t, io.Discard)
 
 		body := []byte(`{"jsonrpc":"2.0","id":"1","method":"SendStreamingMessage","params":{}}`)
 		req, rec := doRequest(t, h, http.MethodPost, path, body)
@@ -99,7 +122,7 @@ func TestInvokeAgentReleaseBindingHTTP(t *testing.T) {
 	})
 
 	t.Run("the agent card", func(t *testing.T) {
-		h, _ := newA2AHTTPHandler(t, io.Discard)
+		h, _, _ := newA2AHTTPHandler(t, io.Discard)
 		cardPath := path + "/agent-card"
 		requireRouteInSpec(t, http.MethodGet, cardPath)
 

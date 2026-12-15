@@ -58,6 +58,7 @@ func (h *Handler) InvokeAgentReleaseBinding(
 		return gen.InvokeAgentReleaseBinding400JSONResponse{BadRequestJSONResponse: badRequest("Request body is required")}, nil
 	}
 
+	ctx = agenta2asvc.WithCallerTrace(ctx, request.Params.Traceparent, request.Params.Tracestate)
 	resp, err := h.services.AgentA2AService.Invoke(ctx, request.NamespaceName, request.AgentReleaseBindingName, *request.Body)
 	if err != nil {
 		switch {

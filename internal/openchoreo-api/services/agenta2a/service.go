@@ -132,6 +132,7 @@ func (s *agentA2AService) Invoke(ctx context.Context, namespaceName, agentReleas
 	if method.version != a2aVersion03 {
 		header.Set(versionHeader, method.version)
 	}
+	injectCallerTrace(ctx, header)
 
 	resp, err := s.gatewayClient.ProxyServiceRequest(ctx, planeTypeDataPlane, t.planeID, t.crNamespace, t.crName,
 		&gateway.ServiceProxyRequest{

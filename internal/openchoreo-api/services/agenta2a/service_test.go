@@ -210,6 +210,38 @@ func TestInvoke(t *testing.T) {
 		assert.Equal(t, map[string]any{"historyLength": float64(2), "returnImmediately": true}, params["configuration"])
 	})
 
+	t.Run("the caller's trace context goes on to the agent", func(t *testing.T) {
+		const traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+		for _, tc := range []struct {
+			name        string
+			traceparent string
+			tracestate  string
+			wantParent  string
+			wantState   string
+		}{
+			{name: "a valid traceparent", traceparent: traceparent, tracestate: "vendor=a1",
+				wantParent: traceparent, wantState: "vendor=a1"},
+			{name: "a malformed traceparent", traceparent: "00-xyz-00f067aa0ba902b7-01", tracestate: "vendor=a1"},
+			{name: "no trace context"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				agent := &fakeAgent{card: a2aCard10, rpcResponse: `{"jsonrpc":"2.0","id":"1","result":{"task":{"id":"t-1"}}}`}
+				svc := newTestService(t, agent)
+
+				callCtx := ctx
+				if tc.traceparent != "" {
+					callCtx = WithCallerTrace(ctx, &tc.traceparent, &tc.tracestate)
+				}
+				_, err := svc.Invoke(callCtx, testNamespace, testBinding, sendMessageRequest())
+				require.NoError(t, err)
+
+				require.Len(t, agent.rpcHeaders, 1)
+				assert.Equal(t, tc.wantParent, agent.rpcHeaders[0].Get("traceparent"))
+				assert.Equal(t, tc.wantState, agent.rpcHeaders[0].Get("tracestate"))
+			})
+		}
+	})
+
 	t.Run("an A2A 0.3 send is not blocking and carries no version header", func(t *testing.T) {
 		agent := &fakeAgent{
 			card:        `{"name":"triage","url":"http://triage.dp-ns:8001/rpc","preferredTransport":"JSONRPC","protocolVersion":"0.3.0"}`,

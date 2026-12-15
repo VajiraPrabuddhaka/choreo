@@ -16893,14 +16893,14 @@ func (_c *MockClientWithResponsesInterface_HandleAutoBuildWithResponse_Call) Run
 	return _c
 }
 
-// InvokeAgentReleaseBindingWithBodyWithResponse provides a mock function with given fields: ctx, namespaceName, agentReleaseBindingName, contentType, body, reqEditors
-func (_m *MockClientWithResponsesInterface) InvokeAgentReleaseBindingWithBodyWithResponse(ctx context.Context, namespaceName string, agentReleaseBindingName string, contentType string, body io.Reader, reqEditors ...gen.RequestEditorFn) (*gen.InvokeAgentReleaseBindingResp, error) {
+// InvokeAgentReleaseBindingWithBodyWithResponse provides a mock function with given fields: ctx, namespaceName, agentReleaseBindingName, params, contentType, body, reqEditors
+func (_m *MockClientWithResponsesInterface) InvokeAgentReleaseBindingWithBodyWithResponse(ctx context.Context, namespaceName string, agentReleaseBindingName string, params *gen.InvokeAgentReleaseBindingParams, contentType string, body io.Reader, reqEditors ...gen.RequestEditorFn) (*gen.InvokeAgentReleaseBindingResp, error) {
 	_va := make([]interface{}, len(reqEditors))
 	for _i := range reqEditors {
 		_va[_i] = reqEditors[_i]
 	}
 	var _ca []interface{}
-	_ca = append(_ca, ctx, namespaceName, agentReleaseBindingName, contentType, body)
+	_ca = append(_ca, ctx, namespaceName, agentReleaseBindingName, params, contentType, body)
 	_ca = append(_ca, _va...)
 	ret := _m.Called(_ca...)
 
@@ -16910,19 +16910,19 @@ func (_m *MockClientWithResponsesInterface) InvokeAgentReleaseBindingWithBodyWit
 
 	var r0 *gen.InvokeAgentReleaseBindingResp
 	var r1 error
-	if rf, ok := ret.Get(0).(func(context.Context, string, string, string, io.Reader, ...gen.RequestEditorFn) (*gen.InvokeAgentReleaseBindingResp, error)); ok {
-		return rf(ctx, namespaceName, agentReleaseBindingName, contentType, body, reqEditors...)
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, *gen.InvokeAgentReleaseBindingParams, string, io.Reader, ...gen.RequestEditorFn) (*gen.InvokeAgentReleaseBindingResp, error)); ok {
+		return rf(ctx, namespaceName, agentReleaseBindingName, params, contentType, body, reqEditors...)
 	}
-	if rf, ok := ret.Get(0).(func(context.Context, string, string, string, io.Reader, ...gen.RequestEditorFn) *gen.InvokeAgentReleaseBindingResp); ok {
-		r0 = rf(ctx, namespaceName, agentReleaseBindingName, contentType, body, reqEditors...)
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, *gen.InvokeAgentReleaseBindingParams, string, io.Reader, ...gen.RequestEditorFn) *gen.InvokeAgentReleaseBindingResp); ok {
+		r0 = rf(ctx, namespaceName, agentReleaseBindingName, params, contentType, body, reqEditors...)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*gen.InvokeAgentReleaseBindingResp)
 		}
 	}
 
-	if rf, ok := ret.Get(1).(func(context.Context, string, string, string, io.Reader, ...gen.RequestEditorFn) error); ok {
-		r1 = rf(ctx, namespaceName, agentReleaseBindingName, contentType, body, reqEditors...)
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, *gen.InvokeAgentReleaseBindingParams, string, io.Reader, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, agentReleaseBindingName, params, contentType, body, reqEditors...)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -16939,23 +16939,24 @@ type MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithBodyWithRespo
 //   - ctx context.Context
 //   - namespaceName string
 //   - agentReleaseBindingName string
+//   - params *gen.InvokeAgentReleaseBindingParams
 //   - contentType string
 //   - body io.Reader
 //   - reqEditors ...gen.RequestEditorFn
-func (_e *MockClientWithResponsesInterface_Expecter) InvokeAgentReleaseBindingWithBodyWithResponse(ctx interface{}, namespaceName interface{}, agentReleaseBindingName interface{}, contentType interface{}, body interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithBodyWithResponse_Call {
+func (_e *MockClientWithResponsesInterface_Expecter) InvokeAgentReleaseBindingWithBodyWithResponse(ctx interface{}, namespaceName interface{}, agentReleaseBindingName interface{}, params interface{}, contentType interface{}, body interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithBodyWithResponse_Call {
 	return &MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithBodyWithResponse_Call{Call: _e.mock.On("InvokeAgentReleaseBindingWithBodyWithResponse",
-		append([]interface{}{ctx, namespaceName, agentReleaseBindingName, contentType, body}, reqEditors...)...)}
+		append([]interface{}{ctx, namespaceName, agentReleaseBindingName, params, contentType, body}, reqEditors...)...)}
 }
 
-func (_c *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithBodyWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, agentReleaseBindingName string, contentType string, body io.Reader, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithBodyWithResponse_Call {
+func (_c *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithBodyWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, agentReleaseBindingName string, params *gen.InvokeAgentReleaseBindingParams, contentType string, body io.Reader, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithBodyWithResponse_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		variadicArgs := make([]gen.RequestEditorFn, len(args)-5)
-		for i, a := range args[5:] {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-6)
+		for i, a := range args[6:] {
 			if a != nil {
 				variadicArgs[i] = a.(gen.RequestEditorFn)
 			}
 		}
-		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(string), args[4].(io.Reader), variadicArgs...)
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(*gen.InvokeAgentReleaseBindingParams), args[4].(string), args[5].(io.Reader), variadicArgs...)
 	})
 	return _c
 }
@@ -16965,19 +16966,19 @@ func (_c *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithBodyWith
 	return _c
 }
 
-func (_c *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithBodyWithResponse_Call) RunAndReturn(run func(context.Context, string, string, string, io.Reader, ...gen.RequestEditorFn) (*gen.InvokeAgentReleaseBindingResp, error)) *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithBodyWithResponse_Call {
+func (_c *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithBodyWithResponse_Call) RunAndReturn(run func(context.Context, string, string, *gen.InvokeAgentReleaseBindingParams, string, io.Reader, ...gen.RequestEditorFn) (*gen.InvokeAgentReleaseBindingResp, error)) *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithBodyWithResponse_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
-// InvokeAgentReleaseBindingWithResponse provides a mock function with given fields: ctx, namespaceName, agentReleaseBindingName, body, reqEditors
-func (_m *MockClientWithResponsesInterface) InvokeAgentReleaseBindingWithResponse(ctx context.Context, namespaceName string, agentReleaseBindingName string, body gen.A2AJSONRPCRequest, reqEditors ...gen.RequestEditorFn) (*gen.InvokeAgentReleaseBindingResp, error) {
+// InvokeAgentReleaseBindingWithResponse provides a mock function with given fields: ctx, namespaceName, agentReleaseBindingName, params, body, reqEditors
+func (_m *MockClientWithResponsesInterface) InvokeAgentReleaseBindingWithResponse(ctx context.Context, namespaceName string, agentReleaseBindingName string, params *gen.InvokeAgentReleaseBindingParams, body gen.A2AJSONRPCRequest, reqEditors ...gen.RequestEditorFn) (*gen.InvokeAgentReleaseBindingResp, error) {
 	_va := make([]interface{}, len(reqEditors))
 	for _i := range reqEditors {
 		_va[_i] = reqEditors[_i]
 	}
 	var _ca []interface{}
-	_ca = append(_ca, ctx, namespaceName, agentReleaseBindingName, body)
+	_ca = append(_ca, ctx, namespaceName, agentReleaseBindingName, params, body)
 	_ca = append(_ca, _va...)
 	ret := _m.Called(_ca...)
 
@@ -16987,19 +16988,19 @@ func (_m *MockClientWithResponsesInterface) InvokeAgentReleaseBindingWithRespons
 
 	var r0 *gen.InvokeAgentReleaseBindingResp
 	var r1 error
-	if rf, ok := ret.Get(0).(func(context.Context, string, string, gen.A2AJSONRPCRequest, ...gen.RequestEditorFn) (*gen.InvokeAgentReleaseBindingResp, error)); ok {
-		return rf(ctx, namespaceName, agentReleaseBindingName, body, reqEditors...)
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, *gen.InvokeAgentReleaseBindingParams, gen.A2AJSONRPCRequest, ...gen.RequestEditorFn) (*gen.InvokeAgentReleaseBindingResp, error)); ok {
+		return rf(ctx, namespaceName, agentReleaseBindingName, params, body, reqEditors...)
 	}
-	if rf, ok := ret.Get(0).(func(context.Context, string, string, gen.A2AJSONRPCRequest, ...gen.RequestEditorFn) *gen.InvokeAgentReleaseBindingResp); ok {
-		r0 = rf(ctx, namespaceName, agentReleaseBindingName, body, reqEditors...)
+	if rf, ok := ret.Get(0).(func(context.Context, string, string, *gen.InvokeAgentReleaseBindingParams, gen.A2AJSONRPCRequest, ...gen.RequestEditorFn) *gen.InvokeAgentReleaseBindingResp); ok {
+		r0 = rf(ctx, namespaceName, agentReleaseBindingName, params, body, reqEditors...)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*gen.InvokeAgentReleaseBindingResp)
 		}
 	}
 
-	if rf, ok := ret.Get(1).(func(context.Context, string, string, gen.A2AJSONRPCRequest, ...gen.RequestEditorFn) error); ok {
-		r1 = rf(ctx, namespaceName, agentReleaseBindingName, body, reqEditors...)
+	if rf, ok := ret.Get(1).(func(context.Context, string, string, *gen.InvokeAgentReleaseBindingParams, gen.A2AJSONRPCRequest, ...gen.RequestEditorFn) error); ok {
+		r1 = rf(ctx, namespaceName, agentReleaseBindingName, params, body, reqEditors...)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -17016,22 +17017,23 @@ type MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithResponse_Call
 //   - ctx context.Context
 //   - namespaceName string
 //   - agentReleaseBindingName string
+//   - params *gen.InvokeAgentReleaseBindingParams
 //   - body gen.A2AJSONRPCRequest
 //   - reqEditors ...gen.RequestEditorFn
-func (_e *MockClientWithResponsesInterface_Expecter) InvokeAgentReleaseBindingWithResponse(ctx interface{}, namespaceName interface{}, agentReleaseBindingName interface{}, body interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithResponse_Call {
+func (_e *MockClientWithResponsesInterface_Expecter) InvokeAgentReleaseBindingWithResponse(ctx interface{}, namespaceName interface{}, agentReleaseBindingName interface{}, params interface{}, body interface{}, reqEditors ...interface{}) *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithResponse_Call {
 	return &MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithResponse_Call{Call: _e.mock.On("InvokeAgentReleaseBindingWithResponse",
-		append([]interface{}{ctx, namespaceName, agentReleaseBindingName, body}, reqEditors...)...)}
+		append([]interface{}{ctx, namespaceName, agentReleaseBindingName, params, body}, reqEditors...)...)}
 }
 
-func (_c *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, agentReleaseBindingName string, body gen.A2AJSONRPCRequest, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithResponse_Call {
+func (_c *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithResponse_Call) Run(run func(ctx context.Context, namespaceName string, agentReleaseBindingName string, params *gen.InvokeAgentReleaseBindingParams, body gen.A2AJSONRPCRequest, reqEditors ...gen.RequestEditorFn)) *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithResponse_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		variadicArgs := make([]gen.RequestEditorFn, len(args)-4)
-		for i, a := range args[4:] {
+		variadicArgs := make([]gen.RequestEditorFn, len(args)-5)
+		for i, a := range args[5:] {
 			if a != nil {
 				variadicArgs[i] = a.(gen.RequestEditorFn)
 			}
 		}
-		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(gen.A2AJSONRPCRequest), variadicArgs...)
+		run(args[0].(context.Context), args[1].(string), args[2].(string), args[3].(*gen.InvokeAgentReleaseBindingParams), args[4].(gen.A2AJSONRPCRequest), variadicArgs...)
 	})
 	return _c
 }
@@ -17041,7 +17043,7 @@ func (_c *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithResponse
 	return _c
 }
 
-func (_c *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithResponse_Call) RunAndReturn(run func(context.Context, string, string, gen.A2AJSONRPCRequest, ...gen.RequestEditorFn) (*gen.InvokeAgentReleaseBindingResp, error)) *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithResponse_Call {
+func (_c *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithResponse_Call) RunAndReturn(run func(context.Context, string, string, *gen.InvokeAgentReleaseBindingParams, gen.A2AJSONRPCRequest, ...gen.RequestEditorFn) (*gen.InvokeAgentReleaseBindingResp, error)) *MockClientWithResponsesInterface_InvokeAgentReleaseBindingWithResponse_Call {
 	_c.Call.Return(run)
 	return _c
 }

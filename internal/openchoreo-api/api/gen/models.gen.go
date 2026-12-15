@@ -6855,6 +6855,15 @@ type ListAgentReleaseBindingsParams struct {
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// InvokeAgentReleaseBindingParams defines parameters for InvokeAgentReleaseBinding.
+type InvokeAgentReleaseBindingParams struct {
+	// Traceparent The W3C trace context of the caller, which the API passes on to the agent.
+	Traceparent *string `json:"traceparent,omitempty"`
+
+	// Tracestate The W3C tracestate that goes with traceparent.
+	Tracestate *string `json:"tracestate,omitempty"`
+}
+
 // GetAgentReleaseBindingK8sResourceEventsParams defines parameters for GetAgentReleaseBindingK8sResourceEvents.
 type GetAgentReleaseBindingK8sResourceEventsParams struct {
 	// Group API group of the resource (empty string or omitted for core resources)
