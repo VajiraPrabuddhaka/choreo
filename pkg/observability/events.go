@@ -37,6 +37,19 @@ type ResourceEventsParams struct {
 	SortOrder     string    `json:"sortOrder"`
 }
 
+// AgentEventsParams holds parameters for the Kubernetes event queries of one Agent in one
+// environment.
+type AgentEventsParams struct {
+	AgentID       string    `json:"agentId"`
+	EnvironmentID string    `json:"environmentId"`
+	ProjectID     string    `json:"projectId"`
+	Namespace     string    `json:"namespace"`
+	StartTime     time.Time `json:"startTime"`
+	EndTime       time.Time `json:"endTime"`
+	Limit         int       `json:"limit"`
+	SortOrder     string    `json:"sortOrder"`
+}
+
 // WorkflowEventsParams holds parameters for workflow run Kubernetes event queries
 type WorkflowEventsParams struct {
 	Namespace       string    `json:"namespace"`
@@ -66,6 +79,8 @@ type EventEntry struct {
 	NamespaceName   string `json:"namespaceName,omitempty"`
 	ResourceID      string `json:"resourceId,omitempty"`
 	ResourceName    string `json:"resourceName,omitempty"`
+	AgentID         string `json:"agentId,omitempty"`
+	AgentName       string `json:"agentName,omitempty"`
 	// Kubernetes object the event involves
 	ObjectKind      string `json:"objectKind,omitempty"`
 	ObjectName      string `json:"objectName,omitempty"`
@@ -83,6 +98,13 @@ type ComponentEventsResult struct {
 
 // ResourceEventsResult represents the result of a Resource event query
 type ResourceEventsResult struct {
+	Events     []EventEntry `json:"events"`
+	TotalCount int          `json:"totalCount"`
+	Took       int          `json:"took"`
+}
+
+// AgentEventsResult represents the result of an Agent event query
+type AgentEventsResult struct {
 	Events     []EventEntry `json:"events"`
 	TotalCount int          `json:"totalCount"`
 	Took       int          `json:"took"`
@@ -112,4 +134,12 @@ type EventsAdapter interface {
 type ResourceEventsAdapter interface {
 	// GetResourceEvents retrieves the Kubernetes events of one Resource in one environment
 	GetResourceEvents(ctx context.Context, params ResourceEventsParams) (*ResourceEventsResult, error)
+}
+
+// AgentEventsAdapter is implemented by events adapters that can query the Kubernetes events of an
+// Agent. Like ResourceEventsAdapter, it is separate from EventsAdapter so existing
+// implementations keep compiling.
+type AgentEventsAdapter interface {
+	// GetAgentEvents retrieves the Kubernetes events of one Agent in one environment
+	GetAgentEvents(ctx context.Context, params AgentEventsParams) (*AgentEventsResult, error)
 }

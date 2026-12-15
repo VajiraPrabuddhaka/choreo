@@ -15,6 +15,8 @@ const (
 	ErrorCodeV1LogsReleaseLineNotSupported = "OBS-V1-L-06"
 	// Not internal errors: the logs adapter cannot query the logs of a Resource.
 	ErrorCodeV1LogsResourceScopeNotSupported = "OBS-V1-L-07"
+	// Not internal errors: the logs adapter cannot query the logs of an Agent.
+	ErrorCodeV1LogsAgentScopeNotSupported = "OBS-V1-L-08"
 
 	// Events API (v1) internal server error codes.
 	ErrorCodeV1EventsInternalGeneric = "OBS-V1-E-01"
@@ -27,6 +29,8 @@ const (
 	ErrorCodeV1EventsReleaseLineNotSupported = "OBS-V1-E-07"
 	// Not internal errors: the logs adapter cannot query the events of a Resource.
 	ErrorCodeV1EventsResourceScopeNotSupported = "OBS-V1-E-08"
+	// Not internal errors: the logs adapter cannot query the events of an Agent.
+	ErrorCodeV1EventsAgentScopeNotSupported = "OBS-V1-E-09"
 
 	// Metrics API (v1) internal server error codes.
 	ErrorCodeV1MetricsInternalGeneric = "OBS-V1-M-01"

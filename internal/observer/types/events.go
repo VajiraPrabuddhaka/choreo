@@ -6,7 +6,7 @@ package types
 // EventsQueryRequest represents the request body for POST /api/v1/events/query
 // Matches OpenAPI EventsQueryRequest schema.
 type EventsQueryRequest struct {
-	// SearchScope defines where to search for events (component, resource or workflow)
+	// SearchScope defines where to search for events (component, resource, agent or workflow)
 	SearchScope *SearchScope `json:"searchScope" validate:"required"`
 
 	// Time range for the query (required)
@@ -29,8 +29,11 @@ type EventMetadata struct {
 	ProjectUID      string `json:"projectUid,omitempty"`
 	EnvironmentUID  string `json:"environmentUid,omitempty"`
 	// ResourceName and ResourceUID are set for resource-scoped queries.
-	ResourceName    string `json:"resourceName,omitempty"`
-	ResourceUID     string `json:"resourceUid,omitempty"`
+	ResourceName string `json:"resourceName,omitempty"`
+	ResourceUID  string `json:"resourceUid,omitempty"`
+	// AgentName and AgentUID are set for agent-scoped queries.
+	AgentName       string `json:"agentName,omitempty"`
+	AgentUID        string `json:"agentUid,omitempty"`
 	ObjectKind      string `json:"objectKind,omitempty"`
 	ObjectName      string `json:"objectName,omitempty"`
 	ObjectNamespace string `json:"objectNamespace,omitempty"`

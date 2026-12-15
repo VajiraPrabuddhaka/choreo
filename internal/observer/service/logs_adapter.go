@@ -374,3 +374,107 @@ func (p *LogsAdapter) GetResourceLogs(
 		Took:       adapterResp.TookMs,
 	}, nil
 }
+
+// backendAgentLogsResponse matches the adapter's JSON response format for Agent logs. UIDs are
+// decoded as strings, as for Resource logs.
+type backendAgentLogsResponse struct {
+	Logs   []backendAgentLogEntry `json:"logs"`
+	Total  int                    `json:"total"`
+	TookMs int                    `json:"tookMs"`
+}
+
+type backendAgentLogEntry struct {
+	Timestamp time.Time               `json:"timestamp"`
+	Log       string                  `json:"log"`
+	Level     string                  `json:"level"`
+	Metadata  backendAgentLogMetadata `json:"metadata"`
+}
+
+type backendAgentLogMetadata struct {
+	AgentUID        string `json:"agentUid"`
+	AgentName       string `json:"agentName"`
+	EnvironmentUID  string `json:"environmentUid"`
+	EnvironmentName string `json:"environmentName"`
+	ProjectUID      string `json:"projectUid"`
+	ProjectName     string `json:"projectName"`
+	NamespaceName   string `json:"namespaceName"`
+	PodName         string `json:"podName"`
+	PodNamespace    string `json:"podNamespace"`
+	ContainerName   string `json:"containerName"`
+}
+
+var _ observability.AgentLogsAdapter = (*LogsAdapter)(nil)
+
+// GetAgentLogs implements observability.AgentLogsAdapter by calling the adapter's agent logs
+// endpoint.
+func (p *LogsAdapter) GetAgentLogs(
+	ctx context.Context,
+	params observability.AgentLogsParams,
+) (*observability.AgentLogsResult, error) {
+	adapterReq := logsadapterclientgen.AgentLogsQueryRequest{
+		StartTime: params.StartTime,
+		EndTime:   params.EndTime,
+		SearchScope: logsadapterclientgen.AgentSearchScope{
+			Namespace:      params.Namespace,
+			ProjectUid:     params.ProjectID,
+			AgentUid:       params.AgentID,
+			EnvironmentUid: params.EnvironmentID,
+		},
+		SearchPhrase: nonEmptyStrPtr(params.SearchPhrase),
+	}
+	if params.Limit > 0 {
+		adapterReq.Limit = &params.Limit
+	}
+	if params.SortOrder != "" {
+		sortOrder := logsadapterclientgen.AgentLogsQueryRequestSortOrder(params.SortOrder)
+		adapterReq.SortOrder = &sortOrder
+	}
+	if len(params.LogLevels) > 0 {
+		levels := make([]logsadapterclientgen.AgentLogsQueryRequestLogLevels, 0, len(params.LogLevels))
+		for _, level := range params.LogLevels {
+			levels = append(levels, logsadapterclientgen.AgentLogsQueryRequestLogLevels(level))
+		}
+		adapterReq.LogLevels = &levels
+	}
+
+	resp, err := p.adapterClient.QueryAgentLogs(ctx, adapterReq)
+	if err != nil {
+		return nil, fmt.Errorf("failed to call logs adapter query agent logs: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if err := agentScopeHTTPError(resp, "logs adapter"); err != nil {
+		return nil, err
+	}
+
+	var adapterResp backendAgentLogsResponse
+	if err := json.NewDecoder(resp.Body).Decode(&adapterResp); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	logs := make([]observability.LogEntry, 0, len(adapterResp.Logs))
+	for _, l := range adapterResp.Logs {
+		logs = append(logs, observability.LogEntry{
+			Timestamp:       l.Timestamp,
+			Log:             l.Log,
+			LogLevel:        l.Level,
+			AgentID:         l.Metadata.AgentUID,
+			AgentName:       l.Metadata.AgentName,
+			EnvironmentID:   l.Metadata.EnvironmentUID,
+			EnvironmentName: l.Metadata.EnvironmentName,
+			ProjectID:       l.Metadata.ProjectUID,
+			ProjectName:     l.Metadata.ProjectName,
+			Namespace:       l.Metadata.NamespaceName,
+			NamespaceName:   l.Metadata.NamespaceName,
+			PodName:         l.Metadata.PodName,
+			PodNamespace:    l.Metadata.PodNamespace,
+			ContainerName:   l.Metadata.ContainerName,
+		})
+	}
+
+	return &observability.AgentLogsResult{
+		Logs:       logs,
+		TotalCount: adapterResp.Total,
+		Took:       adapterResp.TookMs,
+	}, nil
+}

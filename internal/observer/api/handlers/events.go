@@ -72,6 +72,10 @@ func (h *Handler) QueryEvents(
 			return errorResponse(http.StatusNotImplemented, gen.NotImplemented,
 				types.ErrorCodeV1EventsResourceScopeNotSupported, err.Error()), nil
 		}
+		if errors.Is(err, service.ErrAgentScopeNotSupported) {
+			return errorResponse(http.StatusNotImplemented, gen.NotImplemented,
+				types.ErrorCodeV1EventsAgentScopeNotSupported, err.Error()), nil
+		}
 		h.logger.Error("Failed to query events", "error", err)
 		errorCode := types.ErrorCodeV1EventsInternalGeneric
 		switch {

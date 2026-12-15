@@ -224,6 +224,44 @@ func (r *ResourceUIDResolver) GetResourceUID(
 	return res.uid, nil
 }
 
+// GetAgentUID resolves an Agent name to its UID within a namespace and project. An Agent the
+// named project does not own is not found, the same as one that does not exist, for the reason
+// GetComponentUID gives.
+func (r *ResourceUIDResolver) GetAgentUID(
+	ctx context.Context,
+	namespaceName, projectName, agentName string,
+) (string, error) {
+	if agentName == "" {
+		return "", nil
+	}
+
+	// Call API: GET /api/v1/namespaces/{ns}/agents/{agentName}
+	path := fmt.Sprintf("/api/v1/namespaces/%s/agents/%s",
+		url.PathEscape(namespaceName),
+		url.PathEscape(agentName))
+	res, err := r.fetchResource(ctx, path)
+	if err != nil {
+		return "", fmt.Errorf(
+			"failed to resolve agent UID for namespace %q project %q agent %q: %w",
+			namespaceName,
+			projectName,
+			agentName,
+			namedNotFound(err, "agent", agentName),
+		)
+	}
+
+	// Compared as stored, as for a Resource.
+	if owner := res.ownerProject; owner != "" &&
+		projectName != "" && owner != projectName {
+		return "", fmt.Errorf(
+			"%w: agent %q in namespace %q belongs to project %q, not %q",
+			&NotFoundError{Kind: "agent", Name: agentName}, agentName, namespaceName, owner, projectName,
+		)
+	}
+
+	return res.uid, nil
+}
+
 // GetEnvironmentUID resolves an environment name to its UID within a namespace.
 func (r *ResourceUIDResolver) GetEnvironmentUID(ctx context.Context, namespaceName, environmentName string) (string, error) {
 	if environmentName == "" {

@@ -62,6 +62,20 @@ type ResourceLogsParams struct {
 	SortOrder     string    `json:"sortOrder"`
 }
 
+// AgentLogsParams holds parameters for the log queries of one Agent in one environment.
+type AgentLogsParams struct {
+	AgentID       string    `json:"agentId"`
+	EnvironmentID string    `json:"environmentId"`
+	ProjectID     string    `json:"projectId"`
+	Namespace     string    `json:"namespace"`
+	StartTime     time.Time `json:"startTime"`
+	EndTime       time.Time `json:"endTime"`
+	SearchPhrase  string    `json:"searchPhrase"`
+	LogLevels     []string  `json:"logLevels"`
+	Limit         int       `json:"limit"`
+	SortOrder     string    `json:"sortOrder"`
+}
+
 // WorkflowLogsParams holds parameters for workflow log queries
 type WorkflowLogsParams struct {
 	Namespace       string    `json:"namespace"`
@@ -102,6 +116,9 @@ type LogEntry struct {
 	// ResourceName and ResourceID identify the Resource, set for resource logs.
 	ResourceName string `json:"resourceName,omitempty"`
 	ResourceID   string `json:"resourceId,omitempty"`
+	// AgentName and AgentID identify the Agent, set for agent logs.
+	AgentName string `json:"agentName,omitempty"`
+	AgentID   string `json:"agentId,omitempty"`
 }
 
 // WorkflowLogEntry represents a parsed log entry for workflow logs
@@ -127,6 +144,13 @@ type ComponentApplicationLogsResult struct {
 
 // ResourceLogsResult represents the result of a Resource log query
 type ResourceLogsResult struct {
+	Logs       []LogEntry `json:"logs"`
+	TotalCount int        `json:"totalCount"`
+	Took       int        `json:"took"`
+}
+
+// AgentLogsResult represents the result of an Agent log query
+type AgentLogsResult struct {
 	Logs       []LogEntry `json:"logs"`
 	TotalCount int        `json:"totalCount"`
 	Took       int        `json:"took"`
@@ -193,6 +217,14 @@ type LogsAdapter interface {
 type ResourceLogsAdapter interface {
 	// GetResourceLogs retrieves the logs of one Resource in one environment
 	GetResourceLogs(ctx context.Context, params ResourceLogsParams) (*ResourceLogsResult, error)
+}
+
+// AgentLogsAdapter is implemented by logs adapters that can query the logs of an Agent. Like
+// ResourceLogsAdapter, it is separate from LogsAdapter so existing implementations keep
+// compiling, and the Observer reports agent scopes as not supported by an adapter without it.
+type AgentLogsAdapter interface {
+	// GetAgentLogs retrieves the logs of one Agent in one environment
+	GetAgentLogs(ctx context.Context, params AgentLogsParams) (*AgentLogsResult, error)
 }
 
 // PlatformLogFilterValuesParams asks what values one filter takes under a query.

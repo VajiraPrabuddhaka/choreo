@@ -277,6 +277,14 @@ const (
 	WARN  GetPlatformLogFilterValuesParamsLogLevels = "WARN"
 )
 
+// AgentSearchScope defines model for AgentSearchScope.
+type AgentSearchScope struct {
+	Agent       string `json:"agent"`
+	Environment string `json:"environment"`
+	Namespace   string `json:"namespace"`
+	Project     string `json:"project"`
+}
+
 // Alert A single fired alert.
 type Alert struct {
 	// AlertId The alert ID
@@ -1319,6 +1327,12 @@ type EventEntry struct {
 
 	// Metadata The metadata of the event
 	Metadata *struct {
+		// AgentName The OpenChoreo Agent name the event is associated with. Present for agent-scoped queries.
+		AgentName *string `json:"agentName,omitempty"`
+
+		// AgentUid The OpenChoreo Agent UID the event is associated with. Present for agent-scoped queries.
+		AgentUid *string `json:"agentUid,omitempty"`
+
 		// ComponentName The OpenChoreo component name the event is associated with
 		ComponentName *string `json:"componentName,omitempty"`
 
@@ -1374,7 +1388,7 @@ type EventsQueryRequest struct {
 	// Limit The maximum number of items to return
 	Limit *int `json:"limit,omitempty"`
 
-	// SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
+	// SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names an agent is an agent scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
 	SearchScope EventsQueryRequest_SearchScope `json:"searchScope"`
 
 	// SortOrder The sort order of the query
@@ -1384,7 +1398,7 @@ type EventsQueryRequest struct {
 	StartTime time.Time `json:"startTime"`
 }
 
-// EventsQueryRequest_SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
+// EventsQueryRequest_SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names an agent is an agent scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
 type EventsQueryRequest_SearchScope struct {
 	union json.RawMessage
 }
@@ -1532,7 +1546,7 @@ type IncidentsQueryResponse struct {
 	Total *int `json:"total,omitempty"`
 }
 
-// LogEntry A single log entry. timestamp and log are always present. level and metadata are present when the queried scope provides them — component and resource queries populate both; workflow queries currently populate neither.
+// LogEntry A single log entry. timestamp and log are always present. level and metadata are present when the queried scope provides them — component, resource and agent queries populate both; workflow queries currently populate neither.
 type LogEntry struct {
 	// Level The log level
 	Level *string `json:"level,omitempty"`
@@ -1549,6 +1563,12 @@ type LogEntry struct {
 
 // LogEntryMetadata The metadata of the log entry
 type LogEntryMetadata struct {
+	// AgentName The OpenChoreo Agent name that generated the log. Present for agent-scoped queries.
+	AgentName *string `json:"agentName,omitempty"`
+
+	// AgentUid The OpenChoreo Agent UID that generated the log. Present for agent-scoped queries.
+	AgentUid *string `json:"agentUid,omitempty"`
+
 	// ComponentName The OpenChoreo component name that generated the log
 	ComponentName *string `json:"componentName,omitempty"`
 
@@ -1602,7 +1622,7 @@ type LogsQueryRequest struct {
 	LogLevels    *[]LogsQueryRequestLogLevels `json:"logLevels,omitempty"`
 	SearchPhrase *string                      `json:"searchPhrase,omitempty"`
 
-	// SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
+	// SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names an agent is an agent scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
 	SearchScope LogsQueryRequest_SearchScope `json:"searchScope"`
 
 	// SortOrder The sort order of the query
@@ -1615,7 +1635,7 @@ type LogsQueryRequest struct {
 // LogsQueryRequestLogLevels defines model for LogsQueryRequest.LogLevels.
 type LogsQueryRequestLogLevels string
 
-// LogsQueryRequest_SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
+// LogsQueryRequest_SearchScope The fields decide the scope kind. A scope that names a resource is a resource scope, one that names an agent is an agent scope, one that names a workflowRunName is a workflow scope, and any other is a component scope.
 type LogsQueryRequest_SearchScope struct {
 	union json.RawMessage
 }
@@ -2530,6 +2550,32 @@ func (t *EventsQueryRequest_SearchScope) MergeResourceSearchScope(v ResourceSear
 	return err
 }
 
+// AsAgentSearchScope returns the union data inside the EventsQueryRequest_SearchScope as a AgentSearchScope
+func (t EventsQueryRequest_SearchScope) AsAgentSearchScope() (AgentSearchScope, error) {
+	var body AgentSearchScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAgentSearchScope overwrites any union data inside the EventsQueryRequest_SearchScope as the provided AgentSearchScope
+func (t *EventsQueryRequest_SearchScope) FromAgentSearchScope(v AgentSearchScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAgentSearchScope performs a merge with any union data inside the EventsQueryRequest_SearchScope, using the provided AgentSearchScope
+func (t *EventsQueryRequest_SearchScope) MergeAgentSearchScope(v AgentSearchScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t EventsQueryRequest_SearchScope) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	return b, err
@@ -2608,6 +2654,32 @@ func (t *LogsQueryRequest_SearchScope) FromResourceSearchScope(v ResourceSearchS
 
 // MergeResourceSearchScope performs a merge with any union data inside the LogsQueryRequest_SearchScope, using the provided ResourceSearchScope
 func (t *LogsQueryRequest_SearchScope) MergeResourceSearchScope(v ResourceSearchScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAgentSearchScope returns the union data inside the LogsQueryRequest_SearchScope as a AgentSearchScope
+func (t LogsQueryRequest_SearchScope) AsAgentSearchScope() (AgentSearchScope, error) {
+	var body AgentSearchScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAgentSearchScope overwrites any union data inside the LogsQueryRequest_SearchScope as the provided AgentSearchScope
+func (t *LogsQueryRequest_SearchScope) FromAgentSearchScope(v AgentSearchScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAgentSearchScope performs a merge with any union data inside the LogsQueryRequest_SearchScope, using the provided AgentSearchScope
+func (t *LogsQueryRequest_SearchScope) MergeAgentSearchScope(v AgentSearchScope) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err

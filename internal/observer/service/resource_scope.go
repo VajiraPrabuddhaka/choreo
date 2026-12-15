@@ -61,12 +61,19 @@ func resolveResourceScope(
 // resourceScopeHTTPError maps a non-2xx adapter response to an error. 404 and 405 come from an
 // adapter without the resource endpoints, and 501 from one that declines them.
 func resourceScopeHTTPError(resp *http.Response, adapterName string) error {
+	return scopeHTTPError(resp, adapterName, ErrResourceScopeNotSupported)
+}
+
+// scopeHTTPError maps a non-2xx adapter response to an error. A 404, 405 or 501 is reported as
+// notSupported, as it comes from an adapter without the endpoints of the scope or one that
+// declines them.
+func scopeHTTPError(resp *http.Response, adapterName string, notSupported error) error {
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return nil
 	}
 	switch resp.StatusCode {
 	case http.StatusNotFound, http.StatusMethodNotAllowed, http.StatusNotImplemented:
-		return fmt.Errorf("%w: %s", ErrResourceScopeNotSupported, adapterName)
+		return fmt.Errorf("%w: %s", notSupported, adapterName)
 	default:
 		body, _ := io.ReadAll(resp.Body)
 		return fmt.Errorf("%s returned HTTP %d: %s", adapterName, resp.StatusCode, string(body))

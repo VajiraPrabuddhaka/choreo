@@ -100,20 +100,20 @@ func ValidateEventsQueryRequest(req *types.EventsQueryRequest) error {
 	return nil
 }
 
-// validateSearchScope requires exactly one of the component, resource and workflow scopes,
-// and validates the one that is set.
+// validateSearchScope requires exactly one of the component, resource, agent and workflow
+// scopes, and validates the one that is set.
 func validateSearchScope(scope *types.SearchScope) error {
 	set := 0
-	for _, isSet := range []bool{scope.Component != nil, scope.Resource != nil, scope.Workflow != nil} {
+	for _, isSet := range []bool{scope.Component != nil, scope.Resource != nil, scope.Agent != nil, scope.Workflow != nil} {
 		if isSet {
 			set++
 		}
 	}
 	if set == 0 {
-		return fmt.Errorf("searchScope must be a ComponentSearchScope (with namespace, and optionally project/component/environment), a ResourceSearchScope (with namespace, project, resource and environment) or a WorkflowSearchScope (with namespace, and optionally workflowRunName)")
+		return fmt.Errorf("searchScope must be a ComponentSearchScope (with namespace, and optionally project/component/environment), a ResourceSearchScope (with namespace, project, resource and environment), an AgentSearchScope (with namespace, project, agent and environment) or a WorkflowSearchScope (with namespace, and optionally workflowRunName)")
 	}
 	if set > 1 {
-		return fmt.Errorf("searchScope must be only one of ComponentSearchScope, ResourceSearchScope and WorkflowSearchScope")
+		return fmt.Errorf("searchScope must be only one of ComponentSearchScope, ResourceSearchScope, AgentSearchScope and WorkflowSearchScope")
 	}
 
 	switch {
@@ -121,9 +121,30 @@ func validateSearchScope(scope *types.SearchScope) error {
 		return validateComponentScope(scope.Component)
 	case scope.Resource != nil:
 		return validateResourceScope(scope.Resource)
+	case scope.Agent != nil:
+		return validateAgentScope(scope.Agent)
 	default:
 		return validateWorkflowScope(scope.Workflow)
 	}
+}
+
+// validateAgentScope validates the AgentSearchScope, which requires every field.
+func validateAgentScope(scope *types.AgentSearchScope) error {
+	scope.Namespace = strings.TrimSpace(scope.Namespace)
+	scope.Project = strings.TrimSpace(scope.Project)
+	scope.Agent = strings.TrimSpace(scope.Agent)
+	scope.Environment = strings.TrimSpace(scope.Environment)
+	for _, field := range []struct{ name, value string }{
+		{"namespace", scope.Namespace},
+		{"project", scope.Project},
+		{"agent", scope.Agent},
+		{"environment", scope.Environment},
+	} {
+		if field.value == "" {
+			return fmt.Errorf("searchScope.%s is required", field.name)
+		}
+	}
+	return nil
 }
 
 // validateResourceScope validates the ResourceSearchScope, which requires every field.

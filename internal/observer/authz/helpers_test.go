@@ -563,6 +563,27 @@ func TestResourceScopeAuthz(t *testing.T) {
 	assert.Equal(t, ResourceTypeResource, rt)
 }
 
+func TestAgentScopeAuthz(t *testing.T) {
+	scope := &types.AgentSearchScope{Namespace: "acme", Project: "support", Agent: "support-triage", Environment: "development"}
+
+	// An Agent has no level of its own in the hierarchy, so it is authorized in its project.
+	rt, name, hierarchy := AgentScopeAuthz(scope)
+	assert.Equal(t, ResourceTypeAgent, rt)
+	assert.Equal(t, "support-triage", name)
+	assert.Equal(t, authzcore.ResourceHierarchy{Namespace: "acme", Project: "support"}, hierarchy)
+
+	rt, name, hierarchy, err := LogsScopeAuthz(&types.LogsQueryRequest{SearchScope: &types.SearchScope{Agent: scope}})
+	require.NoError(t, err)
+	assert.Equal(t, ResourceTypeAgent, rt)
+	assert.Equal(t, "support-triage", name)
+	assert.Empty(t, hierarchy.Component)
+	assert.Empty(t, hierarchy.Resource)
+
+	rt, _, _, err = EventsScopeAuthz(&types.EventsQueryRequest{SearchScope: &types.SearchScope{Agent: scope}})
+	require.NoError(t, err)
+	assert.Equal(t, ResourceTypeAgent, rt)
+}
+
 func TestSearchScopeAuthzContext(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -581,6 +602,13 @@ func TestSearchScopeAuthzContext(t *testing.T) {
 				Namespace: "acme", Project: "orders", Resource: "orders-db", Environment: "production",
 			}},
 			want: "acme/production",
+		},
+		{
+			name: "agent scope",
+			scope: &types.SearchScope{Agent: &types.AgentSearchScope{
+				Namespace: "acme", Project: "support", Agent: "support-triage", Environment: "staging",
+			}},
+			want: "acme/staging",
 		},
 		{
 			name:  "component scope without environment",

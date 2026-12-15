@@ -62,8 +62,18 @@ func ResourceScopeAuthz(scope *types.ResourceSearchScope) (ResourceType, string,
 	}
 }
 
+// AgentScopeAuthz determines the authorization resource type, name, and hierarchy of an agent
+// search scope, which always names one Agent. An Agent has no level of its own in the hierarchy,
+// so it is authorized in its project, as openchoreo-api authorizes the runtime of an Agent.
+func AgentScopeAuthz(scope *types.AgentSearchScope) (ResourceType, string, authzcore.ResourceHierarchy) {
+	return ResourceTypeAgent, scope.Agent, authzcore.ResourceHierarchy{
+		Namespace: scope.Namespace,
+		Project:   scope.Project,
+	}
+}
+
 // SearchScopeAuthzContext returns the ABAC attributes of a search scope: the environment of a
-// component or resource scope. Workflow scopes carry no environment.
+// component, resource or agent scope. Workflow scopes carry no environment.
 // TODO: currently the obs API is not equipped to provide cluster level environments,
 // once that is done update false to proper isClusterScoped value.
 func SearchScopeAuthzContext(scope *types.SearchScope) authzcore.Context {
@@ -75,6 +85,8 @@ func SearchScopeAuthzContext(scope *types.SearchScope) authzcore.Context {
 		namespace, environment = scope.Component.Namespace, scope.Component.Environment
 	case scope.Resource != nil:
 		namespace, environment = scope.Resource.Namespace, scope.Resource.Environment
+	case scope.Agent != nil:
+		namespace, environment = scope.Agent.Namespace, scope.Agent.Environment
 	default:
 		return authzcore.Context{}
 	}
@@ -84,7 +96,7 @@ func SearchScopeAuthzContext(scope *types.SearchScope) authzcore.Context {
 }
 
 // searchScopeAuthz determines the authorization resource type, name, and hierarchy
-// from a component/resource/workflow search scope union, shared by logs and events queries.
+// from a component/resource/agent/workflow search scope union, shared by logs and events queries.
 func searchScopeAuthz(scope *types.SearchScope) (ResourceType, string, authzcore.ResourceHierarchy, error) {
 	if scope == nil {
 		return "", "", authzcore.ResourceHierarchy{}, fmt.Errorf("search scope is required")
@@ -96,6 +108,10 @@ func searchScopeAuthz(scope *types.SearchScope) (ResourceType, string, authzcore
 	}
 	if scope.Resource != nil {
 		rt, rn, h := ResourceScopeAuthz(scope.Resource)
+		return rt, rn, h, nil
+	}
+	if scope.Agent != nil {
+		rt, rn, h := AgentScopeAuthz(scope.Agent)
 		return rt, rn, h, nil
 	}
 	if scope.Workflow != nil {

@@ -123,6 +123,54 @@ func (p *LogsAdapter) GetResourceEvents(
 	}, nil
 }
 
+var _ observability.AgentEventsAdapter = (*LogsAdapter)(nil)
+
+// GetAgentEvents implements observability.AgentEventsAdapter by calling the adapter's agent
+// events endpoint.
+func (p *LogsAdapter) GetAgentEvents(
+	ctx context.Context,
+	params observability.AgentEventsParams,
+) (*observability.AgentEventsResult, error) {
+	adapterReq := logsadapterclientgen.AgentEventsQueryRequest{
+		StartTime: params.StartTime,
+		EndTime:   params.EndTime,
+		SearchScope: logsadapterclientgen.AgentSearchScope{
+			Namespace:      params.Namespace,
+			ProjectUid:     params.ProjectID,
+			AgentUid:       params.AgentID,
+			EnvironmentUid: params.EnvironmentID,
+		},
+	}
+	if params.Limit > 0 {
+		adapterReq.Limit = &params.Limit
+	}
+	if params.SortOrder != "" {
+		sortOrder := logsadapterclientgen.AgentEventsQueryRequestSortOrder(params.SortOrder)
+		adapterReq.SortOrder = &sortOrder
+	}
+
+	resp, err := p.adapterClient.QueryAgentEvents(ctx, adapterReq)
+	if err != nil {
+		return nil, fmt.Errorf("failed to call logs adapter query agent events: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if err := agentScopeHTTPError(resp, "logs adapter"); err != nil {
+		return nil, err
+	}
+
+	adapterResp, err := decodeEventsResponse(resp)
+	if err != nil {
+		return nil, err
+	}
+
+	return &observability.AgentEventsResult{
+		Events:     toObservabilityEvents(adapterResp.Events),
+		TotalCount: adapterResp.Total,
+		Took:       intPtrVal(adapterResp.TookMs),
+	}, nil
+}
+
 // queryEvents builds and executes a QueryEvents call against the logs adapter and decodes the response.
 // It also reports whether the adapter restricted the events to the requested release line.
 func (p *LogsAdapter) queryEvents(
@@ -198,6 +246,8 @@ func toObservabilityEvents(entries *[]logsadapterclientgen.EventEntry) []observa
 			entry.EnvironmentID = uuidPtrVal(m.EnvironmentUid)
 			entry.ResourceName = stringPtrVal(m.ResourceName)
 			entry.ResourceID = stringPtrVal(m.ResourceUid)
+			entry.AgentName = stringPtrVal(m.AgentName)
+			entry.AgentID = stringPtrVal(m.AgentUid)
 			entry.ObjectKind = stringPtrVal(m.ObjectKind)
 			entry.ObjectName = stringPtrVal(m.ObjectName)
 			entry.ObjectNamespace = stringPtrVal(m.ObjectNamespace)

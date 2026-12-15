@@ -658,6 +658,98 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /api/v1alpha1/agents/logs/query:
+    post:
+      tags:
+        - Logs
+      summary: Query the logs of an Agent
+      description: >
+        Query the logs of one Agent in one environment. Adapters filter on the
+        openchoreo.dev/agent-uid, openchoreo.dev/project-uid and
+        openchoreo.dev/environment-uid labels.
+      operationId: queryAgentLogs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentLogsQueryRequest"
+      responses:
+        "200":
+          description: Logs queried successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentLogsQueryResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                title: "badRequest"
+                errorCode: ""
+                message: "searchScope.agentUid is required"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "501":
+          description: The adapter doesn't support agent-scoped queries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1alpha1/agents/events/query:
+    post:
+      tags:
+        - Events
+      summary: Query the Kubernetes events of an Agent
+      description: >
+        Query the Kubernetes events of one Agent in one environment. Adapters filter on
+        the openchoreo.dev/agent-uid, openchoreo.dev/project-uid and
+        openchoreo.dev/environment-uid labels of the event's involved object.
+      operationId: queryAgentEvents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentEventsQueryRequest"
+      responses:
+        "200":
+          description: Events queried successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsQueryResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                title: "badRequest"
+                errorCode: ""
+                message: "searchScope.agentUid is required"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "501":
+          description: The adapter doesn't support agent-scoped queries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /api/v1alpha1/alerts/rules:
     post:
       tags:
@@ -1035,6 +1127,127 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ResourceLogEntry"
+          description: The logs queried successfully
+        total:
+          type: integer
+          description: The total number of matching log entries, capped at 1000
+        tookMs:
+          type: integer
+          description: The time taken to query the logs in milliseconds
+
+    AgentSearchScope:
+      type: object
+      description: >
+        One Agent in one environment, by UID. Every field is required, and an adapter
+        MUST reject a scope that omits one with 400 rather than run a broader query.
+      properties:
+        namespace:
+          type: string
+        projectUid:
+          type: string
+          description: The UID of the project that owns the Agent, matched on openchoreo.dev/project-uid
+        agentUid:
+          type: string
+          description: The UID of the Agent, matched on openchoreo.dev/agent-uid
+        environmentUid:
+          type: string
+          description: The UID of the environment, matched on openchoreo.dev/environment-uid
+      required: [namespace, projectUid, agentUid, environmentUid]
+
+    AgentLogsQueryRequest:
+      type: object
+      properties:
+        startTime:
+          type: string
+          description: The start time of the query
+          format: date-time
+        endTime:
+          type: string
+          description: The end time of the query
+          format: date-time
+        limit:
+          type: integer
+          default: 100
+          minimum: 1
+          maximum: 1000
+          description: The maximum number of items to return
+        sortOrder:
+          type: string
+          description: The sort order of the query
+          enum:
+            - asc
+            - desc
+          default: desc
+        searchScope:
+          $ref: "#/components/schemas/AgentSearchScope"
+        logLevels:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: ["DEBUG", "INFO", "WARN", "ERROR"]
+        searchPhrase:
+          type: string
+      required: [startTime, endTime, searchScope]
+
+    AgentLogEntry:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          description: The timestamp of the log entry
+          format: date-time
+        log:
+          type: string
+          description: The log message
+        level:
+          type: string
+          description: The log level
+        metadata:
+          type: object
+          description: The metadata of the log entry
+          properties:
+            agentName:
+              type: string
+              description: The OpenChoreo Agent name that generated the log, from the openchoreo.dev/agent label
+            agentUid:
+              type: string
+              description: The OpenChoreo Agent UID that generated the log, from the openchoreo.dev/agent-uid label
+            projectName:
+              type: string
+              description: The OpenChoreo project name that generated the log
+            projectUid:
+              type: string
+              description: The OpenChoreo project UID that generated the log
+              format: uuid
+            environmentName:
+              type: string
+              description: The OpenChoreo environment name that generated the log
+            environmentUid:
+              type: string
+              description: The OpenChoreo environment UID that generated the log
+              format: uuid
+            namespaceName:
+              type: string
+              description: The OpenChoreo namespace name that generated the log
+            containerName:
+              type: string
+              description: The container name that generated the log
+            podName:
+              type: string
+              description: The Kubernetes pod name that generated the log
+            podNamespace:
+              type: string
+              description: The namespace of the Kubernetes pod that generated the log
+      required: [timestamp, log]
+
+    AgentLogsQueryResponse:
+      type: object
+      properties:
+        logs:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentLogEntry"
           description: The logs queried successfully
         total:
           type: integer
@@ -2183,6 +2396,34 @@ components:
           $ref: "#/components/schemas/ResourceSearchScope"
       required: [startTime, endTime, searchScope]
 
+    AgentEventsQueryRequest:
+      type: object
+      properties:
+        startTime:
+          type: string
+          description: The start time of the query
+          format: date-time
+        endTime:
+          type: string
+          description: The end time of the query
+          format: date-time
+        limit:
+          type: integer
+          default: 100
+          minimum: 1
+          maximum: 1000
+          description: The maximum number of items to return
+        sortOrder:
+          type: string
+          description: The sort order of the query
+          enum:
+            - asc
+            - desc
+          default: desc
+        searchScope:
+          $ref: "#/components/schemas/AgentSearchScope"
+      required: [startTime, endTime, searchScope]
+
     # Response schemas for events
     EventEntry:
       type: object
@@ -2234,6 +2475,12 @@ components:
             resourceUid:
               type: string
               description: The OpenChoreo Resource UID the event is associated with. Set on resource-scoped queries.
+            agentName:
+              type: string
+              description: The OpenChoreo Agent name the event is associated with. Set on agent-scoped queries.
+            agentUid:
+              type: string
+              description: The OpenChoreo Agent UID the event is associated with. Set on agent-scoped queries.
             objectKind:
               type: string
               description: The kind of the Kubernetes object the event involves (e.g. CronJob)

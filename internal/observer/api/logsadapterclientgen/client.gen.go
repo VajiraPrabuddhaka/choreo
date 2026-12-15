@@ -18,6 +18,26 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AgentEventsQueryRequestSortOrder.
+const (
+	AgentEventsQueryRequestSortOrderAsc  AgentEventsQueryRequestSortOrder = "asc"
+	AgentEventsQueryRequestSortOrderDesc AgentEventsQueryRequestSortOrder = "desc"
+)
+
+// Defines values for AgentLogsQueryRequestLogLevels.
+const (
+	AgentLogsQueryRequestLogLevelsDEBUG AgentLogsQueryRequestLogLevels = "DEBUG"
+	AgentLogsQueryRequestLogLevelsERROR AgentLogsQueryRequestLogLevels = "ERROR"
+	AgentLogsQueryRequestLogLevelsINFO  AgentLogsQueryRequestLogLevels = "INFO"
+	AgentLogsQueryRequestLogLevelsWARN  AgentLogsQueryRequestLogLevels = "WARN"
+)
+
+// Defines values for AgentLogsQueryRequestSortOrder.
+const (
+	AgentLogsQueryRequestSortOrderAsc  AgentLogsQueryRequestSortOrder = "asc"
+	AgentLogsQueryRequestSortOrderDesc AgentLogsQueryRequestSortOrder = "desc"
+)
+
 // Defines values for AlertRuleRequestConditionOperator.
 const (
 	AlertRuleRequestConditionOperatorEq  AlertRuleRequestConditionOperator = "eq"
@@ -177,10 +197,10 @@ const (
 
 // Defines values for ResourceLogsQueryRequestLogLevels.
 const (
-	DEBUG ResourceLogsQueryRequestLogLevels = "DEBUG"
-	ERROR ResourceLogsQueryRequestLogLevels = "ERROR"
-	INFO  ResourceLogsQueryRequestLogLevels = "INFO"
-	WARN  ResourceLogsQueryRequestLogLevels = "WARN"
+	ResourceLogsQueryRequestLogLevelsDEBUG ResourceLogsQueryRequestLogLevels = "DEBUG"
+	ResourceLogsQueryRequestLogLevelsERROR ResourceLogsQueryRequestLogLevels = "ERROR"
+	ResourceLogsQueryRequestLogLevelsINFO  ResourceLogsQueryRequestLogLevels = "INFO"
+	ResourceLogsQueryRequestLogLevelsWARN  ResourceLogsQueryRequestLogLevels = "WARN"
 )
 
 // Defines values for ResourceLogsQueryRequestSortOrder.
@@ -188,6 +208,123 @@ const (
 	ResourceLogsQueryRequestSortOrderAsc  ResourceLogsQueryRequestSortOrder = "asc"
 	ResourceLogsQueryRequestSortOrderDesc ResourceLogsQueryRequestSortOrder = "desc"
 )
+
+// AgentEventsQueryRequest defines model for AgentEventsQueryRequest.
+type AgentEventsQueryRequest struct {
+	// EndTime The end time of the query
+	EndTime time.Time `json:"endTime"`
+
+	// Limit The maximum number of items to return
+	Limit *int `json:"limit,omitempty"`
+
+	// SearchScope One Agent in one environment, by UID. Every field is required, and an adapter MUST reject a scope that omits one with 400 rather than run a broader query.
+	SearchScope AgentSearchScope `json:"searchScope"`
+
+	// SortOrder The sort order of the query
+	SortOrder *AgentEventsQueryRequestSortOrder `json:"sortOrder,omitempty"`
+
+	// StartTime The start time of the query
+	StartTime time.Time `json:"startTime"`
+}
+
+// AgentEventsQueryRequestSortOrder The sort order of the query
+type AgentEventsQueryRequestSortOrder string
+
+// AgentLogEntry defines model for AgentLogEntry.
+type AgentLogEntry struct {
+	// Level The log level
+	Level *string `json:"level,omitempty"`
+
+	// Log The log message
+	Log string `json:"log"`
+
+	// Metadata The metadata of the log entry
+	Metadata *struct {
+		// AgentName The OpenChoreo Agent name that generated the log, from the openchoreo.dev/agent label
+		AgentName *string `json:"agentName,omitempty"`
+
+		// AgentUid The OpenChoreo Agent UID that generated the log, from the openchoreo.dev/agent-uid label
+		AgentUid *string `json:"agentUid,omitempty"`
+
+		// ContainerName The container name that generated the log
+		ContainerName *string `json:"containerName,omitempty"`
+
+		// EnvironmentName The OpenChoreo environment name that generated the log
+		EnvironmentName *string `json:"environmentName,omitempty"`
+
+		// EnvironmentUid The OpenChoreo environment UID that generated the log
+		EnvironmentUid *openapi_types.UUID `json:"environmentUid,omitempty"`
+
+		// NamespaceName The OpenChoreo namespace name that generated the log
+		NamespaceName *string `json:"namespaceName,omitempty"`
+
+		// PodName The Kubernetes pod name that generated the log
+		PodName *string `json:"podName,omitempty"`
+
+		// PodNamespace The namespace of the Kubernetes pod that generated the log
+		PodNamespace *string `json:"podNamespace,omitempty"`
+
+		// ProjectName The OpenChoreo project name that generated the log
+		ProjectName *string `json:"projectName,omitempty"`
+
+		// ProjectUid The OpenChoreo project UID that generated the log
+		ProjectUid *openapi_types.UUID `json:"projectUid,omitempty"`
+	} `json:"metadata,omitempty"`
+
+	// Timestamp The timestamp of the log entry
+	Timestamp time.Time `json:"timestamp"`
+}
+
+// AgentLogsQueryRequest defines model for AgentLogsQueryRequest.
+type AgentLogsQueryRequest struct {
+	// EndTime The end time of the query
+	EndTime time.Time `json:"endTime"`
+
+	// Limit The maximum number of items to return
+	Limit        *int                              `json:"limit,omitempty"`
+	LogLevels    *[]AgentLogsQueryRequestLogLevels `json:"logLevels,omitempty"`
+	SearchPhrase *string                           `json:"searchPhrase,omitempty"`
+
+	// SearchScope One Agent in one environment, by UID. Every field is required, and an adapter MUST reject a scope that omits one with 400 rather than run a broader query.
+	SearchScope AgentSearchScope `json:"searchScope"`
+
+	// SortOrder The sort order of the query
+	SortOrder *AgentLogsQueryRequestSortOrder `json:"sortOrder,omitempty"`
+
+	// StartTime The start time of the query
+	StartTime time.Time `json:"startTime"`
+}
+
+// AgentLogsQueryRequestLogLevels defines model for AgentLogsQueryRequest.LogLevels.
+type AgentLogsQueryRequestLogLevels string
+
+// AgentLogsQueryRequestSortOrder The sort order of the query
+type AgentLogsQueryRequestSortOrder string
+
+// AgentLogsQueryResponse defines model for AgentLogsQueryResponse.
+type AgentLogsQueryResponse struct {
+	// Logs The logs queried successfully
+	Logs *[]AgentLogEntry `json:"logs,omitempty"`
+
+	// TookMs The time taken to query the logs in milliseconds
+	TookMs *int `json:"tookMs,omitempty"`
+
+	// Total The total number of matching log entries, capped at 1000
+	Total *int `json:"total,omitempty"`
+}
+
+// AgentSearchScope One Agent in one environment, by UID. Every field is required, and an adapter MUST reject a scope that omits one with 400 rather than run a broader query.
+type AgentSearchScope struct {
+	// AgentUid The UID of the Agent, matched on openchoreo.dev/agent-uid
+	AgentUid string `json:"agentUid"`
+
+	// EnvironmentUid The UID of the environment, matched on openchoreo.dev/environment-uid
+	EnvironmentUid string `json:"environmentUid"`
+	Namespace      string `json:"namespace"`
+
+	// ProjectUid The UID of the project that owns the Agent, matched on openchoreo.dev/project-uid
+	ProjectUid string `json:"projectUid"`
+}
 
 // AlertRuleRequest defines model for AlertRuleRequest.
 type AlertRuleRequest struct {
@@ -889,6 +1026,12 @@ type EventEntry struct {
 
 	// Metadata The metadata of the event
 	Metadata *struct {
+		// AgentName The OpenChoreo Agent name the event is associated with. Set on agent-scoped queries.
+		AgentName *string `json:"agentName,omitempty"`
+
+		// AgentUid The OpenChoreo Agent UID the event is associated with. Set on agent-scoped queries.
+		AgentUid *string `json:"agentUid,omitempty"`
+
 		// ComponentName The OpenChoreo component name the event is associated with
 		ComponentName *string `json:"componentName,omitempty"`
 
@@ -1344,6 +1487,12 @@ type QueryEventsJSONRequestBody = EventsQueryRequest
 // QueryLogsJSONRequestBody defines body for QueryLogs for application/json ContentType.
 type QueryLogsJSONRequestBody = LogsQueryRequest
 
+// QueryAgentEventsJSONRequestBody defines body for QueryAgentEvents for application/json ContentType.
+type QueryAgentEventsJSONRequestBody = AgentEventsQueryRequest
+
+// QueryAgentLogsJSONRequestBody defines body for QueryAgentLogs for application/json ContentType.
+type QueryAgentLogsJSONRequestBody = AgentLogsQueryRequest
+
 // CreateAlertRuleJSONRequestBody defines body for CreateAlertRule for application/json ContentType.
 type CreateAlertRuleJSONRequestBody = AlertRuleRequest
 
@@ -1640,6 +1789,16 @@ type ClientInterface interface {
 
 	QueryLogs(ctx context.Context, body QueryLogsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// QueryAgentEventsWithBody request with any body
+	QueryAgentEventsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	QueryAgentEvents(ctx context.Context, body QueryAgentEventsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// QueryAgentLogsWithBody request with any body
+	QueryAgentLogsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	QueryAgentLogs(ctx context.Context, body QueryAgentLogsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CreateAlertRuleWithBody request with any body
 	CreateAlertRuleWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -1733,6 +1892,54 @@ func (c *Client) QueryLogsWithBody(ctx context.Context, contentType string, body
 
 func (c *Client) QueryLogs(ctx context.Context, body QueryLogsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewQueryLogsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) QueryAgentEventsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewQueryAgentEventsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) QueryAgentEvents(ctx context.Context, body QueryAgentEventsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewQueryAgentEventsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) QueryAgentLogsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewQueryAgentLogsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) QueryAgentLogs(ctx context.Context, body QueryAgentLogsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewQueryAgentLogsRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -2056,6 +2263,86 @@ func NewQueryLogsRequestWithBody(server string, contentType string, body io.Read
 	}
 
 	operationPath := fmt.Sprintf("/api/v1/logs/query")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewQueryAgentEventsRequest calls the generic QueryAgentEvents builder with application/json body
+func NewQueryAgentEventsRequest(server string, body QueryAgentEventsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewQueryAgentEventsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewQueryAgentEventsRequestWithBody generates requests for QueryAgentEvents with any type of body
+func NewQueryAgentEventsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1alpha1/agents/events/query")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewQueryAgentLogsRequest calls the generic QueryAgentLogs builder with application/json body
+func NewQueryAgentLogsRequest(server string, body QueryAgentLogsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewQueryAgentLogsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewQueryAgentLogsRequestWithBody generates requests for QueryAgentLogs with any type of body
+func NewQueryAgentLogsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1alpha1/agents/logs/query")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -2656,6 +2943,16 @@ type ClientWithResponsesInterface interface {
 
 	QueryLogsWithResponse(ctx context.Context, body QueryLogsJSONRequestBody, reqEditors ...RequestEditorFn) (*QueryLogsResp, error)
 
+	// QueryAgentEventsWithBodyWithResponse request with any body
+	QueryAgentEventsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*QueryAgentEventsResp, error)
+
+	QueryAgentEventsWithResponse(ctx context.Context, body QueryAgentEventsJSONRequestBody, reqEditors ...RequestEditorFn) (*QueryAgentEventsResp, error)
+
+	// QueryAgentLogsWithBodyWithResponse request with any body
+	QueryAgentLogsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*QueryAgentLogsResp, error)
+
+	QueryAgentLogsWithResponse(ctx context.Context, body QueryAgentLogsJSONRequestBody, reqEditors ...RequestEditorFn) (*QueryAgentLogsResp, error)
+
 	// CreateAlertRuleWithBodyWithResponse request with any body
 	CreateAlertRuleWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAlertRuleResp, error)
 
@@ -2758,6 +3055,56 @@ func (r QueryLogsResp) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r QueryLogsResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type QueryAgentEventsResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *EventsQueryResponse
+	JSON400      *ErrorResponse
+	JSON500      *ErrorResponse
+	JSON501      *ErrorResponse
+}
+
+// Status returns HTTPResponse.Status
+func (r QueryAgentEventsResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r QueryAgentEventsResp) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type QueryAgentLogsResp struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *AgentLogsQueryResponse
+	JSON400      *ErrorResponse
+	JSON500      *ErrorResponse
+	JSON501      *ErrorResponse
+}
+
+// Status returns HTTPResponse.Status
+func (r QueryAgentLogsResp) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r QueryAgentLogsResp) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -3108,6 +3455,40 @@ func (c *ClientWithResponses) QueryLogsWithResponse(ctx context.Context, body Qu
 	return ParseQueryLogsResp(rsp)
 }
 
+// QueryAgentEventsWithBodyWithResponse request with arbitrary body returning *QueryAgentEventsResp
+func (c *ClientWithResponses) QueryAgentEventsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*QueryAgentEventsResp, error) {
+	rsp, err := c.QueryAgentEventsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseQueryAgentEventsResp(rsp)
+}
+
+func (c *ClientWithResponses) QueryAgentEventsWithResponse(ctx context.Context, body QueryAgentEventsJSONRequestBody, reqEditors ...RequestEditorFn) (*QueryAgentEventsResp, error) {
+	rsp, err := c.QueryAgentEvents(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseQueryAgentEventsResp(rsp)
+}
+
+// QueryAgentLogsWithBodyWithResponse request with arbitrary body returning *QueryAgentLogsResp
+func (c *ClientWithResponses) QueryAgentLogsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*QueryAgentLogsResp, error) {
+	rsp, err := c.QueryAgentLogsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseQueryAgentLogsResp(rsp)
+}
+
+func (c *ClientWithResponses) QueryAgentLogsWithResponse(ctx context.Context, body QueryAgentLogsJSONRequestBody, reqEditors ...RequestEditorFn) (*QueryAgentLogsResp, error) {
+	rsp, err := c.QueryAgentLogs(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseQueryAgentLogsResp(rsp)
+}
+
 // CreateAlertRuleWithBodyWithResponse request with arbitrary body returning *CreateAlertRuleResp
 func (c *ClientWithResponses) CreateAlertRuleWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAlertRuleResp, error) {
 	rsp, err := c.CreateAlertRuleWithBody(ctx, contentType, body, reqEditors...)
@@ -3397,6 +3778,100 @@ func ParseQueryLogsResp(rsp *http.Response) (*QueryLogsResp, error) {
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseQueryAgentEventsResp parses an HTTP response from a QueryAgentEventsWithResponse call
+func ParseQueryAgentEventsResp(rsp *http.Response) (*QueryAgentEventsResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &QueryAgentEventsResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EventsQueryResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseQueryAgentLogsResp parses an HTTP response from a QueryAgentLogsWithResponse call
+func ParseQueryAgentLogsResp(rsp *http.Response) (*QueryAgentLogsResp, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &QueryAgentLogsResp{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AgentLogsQueryResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
 
 	}
 

@@ -1405,6 +1405,7 @@ openchoreoApi:
               actions:
                 - "component:view"
                 - "resource:view"
+                - "agent:view"
                 - "project:view"
                 - "namespace:view"
                 - "environment:view"

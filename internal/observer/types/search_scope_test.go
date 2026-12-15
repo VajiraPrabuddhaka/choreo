@@ -31,6 +31,7 @@ func TestSearchScopeUnmarshalRejectsMixedResourceScope(t *testing.T) {
 	for _, field := range []string{
 		`"component":"api"`,
 		`"releaseLine":"v2"`,
+		`"agent":"support-triage"`,
 		`"workflowRunName":"run-1"`,
 	} {
 		t.Run(field, func(t *testing.T) {
@@ -38,6 +39,38 @@ func TestSearchScopeUnmarshalRejectsMixedResourceScope(t *testing.T) {
 			err := json.Unmarshal([]byte(`{"namespace":"acme","resource":"orders-db",`+field+`}`), &scope)
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), "cannot mix resource")
+		})
+	}
+}
+
+func TestSearchScopeUnmarshalAgent(t *testing.T) {
+	const body = `{"namespace":"acme","project":"support","agent":"support-triage","environment":"development"}`
+	var scope SearchScope
+	require.NoError(t, json.Unmarshal([]byte(body), &scope))
+
+	assert.Nil(t, scope.Component, "project and environment must not make it a component scope")
+	assert.Nil(t, scope.Resource)
+	assert.Nil(t, scope.Workflow)
+	assert.Equal(t, &AgentSearchScope{
+		Namespace: "acme", Project: "support", Agent: "support-triage", Environment: "development",
+	}, scope.Agent)
+
+	out, err := json.Marshal(&scope)
+	require.NoError(t, err)
+	assert.JSONEq(t, body, string(out))
+}
+
+func TestSearchScopeUnmarshalRejectsMixedAgentScope(t *testing.T) {
+	for _, field := range []string{
+		`"component":"api"`,
+		`"releaseLine":"v2"`,
+		`"workflowRunName":"run-1"`,
+	} {
+		t.Run(field, func(t *testing.T) {
+			var scope SearchScope
+			err := json.Unmarshal([]byte(`{"namespace":"acme","agent":"support-triage",`+field+`}`), &scope)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "cannot mix agent")
 		})
 	}
 }
@@ -57,6 +90,12 @@ func TestSearchScopeMarshalRequiresOneScope(t *testing.T) {
 	_, err = json.Marshal(&SearchScope{
 		Component: &ComponentSearchScope{Namespace: "acme"},
 		Resource:  &ResourceSearchScope{Namespace: "acme"},
+	})
+	require.Error(t, err)
+
+	_, err = json.Marshal(&SearchScope{
+		Resource: &ResourceSearchScope{Namespace: "acme"},
+		Agent:    &AgentSearchScope{Namespace: "acme"},
 	})
 	require.Error(t, err)
 }

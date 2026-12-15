@@ -67,6 +67,9 @@ type internalSearchScope struct {
 	// Resource is set for a resource scope
 	Resource *resolvedResourceScope
 
+	// Agent is set for an agent scope
+	Agent *resolvedAgentScope
+
 	// Scope type indicator
 	IsWorkflowScope bool
 }
@@ -108,7 +111,69 @@ func (s *LogsService) QueryLogs(ctx context.Context, req *types.LogsQueryRequest
 	if scope.Resource != nil {
 		return s.queryResourceLogs(ctx, scope.Resource, startTime, endTime, req)
 	}
+	if scope.Agent != nil {
+		return s.queryAgentLogs(ctx, scope.Agent, startTime, endTime, req)
+	}
 	return s.queryComponentLogs(ctx, scope, startTime, endTime, req)
+}
+
+// queryAgentLogs handles Agent log queries
+func (s *LogsService) queryAgentLogs(
+	ctx context.Context,
+	scope *resolvedAgentScope,
+	startTime, endTime time.Time,
+	req *types.LogsQueryRequest,
+) (*types.LogsQueryResponse, error) {
+	adapter, ok := s.logsAdapter.(observability.AgentLogsAdapter)
+	if !ok {
+		return nil, fmt.Errorf("%w: logs adapter", ErrAgentScopeNotSupported)
+	}
+
+	result, err := adapter.GetAgentLogs(ctx, observability.AgentLogsParams{
+		AgentID:       scope.AgentUID,
+		EnvironmentID: scope.EnvironmentUID,
+		ProjectID:     scope.ProjectUID,
+		Namespace:     scope.NamespaceName,
+		StartTime:     startTime,
+		EndTime:       endTime,
+		SearchPhrase:  req.SearchPhrase,
+		LogLevels:     req.LogLevels,
+		Limit:         req.Limit,
+		SortOrder:     req.SortOrder,
+	})
+	if err != nil {
+		s.logger.Error("Failed to get agent logs from adapter", "error", err)
+		return nil, fmt.Errorf("%w: %w", ErrLogsRetrieval, err)
+	}
+	if result == nil {
+		return nil, fmt.Errorf("%w: agent logs adapter returned nil result", ErrLogsRetrieval)
+	}
+
+	logs := make([]types.LogEntry, 0, len(result.Logs))
+	for _, log := range result.Logs {
+		logs = append(logs, types.LogEntry{
+			Timestamp: log.Timestamp.Format(observability.LogTimestampFormat),
+			Log:       log.Log,
+			Level:     log.LogLevel,
+			Metadata: &types.LogMetadata{
+				AgentName:       log.AgentName,
+				AgentUID:        log.AgentID,
+				ProjectName:     log.ProjectName,
+				EnvironmentName: log.EnvironmentName,
+				NamespaceName:   log.NamespaceName,
+				ProjectUID:      log.ProjectID,
+				EnvironmentUID:  log.EnvironmentID,
+				ContainerName:   log.ContainerName,
+				PodName:         log.PodName,
+				PodNamespace:    log.PodNamespace,
+			},
+		})
+	}
+	return &types.LogsQueryResponse{
+		Logs:   logs,
+		Total:  result.TotalCount,
+		TookMs: result.Took,
+	}, nil
 }
 
 // queryResourceLogs handles Resource log queries
@@ -340,6 +405,17 @@ func resolveSearchScope(
 		return &internalSearchScope{
 			NamespaceName: resource.NamespaceName,
 			Resource:      resource,
+		}, nil
+	}
+
+	if searchScope.Agent != nil {
+		agent, err := resolveAgentScope(ctx, resolver, searchScope.Agent)
+		if err != nil {
+			return nil, err
+		}
+		return &internalSearchScope{
+			NamespaceName: agent.NamespaceName,
+			Agent:         agent,
 		}, nil
 	}
 

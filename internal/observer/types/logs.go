@@ -37,9 +37,9 @@ type ResourceSearchScope struct {
 	Environment string `json:"environment"`
 }
 
-// resourceScopeExclusiveFields mark the component and workflow scopes. A scope that names a
-// resource can't set any of them.
-var resourceScopeExclusiveFields = []string{"component", "releaseLine", "workflowRunName"}
+// resourceScopeExclusiveFields mark the component, agent and workflow scopes. A scope that names
+// a resource can't set any of them.
+var resourceScopeExclusiveFields = []string{"component", "releaseLine", "agent", "workflowRunName"}
 
 // decodeResourceScope returns the resource scope in a searchScope object, or nil when the
 // object doesn't name a resource.
@@ -59,10 +59,41 @@ func decodeResourceScope(data []byte, raw map[string]json.RawMessage) (*Resource
 	return &scope, nil
 }
 
+// AgentSearchScope selects the logs or events of one Agent in one environment.
+// Matches OpenAPI AgentSearchScope schema
+type AgentSearchScope struct {
+	Namespace   string `json:"namespace"`
+	Project     string `json:"project"`
+	Agent       string `json:"agent"`
+	Environment string `json:"environment"`
+}
+
+// agentScopeExclusiveFields mark the component, resource and workflow scopes. A scope that names
+// an agent can't set any of them.
+var agentScopeExclusiveFields = []string{"component", "releaseLine", "resource", "workflowRunName"}
+
+// decodeAgentScope returns the agent scope in a searchScope object, or nil when the object
+// doesn't name an agent.
+func decodeAgentScope(data []byte, raw map[string]json.RawMessage) (*AgentSearchScope, error) {
+	if _, ok := raw["agent"]; !ok {
+		return nil, nil
+	}
+	for _, field := range agentScopeExclusiveFields {
+		if _, ok := raw[field]; ok {
+			return nil, fmt.Errorf("searchScope cannot mix agent with %s", field)
+		}
+	}
+	var scope AgentSearchScope
+	if err := json.Unmarshal(data, &scope); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal as AgentSearchScope: %w", err)
+	}
+	return &scope, nil
+}
+
 // LogsQueryRequest represents the request body for POST /api/v1/logs/query
 // Matches OpenAPI LogsQueryRequest schema
 type LogsQueryRequest struct {
-	// SearchScope defines where to search for logs (component, resource or workflow)
+	// SearchScope defines where to search for logs (component, resource, agent or workflow)
 	SearchScope *SearchScope `json:"searchScope" validate:"required"`
 
 	// Time range for the query (required)
@@ -78,16 +109,19 @@ type LogsQueryRequest struct {
 	SortOrder string `json:"sortOrder,omitempty"` // asc or desc, default: desc
 }
 
-// SearchScope is a union type for component, resource or workflow search scope
-// Implements oneOf from OpenAPI spec - can be a ComponentSearchScope, ResourceSearchScope or WorkflowSearchScope
+// SearchScope is a union type for component, resource, agent or workflow search scope
+// Implements oneOf from OpenAPI spec - can be a ComponentSearchScope, ResourceSearchScope,
+// AgentSearchScope or WorkflowSearchScope
 type SearchScope struct {
 	Component *ComponentSearchScope `json:"-"`
 	Resource  *ResourceSearchScope  `json:"-"`
+	Agent     *AgentSearchScope     `json:"-"`
 	Workflow  *WorkflowSearchScope  `json:"-"`
 }
 
 // UnmarshalJSON implements custom JSON unmarshaling to handle oneOf
-// The JSON can be a ComponentSearchScope, ResourceSearchScope or WorkflowSearchScope directly
+// The JSON can be a ComponentSearchScope, ResourceSearchScope, AgentSearchScope or
+// WorkflowSearchScope directly
 func (s *SearchScope) UnmarshalJSON(data []byte) error {
 	// First, unmarshal into a map to check for distinguishing fields
 	var raw map[string]json.RawMessage
@@ -102,6 +136,16 @@ func (s *SearchScope) UnmarshalJSON(data []byte) error {
 	}
 	if resource != nil {
 		s.Resource = resource
+		return nil
+	}
+
+	// agent marks an AgentSearchScope, which also has project and environment
+	agent, err := decodeAgentScope(data, raw)
+	if err != nil {
+		return err
+	}
+	if agent != nil {
+		s.Agent = agent
 		return nil
 	}
 
@@ -150,22 +194,25 @@ func (s *SearchScope) UnmarshalJSON(data []byte) error {
 // MarshalJSON implements custom JSON marshaling
 func (s *SearchScope) MarshalJSON() ([]byte, error) {
 	set := 0
-	for _, scope := range []bool{s.Component != nil, s.Resource != nil, s.Workflow != nil} {
+	for _, scope := range []bool{s.Component != nil, s.Resource != nil, s.Agent != nil, s.Workflow != nil} {
 		if scope {
 			set++
 		}
 	}
 	if set > 1 {
-		return nil, fmt.Errorf("searchScope must contain only one of component, resource or workflow")
+		return nil, fmt.Errorf("searchScope must contain only one of component, resource, agent or workflow")
 	}
 	if set == 0 {
-		return nil, fmt.Errorf("searchScope must contain one of component, resource or workflow")
+		return nil, fmt.Errorf("searchScope must contain one of component, resource, agent or workflow")
 	}
 	if s.Component != nil {
 		return json.Marshal(s.Component)
 	}
 	if s.Resource != nil {
 		return json.Marshal(s.Resource)
+	}
+	if s.Agent != nil {
+		return json.Marshal(s.Agent)
 	}
 	return json.Marshal(s.Workflow)
 }
@@ -186,8 +233,11 @@ type LogMetadata struct {
 	ReleaseLineName string `json:"releaseLineName,omitempty"`
 	ReleaseLineUID  string `json:"releaseLineUid,omitempty"`
 	// ResourceName and ResourceUID are set for resource-scoped queries.
-	ResourceName  string `json:"resourceName,omitempty"`
-	ResourceUID   string `json:"resourceUid,omitempty"`
+	ResourceName string `json:"resourceName,omitempty"`
+	ResourceUID  string `json:"resourceUid,omitempty"`
+	// AgentName and AgentUID are set for agent-scoped queries.
+	AgentName     string `json:"agentName,omitempty"`
+	AgentUID      string `json:"agentUid,omitempty"`
 	ContainerName string `json:"containerName,omitempty"`
 	PodName       string `json:"podName,omitempty"`
 	PodNamespace  string `json:"podNamespace,omitempty"`

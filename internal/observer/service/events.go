@@ -91,7 +91,68 @@ func (s *EventsService) QueryEvents(ctx context.Context, req *types.EventsQueryR
 	if scope.Resource != nil {
 		return s.queryResourceEvents(ctx, scope.Resource, startTime, endTime, req)
 	}
+	if scope.Agent != nil {
+		return s.queryAgentEvents(ctx, scope.Agent, startTime, endTime, req)
+	}
 	return s.queryComponentEvents(ctx, scope, startTime, endTime, req)
+}
+
+// queryAgentEvents handles Agent event queries.
+func (s *EventsService) queryAgentEvents(
+	ctx context.Context,
+	scope *resolvedAgentScope,
+	startTime, endTime time.Time,
+	req *types.EventsQueryRequest,
+) (*types.EventsQueryResponse, error) {
+	adapter, ok := s.eventsAdapter.(observability.AgentEventsAdapter)
+	if !ok {
+		return nil, fmt.Errorf("%w: logs adapter", ErrAgentScopeNotSupported)
+	}
+
+	result, err := adapter.GetAgentEvents(ctx, observability.AgentEventsParams{
+		AgentID:       scope.AgentUID,
+		EnvironmentID: scope.EnvironmentUID,
+		ProjectID:     scope.ProjectUID,
+		Namespace:     scope.NamespaceName,
+		StartTime:     startTime,
+		EndTime:       endTime,
+		Limit:         req.Limit,
+		SortOrder:     req.SortOrder,
+	})
+	if err != nil {
+		s.logger.Error("Failed to get agent events from adapter", "error", err)
+		return nil, fmt.Errorf("%w: %w", ErrEventsRetrieval, err)
+	}
+	if result == nil {
+		return nil, fmt.Errorf("%w: agent events adapter returned nil result", ErrEventsRetrieval)
+	}
+
+	events := make([]types.EventEntry, 0, len(result.Events))
+	for _, e := range result.Events {
+		events = append(events, types.EventEntry{
+			Timestamp: e.Timestamp.Format(time.RFC3339),
+			Message:   e.Message,
+			Type:      e.Type,
+			Reason:    e.Reason,
+			Metadata: &types.EventMetadata{
+				AgentName:       e.AgentName,
+				AgentUID:        e.AgentID,
+				ProjectName:     e.ProjectName,
+				EnvironmentName: e.EnvironmentName,
+				NamespaceName:   e.NamespaceName,
+				ProjectUID:      e.ProjectID,
+				EnvironmentUID:  e.EnvironmentID,
+				ObjectKind:      e.ObjectKind,
+				ObjectName:      e.ObjectName,
+				ObjectNamespace: e.ObjectNamespace,
+			},
+		})
+	}
+	return &types.EventsQueryResponse{
+		Events: events,
+		Total:  result.TotalCount,
+		TookMs: result.Took,
+	}, nil
 }
 
 // queryResourceEvents handles Resource event queries.

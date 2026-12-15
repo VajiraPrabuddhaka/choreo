@@ -26,6 +26,7 @@ const (
 	ResourceTypeUnknown     ResourceType = "unknown"
 	ResourceTypeComponent   ResourceType = "component"
 	ResourceTypeResource    ResourceType = "resource"
+	ResourceTypeAgent       ResourceType = "agent"
 	ResourceTypeProject     ResourceType = "project"
 	ResourceTypeNamespace   ResourceType = "namespace"
 	ResourceTypeWorkflowRun ResourceType = "workflowRun"
