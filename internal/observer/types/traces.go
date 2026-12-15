@@ -31,6 +31,13 @@ type TracesQueryRequest struct {
 	SortOrder         string
 	IncludeAttributes bool
 	SearchScope       ComponentSearchScope
+	// Agent, when set, scopes a trace list to one Agent, and SearchScope is unused. The list
+	// then has the traces that the agent took part in, each summed up from its own spans.
+	Agent *AgentSearchScope
+	// HasErrors, ConversationID and MinDurationNs filter the trace list of an agent scope.
+	HasErrors      *bool
+	ConversationID string
+	MinDurationNs  int64
 }
 
 // TracesQueryResponse represents the internal response for trace queries
@@ -52,6 +59,21 @@ type TraceInfo struct {
 	EndTime      *time.Time `json:"endTime,omitempty"`
 	DurationNs   int64      `json:"durationNs,omitempty"`
 	HasErrors    bool       `json:"hasErrors"`
+	// Agent is what the agent did in the trace. It is set for an agent scope, where the other
+	// fields also cover the agent's own spans.
+	Agent *AgentTraceActivity `json:"agent,omitempty"`
+}
+
+// AgentTraceActivity is what an Agent did in a trace, from its own spans.
+type AgentTraceActivity struct {
+	EntrySpanID    string   `json:"entrySpanId,omitempty"`
+	EntrySpanName  string   `json:"entrySpanName,omitempty"`
+	EntrySpanKind  string   `json:"entrySpanKind,omitempty"`
+	Models         []string `json:"models,omitempty"`
+	InputTokens    int64    `json:"inputTokens"`
+	OutputTokens   int64    `json:"outputTokens"`
+	ToolCalls      int      `json:"toolCalls"`
+	ConversationID string   `json:"conversationId,omitempty"`
 }
 
 // SpansQueryResponse represents the internal response for span queries

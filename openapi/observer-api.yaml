@@ -868,7 +868,9 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 
         "501":
-          description: Not Implemented
+          description: >
+            Not Implemented: the tracing adapter does not support filtering by release line
+            (OBS-V1-T-08) or agent scopes (OBS-V1-T-17).
           content:
             application/json:
               schema:
@@ -3356,17 +3358,41 @@ components:
             - desc
           default: desc
         searchScope:
-          $ref: "#/components/schemas/ComponentSearchScope"
+          description: >
+            The fields decide the scope kind. A scope that names an agent is an agent scope, and
+            any other is a component scope. An agent scope lists the traces that the Agent took
+            part in, including those that start elsewhere, such as in a console. Only queryTraces
+            takes an agent scope: open the spans of such a trace with its project scope.
+          anyOf:
+            - $ref: "#/components/schemas/ComponentSearchScope"
+            - $ref: "#/components/schemas/AgentSearchScope"
         includeAttributes:
           type: boolean
           description: Whether to include span attributes in the response. Defaults to false.
           default: false
+        hasErrors:
+          type: boolean
+          description: >
+            Only with an agent scope. true keeps the traces in which a span of the Agent has the
+            status error, and false keeps the others. Unset keeps both.
+        conversationId:
+          type: string
+          description: Only with an agent scope. Keeps the traces in which a span of the Agent carries this gen_ai.conversation.id.
+        minDurationNs:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Only with an agent scope. Keeps the traces in which the Agent's part lasts at least this long.
       required: [startTime, endTime, searchScope]
 
     # Response schemas for traces
     TraceInfo:
       type: object
-      description: Summary of a single trace.
+      description: >
+        Summary of a single trace. For an agent scope, the summary covers the Agent's own spans:
+        traceName is the name of the Agent's earliest span, spanCount, startTime, endTime,
+        durationNs and hasErrors cover the Agent's spans, the root span fields are empty, and
+        agent tells what the Agent did.
       properties:
         traceId:
           type: string
@@ -3398,6 +3424,47 @@ components:
         hasErrors:
           type: boolean
           description: Whether any span in the trace has an error status.
+        agent:
+          $ref: "#/components/schemas/AgentTraceActivity"
+
+    AgentTraceActivity:
+      type: object
+      description: >
+        What an Agent did in a trace, from its own spans. Set for an agent scope. Model calls are
+        the spans whose gen_ai.operation.name is chat, generate_content or text_completion, and
+        tool calls are those whose gen_ai.operation.name is execute_tool, as the OpenTelemetry
+        GenAI semantic conventions name them.
+      properties:
+        entrySpanId:
+          type: string
+          description: The ID of the Agent's earliest span in the trace
+        entrySpanName:
+          type: string
+          description: The name of the Agent's earliest span in the trace, such as "invoke_agent billing_agent"
+        entrySpanKind:
+          type: string
+          description: The kind of the Agent's earliest span in the trace
+        models:
+          type: array
+          description: The models that the Agent called, from gen_ai.request.model on its model calls
+          items:
+            type: string
+        inputTokens:
+          type: integer
+          format: int64
+          description: >
+            The sum of gen_ai.usage.input_tokens over the Agent's model calls. Other spans are
+            left out, as the conventions warn against sums across span types.
+        outputTokens:
+          type: integer
+          format: int64
+          description: The sum of gen_ai.usage.output_tokens over the Agent's model calls
+        toolCalls:
+          type: integer
+          description: The number of the Agent's tool calls
+        conversationId:
+          type: string
+          description: The gen_ai.conversation.id on the Agent's spans, when they carry one
 
     TracesQueryResponse:
       type: object

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -147,4 +148,75 @@ func TestAgentScope_InvalidRequests(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestQueryTraces_AgentScope(t *testing.T) {
+	t.Parallel()
+
+	start := time.Date(2026, 12, 15, 9, 30, 0, 0, time.UTC)
+	end := start.Add(3 * time.Second)
+	svc := servicemocks.NewMockTracesQuerier(t)
+	svc.On("QueryTraces", mock.Anything, mock.MatchedBy(func(r *types.TracesQueryRequest) bool {
+		return assert.ObjectsAreEqual(wantSupportTriage(), r.Agent) && r.ConversationID == "ctx-1" &&
+			r.HasErrors != nil && *r.HasErrors
+	})).Return(&types.TracesQueryResponse{
+		Traces: []types.TraceInfo{{
+			TraceID:    "4bf92f3577b34da6a3ce929d0e0e4736",
+			TraceName:  "invoke_agent support_triage",
+			SpanCount:  12,
+			StartTime:  &start,
+			EndTime:    &end,
+			DurationNs: int64(3 * time.Second),
+			Agent: &types.AgentTraceActivity{
+				EntrySpanID:    "00f067aa0ba902b7",
+				EntrySpanName:  "invoke_agent support_triage",
+				Models:         []string{"nvidia/nemotron-3-ultra-550b-a55b:free"},
+				InputTokens:    1200,
+				OutputTokens:   300,
+				ToolCalls:      2,
+				ConversationID: "ctx-1",
+			},
+		}},
+		Total: 1,
+	}, nil)
+
+	h := &Handler{baseHandler: baseHandler{logger: noopLogger()}, tracesService: svc}
+	rr := serve(t, h, httptest.NewRequest(http.MethodPost, "/api/v1alpha1/traces/query",
+		resourceScopeBody(agentScopeJSON, `,"hasErrors":true,"conversationId":"ctx-1"`)))
+
+	require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
+	body := rr.Body.String()
+	assert.Contains(t, body, `"traceName":"invoke_agent support_triage"`)
+	assert.Contains(t, body, `"entrySpanName":"invoke_agent support_triage"`)
+	assert.Contains(t, body, `"models":["nvidia/nemotron-3-ultra-550b-a55b:free"]`)
+	assert.Contains(t, body, `"inputTokens":1200`)
+	assert.Contains(t, body, `"outputTokens":300`)
+	assert.Contains(t, body, `"toolCalls":2`)
+	assert.Contains(t, body, `"conversationId":"ctx-1"`)
+}
+
+func TestQueryTraces_AgentScopeNotSupported(t *testing.T) {
+	t.Parallel()
+
+	svc := servicemocks.NewMockTracesQuerier(t)
+	svc.On("QueryTraces", mock.Anything, mock.Anything).
+		Return(nil, fmt.Errorf("%w: tracing adapter", service.ErrAgentScopeNotSupported))
+	h := &Handler{baseHandler: baseHandler{logger: noopLogger()}, tracesService: svc}
+	rr := serve(t, h, httptest.NewRequest(http.MethodPost, "/api/v1alpha1/traces/query", resourceScopeBody(agentScopeJSON, "")))
+
+	require.Equal(t, http.StatusNotImplemented, rr.Code)
+	assert.Contains(t, rr.Body.String(), types.ErrorCodeV1TracesAgentScopeNotSupported)
+	assert.Contains(t, rr.Body.String(), "does not support agent scopes")
+}
+
+func TestQuerySpansForTrace_RejectsAgentScope(t *testing.T) {
+	t.Parallel()
+
+	// No expectations: the service must not be called.
+	h := &Handler{baseHandler: baseHandler{logger: noopLogger()}, tracesService: servicemocks.NewMockTracesQuerier(t)}
+	rr := serve(t, h, httptest.NewRequest(http.MethodPost,
+		"/api/v1alpha1/traces/4bf92f3577b34da6a3ce929d0e0e4736/spans/query", resourceScopeBody(agentScopeJSON, "")))
+
+	require.Equal(t, http.StatusBadRequest, rr.Code)
+	assert.Contains(t, rr.Body.String(), "project scope")
 }

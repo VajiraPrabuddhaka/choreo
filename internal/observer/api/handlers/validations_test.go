@@ -409,6 +409,94 @@ func TestValidateMetricsQueryRequest(t *testing.T) {
 	}
 }
 
+// tracesScope wraps a component scope in the search scope of a trace query.
+func tracesScope(t *testing.T, scope gen.ComponentSearchScope) gen.TracesQueryRequest_SearchScope {
+	t.Helper()
+	var s gen.TracesQueryRequest_SearchScope
+	require.NoError(t, s.FromComponentSearchScope(scope))
+	return s
+}
+
+// rawTracesScope sets the search scope of a trace query from JSON, as a client sends it.
+func rawTracesScope(t *testing.T, scope string) gen.TracesQueryRequest_SearchScope {
+	t.Helper()
+	var s gen.TracesQueryRequest_SearchScope
+	require.NoError(t, s.UnmarshalJSON([]byte(scope)))
+	return s
+}
+
+func TestValidateTracesQueryRequest_AgentScope(t *testing.T) {
+	t.Parallel()
+
+	end := time.Now().UTC()
+	start := end.Add(-time.Hour)
+	agentScope := `{"namespace":" default ","project":"support-desk","agent":"billing-agent","environment":"development"}`
+
+	t.Run("an agent scope keeps its filters", func(t *testing.T) {
+		t.Parallel()
+		hasErrors, conversation, minDuration := true, " ctx-1 ", int64(2_000_000_000)
+		req, err := ValidateTracesQueryRequest(&gen.TracesQueryRequest{
+			StartTime: start, EndTime: end, SearchScope: rawTracesScope(t, agentScope),
+			HasErrors: &hasErrors, ConversationId: &conversation, MinDurationNs: &minDuration,
+		})
+		require.NoError(t, err)
+		require.NotNil(t, req.Agent)
+		assert.Equal(t, types.AgentSearchScope{
+			Namespace: "default", Project: "support-desk", Agent: "billing-agent", Environment: "development",
+		}, *req.Agent, "the scope is trimmed")
+		assert.Equal(t, types.ComponentSearchScope{}, req.SearchScope)
+		assert.Equal(t, &hasErrors, req.HasErrors)
+		assert.Equal(t, "ctx-1", req.ConversationID)
+		assert.Equal(t, minDuration, req.MinDurationNs)
+		assert.Equal(t, 100, req.Limit)
+		assert.Equal(t, defaultSortOrder, req.SortOrder)
+	})
+
+	tests := []struct {
+		name        string
+		req         *gen.TracesQueryRequest
+		errContains string
+	}{
+		{
+			name: "an agent scope needs every field",
+			req: &gen.TracesQueryRequest{StartTime: start, EndTime: end,
+				SearchScope: rawTracesScope(t, `{"namespace":"default","project":"support-desk","agent":"billing-agent"}`)},
+			errContains: "searchScope.environment is required",
+		},
+		{
+			name: "an agent scope names no component",
+			req: &gen.TracesQueryRequest{StartTime: start, EndTime: end,
+				SearchScope: rawTracesScope(t, `{"namespace":"default","project":"p","agent":"a","component":"c","environment":"dev"}`)},
+			errContains: "component",
+		},
+		{
+			name: "the filters need an agent scope",
+			req: &gen.TracesQueryRequest{StartTime: start, EndTime: end,
+				SearchScope: tracesScope(t, gen.ComponentSearchScope{Namespace: "default"}), ConversationId: strPtr("ctx-1")},
+			errContains: "agent scope only",
+		},
+		{
+			name: "a negative minimum duration",
+			req: &gen.TracesQueryRequest{StartTime: start, EndTime: end,
+				SearchScope: rawTracesScope(t, agentScope), MinDurationNs: func() *int64 { d := int64(-1); return &d }()},
+			errContains: "must not be negative",
+		},
+		{
+			name: "a resource scope",
+			req: &gen.TracesQueryRequest{StartTime: start, EndTime: end,
+				SearchScope: rawTracesScope(t, `{"namespace":"default","project":"p","resource":"db","environment":"dev"}`)},
+			errContains: "component or an agent scope",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := ValidateTracesQueryRequest(tt.req)
+			assert.ErrorContains(t, err, tt.errContains)
+		})
+	}
+}
+
 func TestValidateTracesQueryRequest(t *testing.T) {
 	t.Parallel()
 
@@ -427,19 +515,19 @@ func TestValidateTracesQueryRequest(t *testing.T) {
 		{name: "nil request", req: nil, wantErr: true, errContains: "required"},
 		{
 			name:        "zero startTime",
-			req:         &gen.TracesQueryRequest{EndTime: end, SearchScope: gen.ComponentSearchScope{Namespace: "ns"}},
+			req:         &gen.TracesQueryRequest{EndTime: end, SearchScope: tracesScope(t, gen.ComponentSearchScope{Namespace: "ns"})},
 			wantErr:     true,
 			errContains: "startTime is required",
 		},
 		{
 			name:        "zero endTime",
-			req:         &gen.TracesQueryRequest{StartTime: start, SearchScope: gen.ComponentSearchScope{Namespace: "ns"}},
+			req:         &gen.TracesQueryRequest{StartTime: start, SearchScope: tracesScope(t, gen.ComponentSearchScope{Namespace: "ns"})},
 			wantErr:     true,
 			errContains: "endTime is required",
 		},
 		{
 			name:        "missing namespace",
-			req:         &gen.TracesQueryRequest{StartTime: start, EndTime: end, SearchScope: gen.ComponentSearchScope{}},
+			req:         &gen.TracesQueryRequest{StartTime: start, EndTime: end, SearchScope: tracesScope(t, gen.ComponentSearchScope{})},
 			wantErr:     true,
 			errContains: "namespace is required",
 		},
@@ -447,7 +535,7 @@ func TestValidateTracesQueryRequest(t *testing.T) {
 			name: "component without project",
 			req: &gen.TracesQueryRequest{
 				StartTime: start, EndTime: end,
-				SearchScope: gen.ComponentSearchScope{Namespace: "ns", Component: ptrComponent("comp")},
+				SearchScope: tracesScope(t, gen.ComponentSearchScope{Namespace: "ns", Component: ptrComponent("comp")}),
 			},
 			wantErr:     true,
 			errContains: "project is required when",
@@ -456,7 +544,7 @@ func TestValidateTracesQueryRequest(t *testing.T) {
 			name: "negative limit",
 			req: &gen.TracesQueryRequest{
 				StartTime: start, EndTime: end,
-				SearchScope: gen.ComponentSearchScope{Namespace: "ns"},
+				SearchScope: tracesScope(t, gen.ComponentSearchScope{Namespace: "ns"}),
 				Limit:       intPtr(-1),
 			},
 			wantErr:     true,
@@ -466,7 +554,7 @@ func TestValidateTracesQueryRequest(t *testing.T) {
 			name: "limit exceeds max",
 			req: &gen.TracesQueryRequest{
 				StartTime: start, EndTime: end,
-				SearchScope: gen.ComponentSearchScope{Namespace: "ns"},
+				SearchScope: tracesScope(t, gen.ComponentSearchScope{Namespace: "ns"}),
 				Limit:       intPtr(config.MaxLimit + 1),
 			},
 			wantErr:     true,
@@ -476,7 +564,7 @@ func TestValidateTracesQueryRequest(t *testing.T) {
 			name: "invalid sort order",
 			req: &gen.TracesQueryRequest{
 				StartTime: start, EndTime: end,
-				SearchScope: gen.ComponentSearchScope{Namespace: "ns"},
+				SearchScope: tracesScope(t, gen.ComponentSearchScope{Namespace: "ns"}),
 				SortOrder:   (*gen.TracesQueryRequestSortOrder)(strPtr("invalid")),
 			},
 			wantErr:     true,
@@ -486,7 +574,7 @@ func TestValidateTracesQueryRequest(t *testing.T) {
 			name: "valid minimal request",
 			req: &gen.TracesQueryRequest{
 				StartTime: start, EndTime: end,
-				SearchScope: gen.ComponentSearchScope{Namespace: "ns"},
+				SearchScope: tracesScope(t, gen.ComponentSearchScope{Namespace: "ns"}),
 			},
 			wantErr: false,
 		},
@@ -494,7 +582,7 @@ func TestValidateTracesQueryRequest(t *testing.T) {
 			name: "valid with all fields",
 			req: &gen.TracesQueryRequest{
 				StartTime: start, EndTime: end,
-				SearchScope: gen.ComponentSearchScope{Namespace: "ns", Project: ptrComponent("proj"), Component: ptrComponent("comp")},
+				SearchScope: tracesScope(t, gen.ComponentSearchScope{Namespace: "ns", Project: ptrComponent("proj"), Component: ptrComponent("comp")}),
 				Limit:       intPtr(50),
 				SortOrder:   (*gen.TracesQueryRequestSortOrder)(strPtr("asc")),
 			},
@@ -505,7 +593,7 @@ func TestValidateTracesQueryRequest(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			err := ValidateTracesQueryRequest(tt.req)
+			_, err := ValidateTracesQueryRequest(tt.req)
 			if tt.wantErr {
 				require.Error(t, err)
 				if tt.errContains != "" {
@@ -1240,10 +1328,10 @@ func TestValidateReleaseLineScope(t *testing.T) {
 
 	start, end := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2024, 1, 2, 0, 0, 0, 0, time.UTC)
 	project, component, line := "p", "c", "next"
-	traces := &gen.TracesQueryRequest{StartTime: start, EndTime: end, SearchScope: gen.ComponentSearchScope{
-		Namespace: "ns", Project: &project, Component: &component, ReleaseLine: &line,
-	}}
-	assert.ErrorContains(t, ValidateTracesQueryRequest(traces), "required when searchScope.releaseLine is provided")
+	tracesComponent := gen.ComponentSearchScope{Namespace: "ns", Project: &project, Component: &component, ReleaseLine: &line}
+	traces := &gen.TracesQueryRequest{StartTime: start, EndTime: end, SearchScope: tracesScope(t, tracesComponent)}
+	_, err := ValidateTracesQueryRequest(traces)
+	assert.ErrorContains(t, err, "required when searchScope.releaseLine is provided")
 
 	topology := &types.RuntimeTopologyRequest{
 		StartTime: "2024-01-01T00:00:00Z", EndTime: "2024-01-02T00:00:00Z", SearchScope: full,
@@ -1259,8 +1347,10 @@ func TestValidateReleaseLineScope(t *testing.T) {
 	assert.ErrorContains(t, ValidateLogsQueryRequest(logsReq(both)), "not both")
 
 	all := true
-	traces.SearchScope.AllReleaseLines = &all
-	assert.ErrorContains(t, ValidateTracesQueryRequest(traces), "not both")
+	tracesComponent.AllReleaseLines = &all
+	traces.SearchScope = tracesScope(t, tracesComponent)
+	_, err = ValidateTracesQueryRequest(traces)
+	assert.ErrorContains(t, err, "not both")
 
 	assert.ErrorContains(t, ValidateCostQueryRequest(&types.CostQueryRequest{
 		Namespace: "ns", Environment: "dev", Project: "p", Component: "c", ReleaseLine: "next", AllReleaseLines: true,

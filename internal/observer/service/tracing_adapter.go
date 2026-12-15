@@ -5,16 +5,21 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/openchoreo/openchoreo/internal/observer/api/gen"
+	"github.com/openchoreo/openchoreo/internal/observer/api/tracingadapterclientgen"
 	"github.com/openchoreo/openchoreo/pkg/observability"
 )
 
 type TracingAdapter struct {
 	client *gen.ClientWithResponses
+	// agentClient calls the operations that only the tracing adapter API has, such as the
+	// optional agent trace list.
+	agentClient *tracingadapterclientgen.Client
 
 	// rawClient serves raw queries. It has its own timeout, longer than the
 	// raw query timeout the adapter enforces, so the adapter's own 504 wins.
@@ -61,21 +66,142 @@ func NewTracingAdapter(config TracingAdapterConfig) (*TracingAdapter, error) {
 		return nil, fmt.Errorf("failed to create tracing adapter raw query client: %w", err)
 	}
 
+	agentClient, err := tracingadapterclientgen.NewClient(config.BaseURL,
+		tracingadapterclientgen.WithHTTPClient(&http.Client{Timeout: config.Timeout}))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create tracing adapter agent client: %w", err)
+	}
+
 	return &TracingAdapter{
 		client:              client,
+		agentClient:         agentClient,
 		rawClient:           rawClient,
 		rawMaxResponseBytes: config.RawQueryMaxResponseBytes,
 	}, nil
 }
 
-// GetTraces implements observability.TracingAdapter interface
-func (t *TracingAdapter) GetTraces(ctx context.Context, params observability.TracesQueryParams) (*observability.TracesQueryResult, error) {
-	reqBody := gen.QueryTracesJSONRequestBody{
+var _ observability.AgentTracesAdapter = (*TracingAdapter)(nil)
+
+// GetAgentTraces lists the traces of one agent through the adapter's optional agent
+// endpoint. An adapter without the endpoint gives ErrAgentScopeNotSupported.
+func (t *TracingAdapter) GetAgentTraces(
+	ctx context.Context,
+	params observability.AgentTracesParams,
+) (*observability.AgentTracesResult, error) {
+	reqBody := tracingadapterclientgen.QueryAgentTracesJSONRequestBody{
 		StartTime: params.StartTime,
 		EndTime:   params.EndTime,
-		SearchScope: gen.ComponentSearchScope{
-			Namespace: params.Namespace,
+		SearchScope: tracingadapterclientgen.AgentSearchScope{
+			Namespace:      params.Namespace,
+			ProjectUid:     params.ProjectID,
+			AgentUid:       params.AgentID,
+			EnvironmentUid: params.EnvironmentID,
 		},
+		HasErrors:      params.HasErrors,
+		ConversationId: nonEmptyStrPtr(params.ConversationID),
+	}
+	if params.Limit > 0 {
+		reqBody.Limit = &params.Limit
+	}
+	if params.SortOrder != "" {
+		sortOrder := tracingadapterclientgen.AgentTracesQueryRequestSortOrder(params.SortOrder)
+		reqBody.SortOrder = &sortOrder
+	}
+	if params.MinDurationNs > 0 {
+		reqBody.MinDurationNs = &params.MinDurationNs
+	}
+
+	resp, err := t.agentClient.QueryAgentTraces(ctx, reqBody)
+	if err != nil {
+		return nil, fmt.Errorf("failed to call tracing adapter query agent traces: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if err := agentScopeHTTPError(resp, "tracing adapter"); err != nil {
+		return nil, err
+	}
+
+	var adapterResp tracingadapterclientgen.AgentTracesListResponse
+	if err := json.NewDecoder(resp.Body).Decode(&adapterResp); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+	return convertAgentTracesResponse(&adapterResp), nil
+}
+
+// convertAgentTracesResponse converts the adapter's agent trace list into the observability
+// types.
+func convertAgentTracesResponse(resp *tracingadapterclientgen.AgentTracesListResponse) *observability.AgentTracesResult {
+	result := &observability.AgentTracesResult{}
+	if resp.Total != nil {
+		result.TotalCount = *resp.Total
+	}
+	if resp.TookMs != nil {
+		result.Took = *resp.TookMs
+	}
+	if resp.Traces == nil {
+		return result
+	}
+	result.Traces = make([]observability.AgentTrace, 0, len(*resp.Traces))
+	for _, tr := range *resp.Traces {
+		trace := observability.AgentTrace{
+			TraceID:        tr.TraceId,
+			EntrySpanID:    deref(tr.EntrySpanId),
+			EntrySpanName:  deref(tr.EntrySpanName),
+			EntrySpanKind:  deref(tr.EntrySpanKind),
+			StartTime:      tr.StartTime,
+			EndTime:        tr.EndTime,
+			DurationNs:     tr.DurationNs,
+			SpanCount:      tr.SpanCount,
+			HasErrors:      tr.HasErrors,
+			ConversationID: deref(tr.ConversationId),
+		}
+		if tr.Models != nil {
+			trace.Models = *tr.Models
+		}
+		if tr.InputTokens != nil {
+			trace.InputTokens = *tr.InputTokens
+		}
+		if tr.OutputTokens != nil {
+			trace.OutputTokens = *tr.OutputTokens
+		}
+		if tr.ToolCalls != nil {
+			trace.ToolCalls = *tr.ToolCalls
+		}
+		result.Traces = append(result.Traces, trace)
+	}
+	return result
+}
+
+// componentScope builds the component search scope that the adapter's trace and span queries
+// take, from the UIDs of params.
+func componentScope(params observability.TracesQueryParams) (gen.TracesQueryRequest_SearchScope, error) {
+	cs := gen.ComponentSearchScope{
+		Namespace:   params.Namespace,
+		Project:     nonEmptyStrPtr(params.ProjectID),
+		Component:   nonEmptyStrPtr(params.ComponentID),
+		Environment: nonEmptyStrPtr(params.EnvironmentID),
+		ReleaseLine: nonEmptyStrPtr(params.ReleaseLineID),
+	}
+	if params.AllReleaseLines {
+		cs.AllReleaseLines = &params.AllReleaseLines
+	}
+	var scope gen.TracesQueryRequest_SearchScope
+	if err := scope.FromComponentSearchScope(cs); err != nil {
+		return scope, fmt.Errorf("failed to encode the search scope: %w", err)
+	}
+	return scope, nil
+}
+
+// GetTraces implements observability.TracingAdapter interface
+func (t *TracingAdapter) GetTraces(ctx context.Context, params observability.TracesQueryParams) (*observability.TracesQueryResult, error) {
+	scope, err := componentScope(params)
+	if err != nil {
+		return nil, err
+	}
+	reqBody := gen.QueryTracesJSONRequestBody{
+		StartTime:   params.StartTime,
+		EndTime:     params.EndTime,
+		SearchScope: scope,
 	}
 
 	if params.Limit > 0 {
@@ -84,21 +210,6 @@ func (t *TracingAdapter) GetTraces(ctx context.Context, params observability.Tra
 	if params.SortOrder != "" {
 		sort := gen.TracesQueryRequestSortOrder(params.SortOrder)
 		reqBody.SortOrder = &sort
-	}
-	if params.ProjectID != "" {
-		reqBody.SearchScope.Project = &params.ProjectID
-	}
-	if params.ComponentID != "" {
-		reqBody.SearchScope.Component = &params.ComponentID
-	}
-	if params.EnvironmentID != "" {
-		reqBody.SearchScope.Environment = &params.EnvironmentID
-	}
-	if params.ReleaseLineID != "" {
-		reqBody.SearchScope.ReleaseLine = &params.ReleaseLineID
-	}
-	if params.AllReleaseLines {
-		reqBody.SearchScope.AllReleaseLines = &params.AllReleaseLines
 	}
 
 	resp, err := t.client.QueryTracesWithResponse(ctx, reqBody)
@@ -121,12 +232,14 @@ func (t *TracingAdapter) GetTraces(ctx context.Context, params observability.Tra
 
 // GetSpans implements observability.TracingAdapter interface
 func (t *TracingAdapter) GetSpans(ctx context.Context, traceID string, params observability.TracesQueryParams) (*observability.SpansResult, error) {
+	scope, err := componentScope(params)
+	if err != nil {
+		return nil, err
+	}
 	reqBody := gen.QuerySpansForTraceJSONRequestBody{
-		StartTime: params.StartTime,
-		EndTime:   params.EndTime,
-		SearchScope: gen.ComponentSearchScope{
-			Namespace: params.Namespace,
-		},
+		StartTime:   params.StartTime,
+		EndTime:     params.EndTime,
+		SearchScope: scope,
 	}
 
 	if params.Limit > 0 {
@@ -135,21 +248,6 @@ func (t *TracingAdapter) GetSpans(ctx context.Context, traceID string, params ob
 	if params.SortOrder != "" {
 		sort := gen.TracesQueryRequestSortOrder(params.SortOrder)
 		reqBody.SortOrder = &sort
-	}
-	if params.ProjectID != "" {
-		reqBody.SearchScope.Project = &params.ProjectID
-	}
-	if params.ComponentID != "" {
-		reqBody.SearchScope.Component = &params.ComponentID
-	}
-	if params.EnvironmentID != "" {
-		reqBody.SearchScope.Environment = &params.EnvironmentID
-	}
-	if params.ReleaseLineID != "" {
-		reqBody.SearchScope.ReleaseLine = &params.ReleaseLineID
-	}
-	if params.AllReleaseLines {
-		reqBody.SearchScope.AllReleaseLines = &params.AllReleaseLines
 	}
 	if params.IncludeAttributes {
 		reqBody.IncludeAttributes = &params.IncludeAttributes

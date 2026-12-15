@@ -11,6 +11,7 @@ ALL_GO_FILES := $(shell \
 		! -path './internal/observer/api/gen/*' \
 		! -path './internal/observer/api/internalgen/*' \
 		! -path './internal/observer/api/logsadapterclientgen/*' \
+		! -path './internal/observer/api/tracingadapterclientgen/*' \
 		! -path './internal/observer/api/finopsadapterclientgen/*' \
 		! -path './samples/*' \
 		! -path '**/mocks/*' \

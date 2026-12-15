@@ -64,6 +64,9 @@ const (
 	// Over the raw query concurrency limit or the caller's rate limit.
 	ErrorCodeV1TracesRawQueryConcurrencyLimited = "OBS-V1-T-15"
 	ErrorCodeV1TracesRawQueryRateLimited        = "OBS-V1-T-16"
+	// ErrorCodeV1TracesAgentScopeNotSupported is returned when the tracing adapter has no
+	// agent endpoint.
+	ErrorCodeV1TracesAgentScopeNotSupported = "OBS-V1-T-17"
 
 	// Runtime topology API (v1alpha1) internal server error codes.
 	ErrorCodeV1RuntimeTopologyInternalGeneric = "OBS-V1-RG-01"

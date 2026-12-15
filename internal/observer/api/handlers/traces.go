@@ -25,28 +25,8 @@ func (h *Handler) QueryTraces(
 	}
 	genReq := *request.Body
 
-	// Convert from generated type to internal type
-	sort := defaultSortOrder
-	if genReq.SortOrder != nil {
-		sort = string(*genReq.SortOrder)
-	}
-
-	req := &types.TracesQueryRequest{
-		StartTime: genReq.StartTime,
-		EndTime:   genReq.EndTime,
-		Limit:     derefInt(genReq.Limit, 100),
-		SortOrder: sort,
-		SearchScope: types.ComponentSearchScope{
-			Namespace:       genReq.SearchScope.Namespace,
-			Project:         derefString(genReq.SearchScope.Project),
-			Component:       derefString(genReq.SearchScope.Component),
-			Environment:     derefString(genReq.SearchScope.Environment),
-			ReleaseLine:     derefString(genReq.SearchScope.ReleaseLine),
-			AllReleaseLines: derefBool(genReq.SearchScope.AllReleaseLines),
-		},
-	}
-
-	if err := ValidateTracesQueryRequest(&genReq); err != nil {
+	req, err := ValidateTracesQueryRequest(&genReq)
+	if err != nil {
 		h.logger.Debug("Validation failed", "error", err)
 		return errorResponse(http.StatusBadRequest, gen.BadRequest,
 			types.ErrorCodeV1TracesInvalidRequest, err.Error()), nil
@@ -89,6 +69,9 @@ func (h *Handler) QueryTraces(
 		case errors.Is(err, service.ErrReleaseLineNotSupported):
 			return errorResponse(http.StatusNotImplemented, gen.NotImplemented,
 				types.ErrorCodeV1TracesReleaseLineNotSupported, err.Error()), nil
+		case errors.Is(err, service.ErrAgentScopeNotSupported):
+			return errorResponse(http.StatusNotImplemented, gen.NotImplemented,
+				types.ErrorCodeV1TracesAgentScopeNotSupported, err.Error()), nil
 		case errors.Is(err, service.ErrTracesRetrieval):
 			errorCode = types.ErrorCodeV1TracesRetrievalFailed
 		case errors.Is(err, service.ErrTracesInvalidRequest):
@@ -117,32 +100,17 @@ func (h *Handler) QuerySpansForTrace(
 	traceID := request.TraceId
 	genReq := *request.Body
 
-	// Convert from generated type to internal type
-	sort := defaultSortOrder
-	if genReq.SortOrder != nil {
-		sort = string(*genReq.SortOrder)
-	}
-
-	req := &types.TracesQueryRequest{
-		StartTime:         genReq.StartTime,
-		EndTime:           genReq.EndTime,
-		Limit:             derefInt(genReq.Limit, 100),
-		SortOrder:         sort,
-		IncludeAttributes: derefBool(genReq.IncludeAttributes),
-		SearchScope: types.ComponentSearchScope{
-			Namespace:       genReq.SearchScope.Namespace,
-			Project:         derefString(genReq.SearchScope.Project),
-			Component:       derefString(genReq.SearchScope.Component),
-			Environment:     derefString(genReq.SearchScope.Environment),
-			ReleaseLine:     derefString(genReq.SearchScope.ReleaseLine),
-			AllReleaseLines: derefBool(genReq.SearchScope.AllReleaseLines),
-		},
-	}
-
-	if err := ValidateTracesQueryRequest(&genReq); err != nil {
+	req, err := ValidateTracesQueryRequest(&genReq)
+	if err != nil {
 		h.logger.Debug("Validation failed", "error", err)
 		return errorResponse(http.StatusBadRequest, gen.BadRequest,
 			types.ErrorCodeV1TracesInvalidRequest, err.Error()), nil
+	}
+	// An agent scope lists traces. The spans of such a trace come from the workloads of the
+	// whole project, so the trace opens with its project scope.
+	if req.Agent != nil {
+		return errorResponse(http.StatusBadRequest, gen.BadRequest, types.ErrorCodeV1TracesInvalidRequest,
+			"querySpansForTrace takes a component scope: query the spans of a trace listed for an agent with its project scope"), nil
 	}
 
 	if h.tracesService == nil {
@@ -307,6 +275,9 @@ func convertTracesResponseToGen(resp *types.TracesQueryResponse) *gen.TracesQuer
 			"endTime":      trace.EndTime,
 			"durationNs":   trace.DurationNs,
 			"hasErrors":    trace.HasErrors,
+		}
+		if trace.Agent != nil {
+			traceData[i]["agent"] = trace.Agent
 		}
 	}
 

@@ -285,6 +285,33 @@ type AgentSearchScope struct {
 	Project     string `json:"project"`
 }
 
+// AgentTraceActivity What an Agent did in a trace, from its own spans. Set for an agent scope. Model calls are the spans whose gen_ai.operation.name is chat, generate_content or text_completion, and tool calls are those whose gen_ai.operation.name is execute_tool, as the OpenTelemetry GenAI semantic conventions name them.
+type AgentTraceActivity struct {
+	// ConversationId The gen_ai.conversation.id on the Agent's spans, when they carry one
+	ConversationId *string `json:"conversationId,omitempty"`
+
+	// EntrySpanId The ID of the Agent's earliest span in the trace
+	EntrySpanId *string `json:"entrySpanId,omitempty"`
+
+	// EntrySpanKind The kind of the Agent's earliest span in the trace
+	EntrySpanKind *string `json:"entrySpanKind,omitempty"`
+
+	// EntrySpanName The name of the Agent's earliest span in the trace, such as "invoke_agent billing_agent"
+	EntrySpanName *string `json:"entrySpanName,omitempty"`
+
+	// InputTokens The sum of gen_ai.usage.input_tokens over the Agent's model calls. Other spans are left out, as the conventions warn against sums across span types.
+	InputTokens *int64 `json:"inputTokens,omitempty"`
+
+	// Models The models that the Agent called, from gen_ai.request.model on its model calls
+	Models *[]string `json:"models,omitempty"`
+
+	// OutputTokens The sum of gen_ai.usage.output_tokens over the Agent's model calls
+	OutputTokens *int64 `json:"outputTokens,omitempty"`
+
+	// ToolCalls The number of the Agent's tool calls
+	ToolCalls *int `json:"toolCalls,omitempty"`
+}
+
 // Alert A single fired alert.
 type Alert struct {
 	// AlertId The alert ID
@@ -2114,8 +2141,11 @@ type SpanStatus struct {
 // SpanStatusCode The status code of the span. One of "ok", "error", or "unset".
 type SpanStatusCode string
 
-// TraceInfo Summary of a single trace.
+// TraceInfo Summary of a single trace. For an agent scope, the summary covers the Agent's own spans: traceName is the name of the Agent's earliest span, spanCount, startTime, endTime, durationNs and hasErrors cover the Agent's spans, the root span fields are empty, and agent tells what the Agent did.
 type TraceInfo struct {
+	// Agent What an Agent did in a trace, from its own spans. Set for an agent scope. Model calls are the spans whose gen_ai.operation.name is chat, generate_content or text_completion, and tool calls are those whose gen_ai.operation.name is execute_tool, as the OpenTelemetry GenAI semantic conventions name them.
+	Agent *AgentTraceActivity `json:"agent,omitempty"`
+
 	// DurationNs The duration of the trace in nanoseconds
 	DurationNs *int64 `json:"durationNs,omitempty"`
 
@@ -2158,21 +2188,37 @@ type TraceSpansQueryResponse struct {
 
 // TracesQueryRequest defines model for TracesQueryRequest.
 type TracesQueryRequest struct {
+	// ConversationId Only with an agent scope. Keeps the traces in which a span of the Agent carries this gen_ai.conversation.id.
+	ConversationId *string `json:"conversationId,omitempty"`
+
 	// EndTime The end time of the query
 	EndTime time.Time `json:"endTime"`
+
+	// HasErrors Only with an agent scope. true keeps the traces in which a span of the Agent has the status error, and false keeps the others. Unset keeps both.
+	HasErrors *bool `json:"hasErrors,omitempty"`
 
 	// IncludeAttributes Whether to include span attributes in the response. Defaults to false.
 	IncludeAttributes *bool `json:"includeAttributes,omitempty"`
 
 	// Limit The maximum number of items to return
-	Limit       *int                 `json:"limit,omitempty"`
-	SearchScope ComponentSearchScope `json:"searchScope"`
+	Limit *int `json:"limit,omitempty"`
+
+	// MinDurationNs Only with an agent scope. Keeps the traces in which the Agent's part lasts at least this long.
+	MinDurationNs *int64 `json:"minDurationNs,omitempty"`
+
+	// SearchScope The fields decide the scope kind. A scope that names an agent is an agent scope, and any other is a component scope. An agent scope lists the traces that the Agent took part in, including those that start elsewhere, such as in a console. Only queryTraces takes an agent scope: open the spans of such a trace with its project scope.
+	SearchScope TracesQueryRequest_SearchScope `json:"searchScope"`
 
 	// SortOrder The sort order of the query
 	SortOrder *TracesQueryRequestSortOrder `json:"sortOrder,omitempty"`
 
 	// StartTime The start time of the query
 	StartTime time.Time `json:"startTime"`
+}
+
+// TracesQueryRequest_SearchScope The fields decide the scope kind. A scope that names an agent is an agent scope, and any other is a component scope. An agent scope lists the traces that the Agent took part in, including those that start elsewhere, such as in a console. Only queryTraces takes an agent scope: open the spans of such a trace with its project scope.
+type TracesQueryRequest_SearchScope struct {
+	union json.RawMessage
 }
 
 // TracesQueryRequestSortOrder The sort order of the query
@@ -2820,6 +2866,68 @@ func (t MetricsQueryResponse) MarshalJSON() ([]byte, error) {
 }
 
 func (t *MetricsQueryResponse) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsComponentSearchScope returns the union data inside the TracesQueryRequest_SearchScope as a ComponentSearchScope
+func (t TracesQueryRequest_SearchScope) AsComponentSearchScope() (ComponentSearchScope, error) {
+	var body ComponentSearchScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromComponentSearchScope overwrites any union data inside the TracesQueryRequest_SearchScope as the provided ComponentSearchScope
+func (t *TracesQueryRequest_SearchScope) FromComponentSearchScope(v ComponentSearchScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeComponentSearchScope performs a merge with any union data inside the TracesQueryRequest_SearchScope, using the provided ComponentSearchScope
+func (t *TracesQueryRequest_SearchScope) MergeComponentSearchScope(v ComponentSearchScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAgentSearchScope returns the union data inside the TracesQueryRequest_SearchScope as a AgentSearchScope
+func (t TracesQueryRequest_SearchScope) AsAgentSearchScope() (AgentSearchScope, error) {
+	var body AgentSearchScope
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAgentSearchScope overwrites any union data inside the TracesQueryRequest_SearchScope as the provided AgentSearchScope
+func (t *TracesQueryRequest_SearchScope) FromAgentSearchScope(v AgentSearchScope) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAgentSearchScope performs a merge with any union data inside the TracesQueryRequest_SearchScope, using the provided AgentSearchScope
+func (t *TracesQueryRequest_SearchScope) MergeAgentSearchScope(v AgentSearchScope) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t TracesQueryRequest_SearchScope) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *TracesQueryRequest_SearchScope) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

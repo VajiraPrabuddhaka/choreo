@@ -68,6 +68,10 @@ func (s *TracesService) QueryTraces(ctx context.Context, req *types.TracesQueryR
 		"startTime", req.StartTime,
 		"endTime", req.EndTime)
 
+	if req.Agent != nil {
+		return s.queryAgentTraces(ctx, req)
+	}
+
 	// Resolve search scope to UIDs
 	projectUID, componentUID, environmentUID, lines, err := s.resolveSearchScope(ctx, &req.SearchScope)
 	if err != nil {
@@ -99,6 +103,77 @@ func (s *TracesService) QueryTraces(ctx context.Context, req *types.TracesQueryR
 	}
 
 	return s.convertToResponse(result), nil
+}
+
+// queryAgentTraces lists the traces that one agent took part in, through the adapter's
+// optional agent endpoint.
+func (s *TracesService) queryAgentTraces(ctx context.Context, req *types.TracesQueryRequest) (*types.TracesQueryResponse, error) {
+	adapter, ok := s.tracingAdapter.(observability.AgentTracesAdapter)
+	if !ok {
+		return nil, fmt.Errorf("%w: tracing adapter", ErrAgentScopeNotSupported)
+	}
+
+	scope, err := resolveAgentScope(ctx, s.resolver, req.Agent)
+	if err != nil {
+		s.logger.Error("Failed to resolve agent search scope", "error", err)
+		return nil, fmt.Errorf("%w: %w", ErrTracesResolveSearchScope, err)
+	}
+
+	result, err := adapter.GetAgentTraces(ctx, observability.AgentTracesParams{
+		StartTime:      req.StartTime,
+		EndTime:        req.EndTime,
+		Namespace:      scope.NamespaceName,
+		ProjectID:      scope.ProjectUID,
+		AgentID:        scope.AgentUID,
+		EnvironmentID:  scope.EnvironmentUID,
+		Limit:          req.Limit,
+		SortOrder:      req.SortOrder,
+		HasErrors:      req.HasErrors,
+		ConversationID: req.ConversationID,
+		MinDurationNs:  req.MinDurationNs,
+	})
+	if err != nil {
+		if errors.Is(err, ErrAgentScopeNotSupported) {
+			return nil, err
+		}
+		s.logger.Error("Failed to retrieve agent traces", "error", err)
+		return nil, fmt.Errorf("%w: %w", ErrTracesRetrieval, err)
+	}
+
+	return convertAgentTracesToResponse(result), nil
+}
+
+// convertAgentTracesToResponse converts an agent trace list into trace summaries that cover
+// the agent's own spans, with what the agent did in each.
+func convertAgentTracesToResponse(result *observability.AgentTracesResult) *types.TracesQueryResponse {
+	traces := make([]types.TraceInfo, len(result.Traces))
+	for i, trace := range result.Traces {
+		startTime, endTime := trace.StartTime, trace.EndTime
+		traces[i] = types.TraceInfo{
+			TraceID:    trace.TraceID,
+			TraceName:  trace.EntrySpanName,
+			SpanCount:  trace.SpanCount,
+			StartTime:  &startTime,
+			EndTime:    &endTime,
+			DurationNs: trace.DurationNs,
+			HasErrors:  trace.HasErrors,
+			Agent: &types.AgentTraceActivity{
+				EntrySpanID:    trace.EntrySpanID,
+				EntrySpanName:  trace.EntrySpanName,
+				EntrySpanKind:  trace.EntrySpanKind,
+				Models:         trace.Models,
+				InputTokens:    trace.InputTokens,
+				OutputTokens:   trace.OutputTokens,
+				ToolCalls:      trace.ToolCalls,
+				ConversationID: trace.ConversationID,
+			},
+		}
+	}
+	return &types.TracesQueryResponse{
+		Traces: traces,
+		Total:  result.TotalCount,
+		TookMs: result.Took,
+	}
 }
 
 func (s *TracesService) resolveSearchScope(ctx context.Context, scope *types.ComponentSearchScope) (projectUID, componentUID, environmentUID string, lines ReleaseLineScope, err error) {

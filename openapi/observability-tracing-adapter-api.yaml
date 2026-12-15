@@ -311,6 +311,73 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 
 
+  /api/v1alpha1/agents/traces/query:
+    post:
+      tags:
+        - Traces
+      summary: Query the traces of an agent
+      description: |
+        Lists the traces that one Agent took part in: every trace with at least one span from
+        the Agent's pods in the environment, whether the trace starts at the Agent or reaches
+        it from a caller, such as a console or another agent. Each row describes the Agent's
+        part of the trace, from the Agent's own spans.
+
+        The Agent's spans are those whose openchoreo.dev/agent-uid, openchoreo.dev/project-uid,
+        openchoreo.dev/environment-uid and openchoreo.dev/namespace resource attributes match
+        the scope. The collector sets these from the labels of the pod that sent the span. An
+        adapter must reject a scope that omits a field, and never run a wider query.
+
+        The spans of a trace and the details of a span keep the existing endpoints, with the
+        project as the scope, so a trace opens with the spans of every workload in it.
+
+        This endpoint is optional. An adapter without it answers 404, 405 or 501, and the
+        Observer reports that the tracing backend does not support agents.
+      operationId: queryAgentTraces
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentTracesQueryRequest"
+      responses:
+        "200":
+          description: Traces queried successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentTracesListResponse"
+        "400":
+          description: Invalid request, such as a scope that omits a field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "501":
+          description: The adapter does not support agent scopes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+
 components:
 
 
@@ -412,6 +479,145 @@ components:
           description: Whether to include span attributes in the response. Defaults to false.
           default: false
       required: [startTime, endTime, searchScope]
+
+
+    AgentSearchScope:
+      type: object
+      description: One Agent in one environment, by UID. Every field is required.
+      properties:
+        namespace:
+          type: string
+          description: The control plane namespace of the Agent, matched against openchoreo.dev/namespace
+        projectUid:
+          type: string
+          description: The UID of the project that owns the Agent, matched against openchoreo.dev/project-uid
+        agentUid:
+          type: string
+          description: The UID of the Agent, matched against openchoreo.dev/agent-uid
+        environmentUid:
+          type: string
+          description: The UID of the environment, matched against openchoreo.dev/environment-uid
+      required: [namespace, projectUid, agentUid, environmentUid]
+
+
+    AgentTracesQueryRequest:
+      type: object
+      properties:
+        startTime:
+          type: string
+          description: The start of the time range. A trace is listed when a span of the Agent lies in the range.
+          format: date-time
+        endTime:
+          type: string
+          description: The end of the time range
+          format: date-time
+        limit:
+          type: integer
+          default: 100
+          minimum: 1
+          maximum: 1000
+          description: The maximum number of traces to return
+        sortOrder:
+          type: string
+          description: The order of the traces, by the start of the Agent's first span in each
+          enum:
+            - asc
+            - desc
+          default: desc
+        searchScope:
+          $ref: "#/components/schemas/AgentSearchScope"
+        hasErrors:
+          type: boolean
+          description: >
+            true keeps the traces in which a span of the Agent has the status error, and false
+            keeps the others. Unset keeps both.
+        conversationId:
+          type: string
+          description: Keeps the traces in which a span of the Agent carries this gen_ai.conversation.id.
+        minDurationNs:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Keeps the traces in which the Agent's part, the durationNs of the row, lasts at least this long.
+      required: [startTime, endTime, searchScope]
+
+
+    AgentTracesListResponse:
+      type: object
+      properties:
+        traces:
+          type: array
+          description: The traces that the Agent took part in
+          items:
+            $ref: "#/components/schemas/AgentTraceInfo"
+        total:
+          type: integer
+          description: The number of matching traces, capped at 1000
+        tookMs:
+          type: integer
+          description: The time taken to query the traces in milliseconds
+
+
+    AgentTraceInfo:
+      type: object
+      description: >
+        The part that an Agent took in one trace, from the Agent's own spans. Model calls are
+        the spans whose gen_ai.operation.name is chat, generate_content or text_completion, and
+        tool calls are those whose gen_ai.operation.name is execute_tool, as the OpenTelemetry
+        GenAI semantic conventions name them.
+      properties:
+        traceId:
+          type: string
+          description: The trace ID
+        entrySpanId:
+          type: string
+          description: The ID of the Agent's earliest span in the trace
+        entrySpanName:
+          type: string
+          description: The name of the Agent's earliest span in the trace, such as "invoke_agent billing_agent"
+        entrySpanKind:
+          type: string
+          description: The kind of the Agent's earliest span in the trace
+        startTime:
+          type: string
+          description: The start of the Agent's earliest span
+          format: date-time
+        endTime:
+          type: string
+          description: The end of the Agent's latest span
+          format: date-time
+        durationNs:
+          type: integer
+          format: int64
+          description: The time from startTime to endTime in nanoseconds
+        spanCount:
+          type: integer
+          description: The number of the Agent's spans in the trace
+        hasErrors:
+          type: boolean
+          description: Whether a span of the Agent has the status error
+        models:
+          type: array
+          description: The models that the Agent called, from gen_ai.request.model on its model calls
+          items:
+            type: string
+        inputTokens:
+          type: integer
+          format: int64
+          description: >
+            The sum of gen_ai.usage.input_tokens over the Agent's model calls. Other spans are
+            left out, as the conventions warn against sums across span types.
+        outputTokens:
+          type: integer
+          format: int64
+          description: The sum of gen_ai.usage.output_tokens over the Agent's model calls
+        toolCalls:
+          type: integer
+          description: The number of the Agent's tool calls
+        conversationId:
+          type: string
+          description: The gen_ai.conversation.id on the Agent's spans, when they carry one
+      required: [traceId, startTime, endTime, durationNs, spanCount, hasErrors]
 
 
     TracesQueryResponse:

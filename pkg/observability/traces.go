@@ -95,6 +95,62 @@ type TracesQueryResult struct {
 	ReleaseLineApplied bool `json:"releaseLineApplied,omitempty"`
 }
 
+// AgentTracesAdapter is implemented by tracing adapters that can list the traces of one
+// agent. It is optional: an adapter without it answers that agents are not supported.
+type AgentTracesAdapter interface {
+	// GetAgentTraces lists the traces that have spans from the agent's pods, each summed up
+	// from the agent's own spans.
+	GetAgentTraces(ctx context.Context, params AgentTracesParams) (*AgentTracesResult, error)
+}
+
+// AgentTracesParams scopes a trace query to one agent in one environment, by UID.
+type AgentTracesParams struct {
+	StartTime     time.Time `json:"startTime"`
+	EndTime       time.Time `json:"endTime"`
+	Namespace     string    `json:"namespace"`
+	ProjectID     string    `json:"projectId"`
+	AgentID       string    `json:"agentId"`
+	EnvironmentID string    `json:"environmentId"`
+	Limit         int       `json:"limit"`
+	SortOrder     string    `json:"sortOrder"`
+	// HasErrors, when set, keeps the traces in which a span of the agent has the status error
+	// (true), or the others (false).
+	HasErrors *bool `json:"hasErrors,omitempty"`
+	// ConversationID keeps the traces in which a span of the agent carries this
+	// gen_ai.conversation.id.
+	ConversationID string `json:"conversationId,omitempty"`
+	// MinDurationNs keeps the traces in which the agent's part lasts at least this long.
+	MinDurationNs int64 `json:"minDurationNs,omitempty"`
+}
+
+// AgentTracesResult is the result of an agent trace query.
+type AgentTracesResult struct {
+	Traces     []AgentTrace `json:"traces"`
+	TotalCount int          `json:"totalCount"`
+	Took       int          `json:"tookMs"`
+}
+
+// AgentTrace is the part that an agent took in one trace, from the agent's own spans.
+type AgentTrace struct {
+	TraceID       string `json:"traceId"`
+	EntrySpanID   string `json:"entrySpanId,omitempty"`
+	EntrySpanName string `json:"entrySpanName,omitempty"`
+	EntrySpanKind string `json:"entrySpanKind,omitempty"`
+	// StartTime and EndTime run from the agent's earliest span to its latest one.
+	StartTime  time.Time `json:"startTime"`
+	EndTime    time.Time `json:"endTime"`
+	DurationNs int64     `json:"durationNs"`
+	SpanCount  int       `json:"spanCount"`
+	HasErrors  bool      `json:"hasErrors"`
+	// Models, InputTokens and OutputTokens come from the agent's model calls, and ToolCalls
+	// counts its tool calls, as the OpenTelemetry GenAI conventions name them.
+	Models         []string `json:"models,omitempty"`
+	InputTokens    int64    `json:"inputTokens"`
+	OutputTokens   int64    `json:"outputTokens"`
+	ToolCalls      int      `json:"toolCalls"`
+	ConversationID string   `json:"conversationId,omitempty"`
+}
+
 // Trace represents a distributed trace
 type Trace struct {
 	TraceID      string      `json:"traceId"`

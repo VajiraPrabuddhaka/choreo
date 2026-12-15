@@ -205,6 +205,8 @@ openapi-codegen: oapi-codegen ## Generate Go server and client code from OpenAPI
 	$(OAPI_CODEGEN) -config internal/observer/api/cfg-internal-server.yaml openapi/observer-internal-api.yaml
 	@$(call log, "Generating Observer Logs Adapter API client")
 	$(OAPI_CODEGEN) -config internal/observer/api/cfg-logs-adapter-client.yaml openapi/observability-logs-adapter-api.yaml
+	@$(call log, "Generating Observer Tracing Adapter API client")
+	$(OAPI_CODEGEN) -config internal/observer/api/cfg-tracing-adapter-client.yaml openapi/observability-tracing-adapter-api.yaml
 	@$(call log, "Generating Observer FinOps Adapter API client")
 	$(OAPI_CODEGEN) -config internal/observer/api/cfg-finops-adapter-client.yaml openapi/finops-adapter-api.yaml
 

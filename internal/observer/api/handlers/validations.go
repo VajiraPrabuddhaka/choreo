@@ -4,6 +4,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
@@ -824,65 +825,99 @@ func validateSourceType(sourceType string) error {
 	}
 }
 
-// ValidateTracesQueryRequest validates a traces query request
-func ValidateTracesQueryRequest(req *gen.TracesQueryRequest) error {
+// ValidateTracesQueryRequest validates a traces query request and returns it as the internal
+// request. The search scope is an agent scope when it names an agent, and a component scope
+// otherwise. hasErrors, conversationId and minDurationNs filter the traces of an agent scope
+// only.
+func ValidateTracesQueryRequest(req *gen.TracesQueryRequest) (*types.TracesQueryRequest, error) {
 	if req == nil {
-		return fmt.Errorf("request is required")
+		return nil, fmt.Errorf("request is required")
 	}
 
 	// Validate time range (generated types use time.Time directly)
 	if req.StartTime.IsZero() {
-		return fmt.Errorf("startTime is required")
+		return nil, fmt.Errorf("startTime is required")
 	}
 	if req.EndTime.IsZero() {
-		return fmt.Errorf("endTime is required")
+		return nil, fmt.Errorf("endTime is required")
 	}
 	startStr := req.StartTime.Format(time.RFC3339)
 	endStr := req.EndTime.Format(time.RFC3339)
 	if err := ValidateTimeRange(startStr, endStr); err != nil {
-		return err
-	}
-
-	// Validate search scope (required for traces)
-	if req.SearchScope.Namespace == "" {
-		return fmt.Errorf("searchScope.namespace is required")
-	}
-	// Handle pointer fields in SearchScope
-	componentVal := ""
-	if req.SearchScope.Component != nil {
-		componentVal = *req.SearchScope.Component
-	}
-	projectVal := ""
-	if req.SearchScope.Project != nil {
-		projectVal = *req.SearchScope.Project
-	}
-	if componentVal != "" && projectVal == "" {
-		return fmt.Errorf("searchScope.project is required when searchScope.component is provided")
-	}
-	if err := validateReleaseLineScope(componentVal, derefString(req.SearchScope.Environment), derefString(req.SearchScope.ReleaseLine),
-		derefBool(req.SearchScope.AllReleaseLines)); err != nil {
-		return err
+		return nil, err
 	}
 
 	// Validate and set defaults for limit
 	if req.Limit != nil {
 		if *req.Limit <= 0 {
-			return fmt.Errorf("limit must be a positive integer greater than zero")
+			return nil, fmt.Errorf("limit must be a positive integer greater than zero")
 		}
 		if *req.Limit > config.MaxLimit {
-			return fmt.Errorf("limit cannot exceed %d", config.MaxLimit)
+			return nil, fmt.Errorf("limit cannot exceed %d", config.MaxLimit)
 		}
 	}
 
 	// Validate and set defaults for sort order
+	sortOrder := defaultSortOrder
 	if req.SortOrder != nil {
-		validSort := string(*req.SortOrder)
-		if validSort != sortOrderAsc && validSort != defaultSortOrder {
-			return fmt.Errorf("sortOrder must be either 'asc' or 'desc'")
+		sortOrder = string(*req.SortOrder)
+		if sortOrder != sortOrderAsc && sortOrder != defaultSortOrder {
+			return nil, fmt.Errorf("sortOrder must be either 'asc' or 'desc'")
 		}
 	}
 
-	return nil
+	out := &types.TracesQueryRequest{
+		StartTime:         req.StartTime,
+		EndTime:           req.EndTime,
+		Limit:             derefInt(req.Limit, 100),
+		SortOrder:         sortOrder,
+		IncludeAttributes: derefBool(req.IncludeAttributes),
+	}
+
+	// The scope kind follows from its fields, as for logs.
+	scopeJSON, err := req.SearchScope.MarshalJSON()
+	if err != nil {
+		return nil, fmt.Errorf("invalid searchScope: %w", err)
+	}
+	var scope types.SearchScope
+	if err := json.Unmarshal(scopeJSON, &scope); err != nil {
+		return nil, err
+	}
+
+	switch {
+	case scope.Agent != nil:
+		if err := validateAgentScope(scope.Agent); err != nil {
+			return nil, err
+		}
+		if req.MinDurationNs != nil && *req.MinDurationNs < 0 {
+			return nil, fmt.Errorf("minDurationNs must not be negative")
+		}
+		out.Agent = scope.Agent
+		out.HasErrors = req.HasErrors
+		out.ConversationID = strings.TrimSpace(derefString(req.ConversationId))
+		if req.MinDurationNs != nil {
+			out.MinDurationNs = *req.MinDurationNs
+		}
+	case scope.Component != nil:
+		if req.HasErrors != nil || req.ConversationId != nil || req.MinDurationNs != nil {
+			return nil, fmt.Errorf("hasErrors, conversationId and minDurationNs filter the traces of an agent scope only")
+		}
+		cs := scope.Component
+		if cs.Namespace == "" {
+			return nil, fmt.Errorf("searchScope.namespace is required")
+		}
+		if cs.Component != "" && cs.Project == "" {
+			return nil, fmt.Errorf("searchScope.project is required when searchScope.component is provided")
+		}
+		if err := validateReleaseLineScope(cs.Component, cs.Environment, cs.ReleaseLine, cs.AllReleaseLines); err != nil {
+			return nil, err
+		}
+		out.SearchScope = *cs
+	default:
+		return nil, fmt.Errorf("searchScope must be a component or an agent scope")
+	}
+
+	return out, nil
 }
 
 // ValidateAlertsQueryRequest validates an alerts query request.
